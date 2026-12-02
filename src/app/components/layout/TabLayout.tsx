@@ -24,7 +24,7 @@ const TAB_CONFIG: TabConfig[] = [
   { id: 'receipt',   path: '/receipt',   Icon: ScanLine  },
   { id: 'ai',        path: '/ai',        Icon: Sparkles  },
   { id: 'activity',  path: '/activity',  Icon: Bell      },
-  { id: 'settings',  path: '/settings',  Icon: Settings  },
+  // Settings is opened from the profile button in the header (more room in the bottom bar).
 ];
 
 export function TabLayout() {
@@ -70,16 +70,35 @@ export function TabLayout() {
         </div>
         {/* On desktop, header left side is empty (logo is in sidebar) */}
         <div className="hidden xl:block" />
-        {/* User avatar */}
-        <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 ring-2 ring-secondary">
-          {user?.avatar ? (
-            <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-primary-foreground text-xs font-bold">
-              {user?.name?.charAt(0)?.toUpperCase() || 'U'}
-            </div>
-          )}
-        </div>
+        {/* Profile button: avatar with a gear badge — opens Settings */}
+        <button
+          onClick={() => navigate('/settings')}
+          aria-label={tabLabels.settings}
+          aria-current={activeTab === 'settings' ? 'page' : undefined}
+          title={tabLabels.settings}
+          className="relative flex-shrink-0 p-1.5 -m-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <span
+            className={`block w-8 h-8 rounded-full overflow-hidden ring-2 transition-colors ${
+              activeTab === 'settings' ? 'ring-primary' : 'ring-secondary'
+            }`}
+          >
+            {user?.avatar ? (
+              <img src={user.avatar} alt="" className="w-full h-full object-cover" />
+            ) : (
+              <span className="w-full h-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-primary-foreground text-xs font-bold">
+                {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+              </span>
+            )}
+          </span>
+          {/* Gear badge on the bottom-right corner */}
+          <span
+            aria-hidden="true"
+            className="absolute bottom-0 right-0 w-[18px] h-[18px] rounded-full bg-card border border-border flex items-center justify-center shadow-sm"
+          >
+            <Settings className="w-3 h-3 text-foreground" strokeWidth={2.25} />
+          </span>
+        </button>
       </header>
 
       {/* Main Content — extra bottom padding on mobile so the last items can scroll clear of
@@ -137,7 +156,7 @@ export function TabLayout() {
                     <Icon size={22} color="#fff" strokeWidth={2} />
                   </div>
                   <span
-                    className="hidden min-[360px]:block text-[10px] leading-none font-semibold truncate max-w-full"
+                    className="block text-[10px] leading-none font-semibold truncate max-w-full"
                     style={{ color: 'var(--primary)', paddingBottom: 6 }}
                   >
                     {tabLabels[id]}
@@ -173,7 +192,7 @@ export function TabLayout() {
                   />
                 </div>
                 <span
-                  className="hidden min-[360px]:block text-[10px] leading-none transition-all duration-200 truncate max-w-full"
+                  className="block text-[10px] leading-none transition-all duration-200 truncate max-w-full"
                   style={{
                     fontWeight: isActive ? 700 : 400,
                     color: isActive ? 'var(--primary)' : 'var(--muted-foreground)',
@@ -181,13 +200,6 @@ export function TabLayout() {
                 >
                   {tabLabels[id]}
                 </span>
-                {/* Active dot */}
-                {isActive && (
-                  <div
-                    className="absolute bottom-1 rounded-full"
-                    style={{ width: 4, height: 4, background: 'var(--primary)' }}
-                  />
-                )}
               </button>
             );
           })}
