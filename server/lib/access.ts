@@ -3,8 +3,8 @@
  * one of these, using the signed-in user from the session (c.get('user')) —
  * never a user id sent by the browser.
  */
-import { query, queryOne } from '../db';
-import { HttpError } from './http';
+import { query, queryOne } from '../db.js';
+import { HttpError } from './http.js';
 
 export type FamilyRole = 'admin' | 'member';
 

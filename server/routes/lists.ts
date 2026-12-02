@@ -5,7 +5,7 @@
  * archive state, or delete the list.
  */
 import { Hono } from 'hono';
-import { query, queryOne } from '../db';
+import { query, queryOne } from '../db.js';
 import {
   canSeeList,
   getUserName,
@@ -14,8 +14,8 @@ import {
   requireListAccess,
   type FamilyRole,
   type ListRow,
-} from '../lib/access';
-import { HttpError, readJson, type AppEnv } from '../lib/http';
+} from '../lib/access.js';
+import { HttpError, readJson, type AppEnv } from '../lib/http.js';
 
 export const listRoutes = new Hono<AppEnv>();
 

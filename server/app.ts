@@ -7,15 +7,15 @@
  * from the Better Auth session cookie and is available as c.get('user').
  */
 import { Hono } from 'hono';
-import { auth, isGoogleConfigured } from './auth';
-import { HttpError, type AppEnv } from './lib/http';
-import { meRoutes } from './routes/me';
-import { familyRoutes } from './routes/family';
-import { listRoutes } from './routes/lists';
-import { itemRoutes } from './routes/items';
-import { insightRoutes } from './routes/insights';
-import { receiptRoutes } from './routes/receipts';
-import { aiRoutes } from './routes/ai';
+import { auth, isGoogleConfigured } from './auth.js';
+import { HttpError, type AppEnv } from './lib/http.js';
+import { meRoutes } from './routes/me.js';
+import { familyRoutes } from './routes/family.js';
+import { listRoutes } from './routes/lists.js';
+import { itemRoutes } from './routes/items.js';
+import { insightRoutes } from './routes/insights.js';
+import { receiptRoutes } from './routes/receipts.js';
+import { aiRoutes } from './routes/ai.js';
 
 export const app = new Hono<AppEnv>().basePath('/api');
 

@@ -7,11 +7,11 @@
  */
 import { randomInt } from 'node:crypto';
 import { Hono } from 'hono';
-import { query, queryOne, transaction } from '../db';
-import { ensureProfile } from '../auth';
-import { isUuid, requireFamilyAdmin, requireFamilyMember } from '../lib/access';
-import { HttpError, rateLimit, readJson, type AppEnv } from '../lib/http';
-import { buildUserPayload } from '../lib/users';
+import { query, queryOne, transaction } from '../db.js';
+import { ensureProfile } from '../auth.js';
+import { isUuid, requireFamilyAdmin, requireFamilyMember } from '../lib/access.js';
+import { HttpError, rateLimit, readJson, type AppEnv } from '../lib/http.js';
+import { buildUserPayload } from '../lib/users.js';
 
 export const familyRoutes = new Hono<AppEnv>();
 

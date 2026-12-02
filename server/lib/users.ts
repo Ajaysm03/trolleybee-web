@@ -1,8 +1,8 @@
 /**
  * Builds the `User` object the web app expects (see src/app/lib/types.ts).
  */
-import { query, queryOne } from '../db';
-import { ensureProfile } from '../auth';
+import { query, queryOne } from '../db.js';
+import { ensureProfile } from '../auth.js';
 
 export type AppUser = {
   id: string;

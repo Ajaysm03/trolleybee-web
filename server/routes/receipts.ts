@@ -10,10 +10,10 @@
  * who can see that list (and to whoever scanned it).
  */
 import { Hono } from 'hono';
-import { query, queryOne } from '../db';
-import { isUuid, requireFamilyMember, requireListAccess, getUserName, type FamilyRole } from '../lib/access';
-import { HttpError, rateLimit, readJson, type AppEnv } from '../lib/http';
-import { chat } from '../lib/openai';
+import { query, queryOne } from '../db.js';
+import { isUuid, requireFamilyMember, requireListAccess, getUserName, type FamilyRole } from '../lib/access.js';
+import { HttpError, rateLimit, readJson, type AppEnv } from '../lib/http.js';
+import { chat } from '../lib/openai.js';
 
 export const receiptRoutes = new Hono<AppEnv>();
 

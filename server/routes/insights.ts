@@ -10,9 +10,9 @@
  * browser that is `-new Date().getTimezoneOffset()`).
  */
 import { Hono } from 'hono';
-import { query, queryOne } from '../db';
-import { canSeeList, requireFamilyMember, type ListRow } from '../lib/access';
-import type { AppEnv } from '../lib/http';
+import { query, queryOne } from '../db.js';
+import { canSeeList, requireFamilyMember, type ListRow } from '../lib/access.js';
+import type { AppEnv } from '../lib/http.js';
 
 export const insightRoutes = new Hono<AppEnv>();
 

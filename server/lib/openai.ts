@@ -2,7 +2,7 @@
  * Minimal OpenAI client shared by AI features, receipt scanning and item translation.
  * Only the server ever sees OPENAI_API_KEY.
  */
-import { HttpError } from './http';
+import { HttpError } from './http.js';
 
 export const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 

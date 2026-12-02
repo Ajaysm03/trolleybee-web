@@ -3,10 +3,10 @@
  * the user is always taken from the session, so nobody can edit someone else.
  */
 import { Hono } from 'hono';
-import { query } from '../db';
-import { requireFamilyMember } from '../lib/access';
-import { HttpError, readJson, type AppEnv } from '../lib/http';
-import { buildUserPayload } from '../lib/users';
+import { query } from '../db.js';
+import { requireFamilyMember } from '../lib/access.js';
+import { HttpError, readJson, type AppEnv } from '../lib/http.js';
+import { buildUserPayload } from '../lib/users.js';
 
 export const meRoutes = new Hono<AppEnv>();
 

@@ -6,10 +6,10 @@
  * app can poll for changes.
  */
 import { Hono } from 'hono';
-import { query, queryOne, transaction } from '../db';
-import { getUserName, isUuid, logActivity, requireItemAccess, requireListAccess, type ListRow } from '../lib/access';
-import { HttpError, readJson, type AppEnv } from '../lib/http';
-import { chat, isOpenAIConfigured } from '../lib/openai';
+import { query, queryOne, transaction } from '../db.js';
+import { getUserName, isUuid, logActivity, requireItemAccess, requireListAccess, type ListRow } from '../lib/access.js';
+import { HttpError, readJson, type AppEnv } from '../lib/http.js';
+import { chat, isOpenAIConfigured } from '../lib/openai.js';
 
 export const itemRoutes = new Hono<AppEnv>();
 

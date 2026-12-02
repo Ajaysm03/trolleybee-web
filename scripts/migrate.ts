@@ -17,8 +17,8 @@ for (const file of ['.env.local', '.env']) {
 }
 
 const { getMigrations } = await import('better-auth/db/migration');
-const { auth } = await import('../server/auth');
-const { getPool } = await import('../server/db');
+const { auth } = await import('../server/auth.js');
+const { getPool } = await import('../server/db.js');
 
 console.log('1/2  Better Auth tables (user, session, account, verification)…');
 const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);

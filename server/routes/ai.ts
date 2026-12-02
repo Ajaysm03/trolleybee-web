@@ -9,11 +9,11 @@
  *  - If the AI call fails, the quota unit is given back.
  */
 import { Hono } from 'hono';
-import { query, queryOne, transaction } from '../db';
-import { requireFamilyMember } from '../lib/access';
-import { HttpError, rateLimit, readJson, type AppEnv } from '../lib/http';
-import { chat } from '../lib/openai';
-import { cleanLanguage, LANGUAGE_NAMES, visibleListSql } from './receipts';
+import { query, queryOne, transaction } from '../db.js';
+import { requireFamilyMember } from '../lib/access.js';
+import { HttpError, rateLimit, readJson, type AppEnv } from '../lib/http.js';
+import { chat } from '../lib/openai.js';
+import { cleanLanguage, LANGUAGE_NAMES, visibleListSql } from './receipts.js';
 
 export const aiRoutes = new Hono<AppEnv>();
 

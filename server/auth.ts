@@ -11,7 +11,7 @@
  * browser never handles tokens directly.
  */
 import { betterAuth } from 'better-auth';
-import { getPool, query } from './db';
+import { getPool, query } from './db.js';
 
 const googleConfigured = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
