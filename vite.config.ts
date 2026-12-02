@@ -53,6 +53,11 @@ export default defineConfig(({ mode }) => {
       injectRegister: false,
       // Pre-cache all built JS/CSS/font assets so repeat visits load instantly
       workbox: {
+        // Activate a new version immediately instead of waiting until every tab is closed;
+        // registerSW() in main.tsx then reloads the page once onto the new version.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,woff,woff2,ttf,svg,png,ico}'],
         // Don't cache API calls
         navigateFallbackDenylist: [/^\/api\//],
