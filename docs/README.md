@@ -1,8 +1,10 @@
 # TrolleyBee — Project Documentation
 
-This folder contains complete professional documentation for **TrolleyBee**, a multilingual, family-oriented grocery management app with a React web client, a Flutter Android client, and a Supabase Edge Function backend.
+This folder documents **TrolleyBee**, a multilingual, family-oriented grocery app: a React web app (installable PWA) with its own API on Vercel, and a Flutter Android app that is pending migration to that API.
 
-All documents reflect the **actual state of the code** as of May 2026. Where features are not yet implemented, that is explicitly called out — nothing is assumed.
+**Docs version:** 2.0 · **Last updated:** December 2026
+
+> **Update status:** all documents in this folder were updated to version 2.0 in December 2026 and describe the Vercel + Neon + Better Auth web app. Mentions of Supabase refer only to the legacy backend the Flutter app still uses until it is migrated.
 
 ---
 
@@ -10,51 +12,70 @@ All documents reflect the **actual state of the code** as of May 2026. Where fea
 
 | # | Document | Audience | What it covers |
 |---|---|---|---|
-| 1 | [01-PRD.md](./01-PRD.md) | Product, exec, design | What we're building and why — overview, problem, goals, personas, user roles, features, FR/NFR, user stories, business rules, success metrics. |
-| 2 | [02-TRD.md](./02-TRD.md) | Engineering | How we're building it — system architecture, frontend & backend stacks, auth flow, state management, deployment, security, performance, scalability, env setup, known tech debt. |
-| 3 | [03-Application-Flow.md](./03-Application-Flow.md) | Engineering, QA, design | User journeys & screen flows — auth, navigation, every module's CRUD path, error handling, empty states, edge cases. Mermaid diagrams included. |
-| 4 | [04-Design-System.md](./04-Design-System.md) | Design, frontend | Visual & interaction language — typography, full color palette (light & dark), spacing, radii, component inventory, button/form/card patterns, animation, accessibility, dark/light mode handling, microcopy tone. |
-| 5 | [05-Backend-Schema.md](./05-Backend-Schema.md) | Backend engineering | Backend reference — KV store namespace map, ER diagram, every API endpoint with request/response, validation, authorization model, middleware, caching, storage. |
-| 6 | [06-Implementation-Plan.md](./06-Implementation-Plan.md) | Eng leads, PM | What's done, what's pending, and how to sequence the rest — status matrix, phase plan (6 phases), priority matrix, technical dependencies, risks, team roles. |
-| 7 | [07-Future-Roadmap.md](./07-Future-Roadmap.md) | Product, exec | Where we want to go — short / mid / long-term improvements, AI opportunities, UX enhancements, performance, security, infrastructure, monetization, open questions, 2-year vision. |
+| 1 | [01-PRD.md](./01-PRD.md) | Product, exec, design | What we're building and why: features, roles, requirements, business rules, known gaps. |
+| 2 | [02-TRD.md](./02-TRD.md) | Engineering | How it's built: architecture, stacks, auth, state, deployment, security, tech debt. |
+| 3 | [03-Application-Flow.md](./03-Application-Flow.md) | Engineering, QA, design | Screen-by-screen flows: auth, invites, navigation, lists, receipts, AI, settings, errors, edge cases (Mermaid diagrams). |
+| 4 | [04-Design-System.md](./04-Design-System.md) | Design, frontend | Typography, colours (light & dark), spacing, components, animation, accessibility. |
+| 5 | [05-Backend-Schema.md](./05-Backend-Schema.md) | Backend engineering | Data model, API endpoints, validation, authorization. |
+| 6 | [06-Implementation-Plan.md](./06-Implementation-Plan.md) | Eng leads, PM | What's done, what's pending, phases, priorities, risks. |
+| 7 | [07-Future-Roadmap.md](./07-Future-Roadmap.md) | Product, exec | Short / mid / long-term improvements, AI ideas, monetisation, open questions. |
+| — | [../DEPLOYMENT.md](../DEPLOYMENT.md) | Engineering, ops | **Setup and deployment guide:** Vercel, Neon, Better Auth, environment variables, migrations. |
+
+---
+
+## Current architecture at a glance
+
+| Part | What we use |
+|---|---|
+| Production URL | https://trolleybee-web.vercel.app |
+| Hosting | Vercel project `trolleybee-web`: static Vite build + one Vercel Function (`api/index.ts`, Node 22, Singapore region) running a Hono API at `/api/*` (`server/app.ts`). |
+| Database | Neon Postgres (Singapore). Schema in `server/schema.sql`; migrate with `npm run db:migrate`. |
+| Sign-in | Better Auth (`server/auth.ts`): email/password (min 8 characters), Google, password reset by email (Resend). Session in an http-only cookie. |
+| Authorization | Every non-public route uses the session user and checks family membership / admin / list access (`server/lib/access.ts`). Roles are per family; users can be in several families. |
+| Live updates | Polling while the tab is visible (≈5 s open list, 15 s lists, 60 s family). |
+| AI | OpenAI, called only from the server (`server/lib/openai.ts`); 50 calls per family per day; results cached. |
+| Code & CI | Private GitHub repo; CI runs typecheck, unit tests and build. Push to `main` deploys to production. |
+| Android (Flutter) | Still on the legacy Supabase backend — **pending migration**. |
+
+Known gaps: Flutter not migrated; AI unavailable until OpenAI billing is added; reset emails need Resend configured; nutrition badge blocked by CORS; no push notifications. See PRD §12.3.
 
 ---
 
 ## Quick links
 
-- **Web app source:** `../src/`
-- **Flutter app source:** `../Flutter/lib/`
-- **Backend source:** `../supabase/functions/server/`
-- **Web entry point:** `../index.html` → `../src/main.tsx`
-- **Flutter entry point:** `../Flutter/lib/main.dart`
-- **Backend deploy target:** Supabase Edge Function `make-server-22eacafe`
-- **Latest APK:** `../TrolleyBee-1.0.0.apk`
+- **Web app source:** `../src/` (entry: `../index.html` → `../src/main.tsx`)
+- **API source:** `../server/` (routes in `../server/routes/`), Vercel entry `../api/index.ts`
+- **Database schema:** `../server/schema.sql`
+- **Environment variables:** `../.env.example`
+- **Setup / deployment:** `../DEPLOYMENT.md`
+- **Flutter app source:** `../Flutter/lib/` (legacy backend)
 
 ## Status legend used across docs
 
-- ✅ **Production-ready** — implemented and tested manually.
-- ⚠️ **Partial** — wired up but the UI / edge cases are incomplete.
+- ✅ **Implemented** — built and tested.
+- ⚠️ **Partial** — works with limitations, or built but currently unavailable.
 - 🚧 **Stubbed** — placeholder UI; logic missing.
 - ❌ **Not started** — planned but no code yet.
 
 ## Conventions
 
-- All times are in ISO 8601.
-- All money values are integers or floats in **₹ INR** (currency is currently hardcoded; multi-currency support is in the roadmap).
-- All IDs are 16-char lowercase hex slices of `crypto.randomUUID()` (server-generated).
-- All invite codes are 6 chars from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no I, O, 0, 1).
-- All API paths in this folder are relative to the Edge Function base URL:
-  `https://vficvkicmazigttbwjir.supabase.co/functions/v1/make-server-22eacafe`
+- Times are ISO 8601 (stored in UTC).
+- Money is stored as numbers in the family's currency (INR, USD, EUR, AED or SGD). An item's `price` is the **line total** for its whole quantity.
+- App record IDs (families, lists, items, receipts) are UUIDs; user IDs are text IDs issued by Better Auth.
+- Invite codes are 6 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no I, O, 0, 1). Invite links look like `https://trolleybee-web.vercel.app/join?code=XXXXXX`.
+- API paths in these docs are relative to `/api` on the app's own domain, e.g. `https://trolleybee-web.vercel.app/api/me`.
 
 ## Contributing to these docs
 
 When you ship a feature, update:
 1. The status table in `06-Implementation-Plan.md`.
-2. The relevant FR section in `01-PRD.md` (if it changes product behavior).
-3. The relevant flow diagram in `03-Application-Flow.md`.
-4. New endpoints/fields in `05-Backend-Schema.md`.
+2. The relevant feature / FR section in `01-PRD.md` (if product behaviour changes).
+3. The relevant flow in `03-Application-Flow.md`.
+4. New endpoints / fields in `05-Backend-Schema.md`.
 5. New UI patterns in `04-Design-System.md`.
+6. Setup or environment changes in `../DEPLOYMENT.md`.
 
 When you discover technical debt, add it to:
-- §17 of `02-TRD.md` (known tech debt).
-- §3.2 / §7 of `06-Implementation-Plan.md` (pending modules / risks).
+- The known tech debt section of `02-TRD.md`.
+- The pending modules / risks sections of `06-Implementation-Plan.md`.
+- PRD §12.3 if users will notice it.

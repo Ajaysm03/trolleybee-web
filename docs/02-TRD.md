@@ -1,154 +1,124 @@
 # TrolleyBee — Technical Requirements Document (TRD)
 
-**Document version:** 1.0
-**Last updated:** May 2026
-**Companion to:** `01-PRD.md`
+**Document version:** 2.0
+**Last updated:** December 2026
+**Companion to:** `01-PRD.md`, `05-Backend-Schema.md` (database + full API reference), `DEPLOYMENT.md` (repo root, step-by-step setup)
+
+---
+
+## What changed in v2.0
+
+Version 1.0 (May 2026) described a web + Flutter app sharing one Supabase project (Deno Edge Function, single JSONB key/value table, Supabase Auth, Storage and Realtime). In December 2026 the **web app moved off Supabase completely**:
+
+| Area | v1.0 (Supabase) | v2.0 (now, web app) |
+|---|---|---|
+| Hosting | none committed | Vercel project `trolleybee-web` — static Vite build + one Vercel Function |
+| API | Deno Edge Function `make-server-22eacafe` | Hono app in `server/`, served at `/api/*` by `api/index.ts` (Node 22, region `sin1`) |
+| Database | one KV table `kv_store_22eacafe` | Neon Postgres (Singapore), relational schema in `server/schema.sql` |
+| Auth | Supabase Auth, anon-key bearer, **client-supplied user ids trusted** | Better Auth 1.7, http-only session cookie, identity always taken from the session |
+| Authorization | almost none | membership + per-family role checks on every route (`server/lib/access.ts`) |
+| Sync | Supabase Realtime + 120 s poll | "smart polling" (5 s / 15 s / 60 s, only while the tab is visible) |
+| Avatars | Supabase Storage bucket | small data URL in `profiles.avatar` |
+| AI | OpenAI from the Edge Function, no limits | OpenAI from the server with a per-family daily quota, server cache and rate limits |
+| Push | FCM | removed — nothing sends push notifications |
+| CI | none | GitHub Actions: type-check, unit tests, build |
+
+Alongside the migration, a full audit fixed ~60 issues, including the critical ones: anyone could edit any user or make themselves admin; routes had no family-membership checks; "Buy again" suggestions crashed the app; the Shopping Coach sent `Bearer true`; Leave family always failed; password reset never asked for a new password; and receipt prices were double-counted.
+
+**The Flutter app was not migrated.** It still talks to the legacy Supabase backend (see §16).
 
 ---
 
 ## 1. System Architecture
 
-TrolleyBee follows a thin-client / fat-edge-function pattern. Two independent client codebases (web and Android) talk to a single Supabase project that hosts both Postgres-backed key-value storage and a Deno Edge Function exposing the application API.
+TrolleyBee web is one Vercel project: a static single-page app plus one serverless function that runs the whole API. The browser and the API share the same origin, so there is no CORS and the session cookie is first-party.
 
 ```
-┌──────────────────────┐        ┌──────────────────────┐
-│  React/Vite Web App  │        │   Flutter Android    │
-│   (Chrome/Safari)    │        │       App (APK)      │
-└──────────┬───────────┘        └──────────┬───────────┘
-           │  HTTPS (anon-key bearer)      │
-           ▼                               ▼
-┌────────────────────────────────────────────────────┐
-│  Supabase Edge Function (Deno + Hono)              │
-│  Path: /functions/v1/make-server-22eacafe          │
-│  - Auth helpers (signup, /user/ensure)             │
-│  - CRUD for families, lists, items, receipts       │
-│  - AI proxy (OpenAI GPT-4o-mini)                   │
-│  - Analytics aggregator                            │
-└──────┬───────────────────────┬────────────────────┘
-       │ service-role key      │
-       ▼                       ▼
-┌─────────────────┐    ┌─────────────────────────┐
-│ Supabase Auth   │    │ Postgres KV table        │
-│ (PKCE, OAuth,   │    │ kv_store_22eacafe        │
-│  email/pw)      │    │ (single key/value table) │
-└─────────────────┘    └─────────────────────────┘
-                       ┌─────────────────────────┐
-                       │ Supabase Storage         │
-                       │ bucket: avatars (private)│
-                       └─────────────────────────┘
-                       ┌─────────────────────────┐
-                       │ OpenAI API               │
-                       │ (gpt-4o-mini, vision)    │
-                       └─────────────────────────┘
+                    https://trolleybee-web.vercel.app
+┌───────────────────────────────────────────────────────────────────┐
+│ Vercel (region sin1, Singapore)                                   │
+│                                                                   │
+│  ┌──────────────────────────┐     ┌────────────────────────────┐  │
+│  │ Static files (dist/)     │     │ Vercel Function            │  │
+│  │ React SPA + PWA service  │     │ api/index.ts (Node 22)     │  │
+│  │ worker, served from CDN  │     │  └─ Hono app server/app.ts │  │
+│  └──────────────────────────┘     │     ├─ /api/auth/* → Better│  │
+│        ▲                          │     │   Auth               │  │
+│        │ vercel.json rewrites:    │     ├─ session middleware  │  │
+│        │  /api/(.*) → /api        │     └─ routes/*.ts         │  │
+│        │  everything else →       └──────┬──────────┬──────────┘  │
+│        │  /index.html (SPA)              │          │             │
+└────────┼─────────────────────────────────┼──────────┼─────────────┘
+         │                                 │ pg Pool  │ HTTPS
+   Browser (same origin,                   ▼          ▼
+   http-only session cookie)   ┌──────────────────┐ ┌──────────────────┐
+                               │ Neon Postgres     │ │ OpenAI Chat       │
+                               │ aws ap-southeast-1│ │ Completions       │
+                               │ (Singapore)       │ │ (gpt-4o-mini)     │
+                               └──────────────────┘ └──────────────────┘
+                               Optional: Resend (password-reset email),
+                               Google OAuth, PostHog (browser analytics)
 ```
 
 ### Architectural patterns
-- **Edge-function-as-monolith:** all business logic lives in one Hono app (`supabase/functions/server/index.tsx`). The clients are intentionally dumb.
-- **Single Postgres KV table:** no relational schema; logical "tables" are prefixed key namespaces.
-- **Shared backend across clients:** identical wire contracts for web and Android. There is *no* mobile-specific endpoint.
-- **PKCE for OAuth:** required because mobile and web both use a redirect-based flow.
+- **One API function, many routes.** All business logic is in a single Hono app (`server/app.ts` + `server/routes/*.ts`). Vercel sends every `/api/*` request to `api/index.ts`, which hands it to Hono.
+- **Same code locally and in production.** In `npm run dev`, `@hono/vite-dev-server` serves the same Hono app at `/api/*` inside the Vite dev server (`server/dev-entry.ts`).
+- **Server decides who you are.** The user is always read from the Better Auth session cookie (`c.get('user')`). User ids sent by the browser are ignored.
+- **Relational data with real foreign keys.** Cascades clean up lists, items, receipts etc. when a family is deleted (see `05-Backend-Schema.md`).
+- **Polling instead of realtime.** Simple, stateless, works on serverless.
 
 ---
 
-## 2. Frontend Stack
-
-### 2.1 Web app (`src/`)
+## 2. Frontend Stack (web, `src/`)
 
 | Layer | Choice | Version |
 |---|---|---|
-| Language | TypeScript (TSX) | implicit via Vite |
-| Framework | React | 18.3.1 |
+| Language | TypeScript (TSX) | 5.9.3 |
+| Framework | React | 18.3 |
 | Build / dev | Vite | 6.3.5 |
-| Routing | React Router (data router) | 7.13.0 |
-| Styling | Tailwind CSS v4 + custom CSS variables | 4.1.12 |
-| Component library | shadcn/ui (44 Radix-based primitives in `components/ui/`) | various 1.x/2.x |
+| Routing | React Router (data router, lazy-loaded pages) | 7.13.0 |
+| Styling | Tailwind CSS v4 + CSS variables | 4.1.12 |
+| Component library | shadcn/ui (Radix primitives in `components/ui/`) | various |
 | Some screens | Material UI | 7.3.5 |
-| Icons | lucide-react + a handful of MUI icons | 0.487.0 |
+| Icons | lucide-react (+ a few MUI icons) | 0.487.0 |
 | Charts | Recharts | 2.15.2 |
-| Animation | `motion` (framer-motion successor) | 12.23.24 |
+| Animation | `motion` | 12.23.24 |
 | Forms | react-hook-form | 7.55.0 |
-| Drag-and-drop | react-dnd (html5 + touch backends) | 16.0.1 |
-| Toasts | sonner | 2.0.3 |
-| Drawers / sheets | vaul | 1.1.2 |
-| Auth client | @supabase/supabase-js | ^2.96.0 |
+| Drag-and-drop | react-dnd (HTML5 + touch backends) | 16.0.1 |
+| Toasts / sheets | sonner / vaul | 2.0.3 / 1.1.2 |
+| Auth client | `better-auth/react` (`authClient` in `src/app/lib/api.ts`) | 1.7.25 |
+| PWA | vite-plugin-pwa (Workbox) | ^1.3.0 |
+| Analytics | posthog-js (only when `VITE_POSTHOG_KEY` is set) | ^1.244.0 |
+| QR codes | qrcode.react | ^4.2.0 |
 | Image export | html2canvas-pro | ^2.0.2 |
-| QR | qrcode.react | ^4.2.0 |
-| Carousel | embla-carousel-react, react-slick | 8.6.0 / 0.31.0 |
 
-### 2.2 Flutter app (`Flutter/`)
+There is no Supabase SDK in the web app any more.
 
-| Layer | Choice | Version |
-|---|---|---|
-| Language | Dart | ≥3.0.0 < 4.0.0 |
-| Framework | Flutter | 3.29.3 (verified working) |
-| State management | Riverpod (`flutter_riverpod`, `riverpod_annotation`) | 2.6.1 / 2.6.1 |
-| Routing | go_router | 14.8.1 |
-| Auth client | supabase_flutter | 2.8.4 |
-| Charts | fl_chart | 0.70.2 |
-| Image picking | image_picker | 1.1.2 |
-| QR | qr_flutter | 4.1.0 |
-| Cached images | cached_network_image | 3.4.1 |
-| HTTP | http | 1.2.2 |
-| Local prefs | shared_preferences | 2.3.3 |
-| Skeleton loaders | shimmer | 3.0.0 |
-| URL launcher | url_launcher | 6.3.1 |
-| Icons | flutter_launcher_icons (dev) | 0.14.3 |
-| Codegen | build_runner + riverpod_generator | 2.4.15 / 2.6.5 |
-
-### Folder layout — Flutter (relevant)
+### Folder layout — web (relevant)
 
 ```
-Flutter/lib/
-├── app.dart                 # MaterialApp.router + GoRouter config
-├── main.dart                # Supabase init + ProviderScope
-├── core/
-│   ├── constants/api_constants.dart
-│   ├── l10n/app_localizations.dart      # 6-language i18n
-│   └── theme/app_theme.dart
-├── features/
-│   ├── auth/                # login, signup, forgot-pw, splash
-│   ├── family/              # family-setup wizard
-│   ├── lists/               # list home + list detail
-│   ├── receipt/             # receipt scanner
-│   ├── analytics/
-│   ├── ai/
-│   ├── settings/
-│   └── shell/main_shell.dart  # bottom-tab shell
-├── models/                  # AppUser, FamilyGroup, GroceryList, GroceryItem, ReceiptHistory
-├── providers/
-│   ├── auth_provider.dart   # StateNotifier<AuthState>
-│   ├── data_provider.dart   # FutureProvider.autoDispose family of queries
-│   ├── theme_provider.dart
-│   └── language_provider.dart
-└── services/
-    └── api_service.dart     # Centralized HTTP client (mirrors web apiFetch)
-```
-
-### Folder layout — Web (relevant)
-
-```
+api/index.ts                 # Vercel Function entry → Hono app
+server/
+├── app.ts                   # Hono app: error handler, public routes, auth middleware, route mounting
+├── auth.ts                  # Better Auth config (email/password, Google, reset emails)
+├── db.ts                    # pg Pool + query / queryOne / transaction helpers
+├── schema.sql               # TrolleyBee tables (idempotent)
+├── dev-entry.ts             # entry used by the Vite dev server
+├── lib/
+│   ├── access.ts            # requireFamilyMember / requireFamilyAdmin / requireListAccess / requireItemAccess, activity log
+│   ├── http.ts              # HttpError, readJson, in-memory rateLimit
+│   ├── openai.ts            # minimal OpenAI Chat Completions client
+│   └── users.ts             # builds the User payload returned by /api/me
+└── routes/                  # me, family, lists, items, insights, receipts, ai
+scripts/migrate.ts           # npm run db:migrate
 src/
-├── main.tsx
-├── app/
-│   ├── routes.tsx           # createBrowserRouter w/ guards
-│   ├── lib/                 # contexts + helpers (Auth, Data, Theme, Language, AiCache, supabase, i18n, types)
-│   ├── pages/               # ListDetailPage (only file here)
-│   └── components/
-│       ├── ai/              # AiHubPage + 3 cards + AiCacheContext
-│       ├── analytics/       # AnalyticsPage + BudgetAlertProvider + price/budget exports
-│       ├── auth/            # Login/Signup/ForgotPw + RouteGuards
-│       ├── family/          # FamilySetup wizard
-│       ├── layout/          # AppLayout + TabLayout
-│       ├── lists/           # ListsHome, ListDetail, item rows, sheets, suggestions
-│       ├── onboarding/      # OnboardingTutorial + useOnboarding hook
-│       ├── receipt/         # ReceiptScanner + history + stats + comparison
-│       ├── settings/        # SettingsPage + ProfileEditSheet + FamilyBudgetGoal + InviteQRCode
-│       ├── ui/              # 44 shadcn primitives
-│       └── voice/           # VoiceButton (Web Speech API)
-├── assets/                  # TrolleyBee logo PNG
-└── styles/
-    ├── theme.css            # CSS variables (light + dark) + Tailwind @theme
-    └── fonts.css            # Inter + Noto Sans (Latin + 4 Indic scripts)
+├── main.tsx                 # registers the service worker, starts analytics, renders <App/>
+└── app/
+    ├── routes.tsx           # router + guards; pages lazy-loaded
+    ├── lib/                 # api.ts, AuthContext, DataContext, ThemeContext, LanguageContext,
+    │                        # currencyContext, useRealtimeSync (polling), i18n, types, pendingInvite, ...
+    └── components/          # activity, ai, analytics, auth, family, layout, lists, onboarding,
+                             # receipt, settings, ui, voice
 ```
 
 ---
@@ -157,304 +127,345 @@ src/
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Runtime | Deno (Supabase Edge Functions) | `Deno.serve(app.fetch)` |
-| HTTP framework | Hono | with `logger`, `cors` middleware |
-| Auth | Supabase Auth (email/pw + Google OAuth + PKCE) | service-role key used inside the function for `auth.admin.createUser` and avatar storage |
-| Storage | Supabase Storage | private bucket `make-22eacafe-avatars` |
-| Database | Postgres (single KV table) | `kv_store_22eacafe (key TEXT PK, value JSONB)` |
-| AI proxy | OpenAI Chat Completions API | model `gpt-4o-mini` |
-| Deployment | Supabase Edge Functions (manual deploy via `supabase functions deploy`) | function name: `make-server-22eacafe` |
-
-### Source files
-- `supabase/functions/server/index.tsx` — 1,716-line Hono app implementing every route.
-- `supabase/functions/server/kv_store.tsx` — 86-line wrapper exposing `get / set / del / getByPrefix` against the Postgres table.
+| Runtime | Node.js 22 on Vercel Functions | `api/index.ts`, region `sin1`, `maxDuration` 60 s |
+| HTTP framework | Hono 4.13 | `basePath('/api')`, adapter `hono/vercel` |
+| Auth | Better Auth 1.7.25 | own tables in the same database |
+| Database driver | `pg` 8.23 `Pool` | max 5 connections per instance, 10 s idle timeout; NUMERIC → JS number, DATE kept as `YYYY-MM-DD` string |
+| Database | Neon Postgres (Vercel Marketplace) | region aws ap-southeast-1 (Singapore) |
+| AI | OpenAI Chat Completions via `fetch` | model from `OPENAI_MODEL`, default `gpt-4o-mini` |
+| Email | Resend 6.x | only for password-reset emails; optional |
 
 ---
 
-## 4. Database Technologies
+## 4. Database
 
-- **Primary store:** Postgres (managed by Supabase), single key/value table `kv_store_22eacafe`.
-- **Auxiliary:** Supabase Auth's built-in `auth.users` table for credentials.
-- **Object storage:** Supabase Storage (S3-compatible) for avatars only.
+- **Neon Postgres**, one database shared by Better Auth and the app.
+- Better Auth owns `user`, `session`, `account`, `verification`.
+- TrolleyBee owns `profiles`, `families`, `family_members`, `former_members`, `family_budgets`, `grocery_lists`, `grocery_items`, `receipts`, `activity`, `ai_cache`, `ai_quota`, `aisle_order`.
+- All app tables reference Better Auth's `"user"(id)` (TEXT). Family-owned data cascades on family delete.
+- Schema, indexes, constraints and the ER diagram are in `05-Backend-Schema.md`.
 
-The full namespace map is documented in `05-Backend-Schema.md`.
-
-> **Technical debt:** A single JSONB KV table means there are no foreign keys, no relational queries, no automatic referential integrity, and most reads are `WHERE key LIKE 'prefix:%'` scans. Acceptable today at small scale; will need migration to typed tables as data grows (see `07-Future-Roadmap.md`).
+**Money rule:** `grocery_items.price` is the **line total** for the whole quantity. Spend is always `SUM(price)` and is never multiplied by quantity (this fixed a double-counting bug from receipt imports).
 
 ---
 
 ## 5. Third-Party Integrations
 
-| Service | Purpose | Where |
-|---|---|---|
-| **Supabase** | Auth + DB + Storage + Realtime + Edge Functions | both clients + backend |
-| **OpenAI** | Receipt OCR (vision) + AI insights (text) | backend only |
-| **Google OAuth** | Sign-in | configured in Supabase Auth, surfaces in both clients |
-| **Web Speech API** | Voice input (browser-native, not a vendor) | web only |
+| Service | Purpose | Where | Required? |
+|---|---|---|---|
+| **Vercel** | Hosting, serverless function, deploys | — | yes |
+| **Neon** | Postgres database | server | yes |
+| **OpenAI** | Receipt OCR (vision), AI insights, coach, item-name normalisation and translation | server only | for AI features |
+| **Google OAuth** | "Continue with Google" | Better Auth | optional (button hidden when not configured) |
+| **Resend** | Password-reset emails | server | optional (without it the link is only logged) |
+| **PostHog** | Product analytics | browser | optional |
+| **Web Speech API** | Voice input (browser-native) | browser | — |
+| **OpenFoodFacts** | Nutrition badge lookup | browser | currently blocked by CORS (see §17) |
 
-No analytics SDK, no crash reporter, no push provider integrated as of this writing.
+No push provider (FCM was removed), no error tracker.
 
 ---
 
-## 6. APIs / Services Used
+## 6. API Conventions
 
-All endpoints are documented in detail in `05-Backend-Schema.md`. High-level grouping:
+- **Base path:** `/api` on the same origin as the website (e.g. `https://trolleybee-web.vercel.app/api/lists/:familyId`). The web client uses `apiFetch(path)` with `API_BASE = '/api'`.
+- **Authentication:** the Better Auth session cookie, sent automatically (`credentials: 'same-origin'`). No `Authorization` header, no tokens in JavaScript.
+- **Public routes:** `GET /api/health`, `GET /api/config` (`{ googleEnabled }`), and `/api/auth/*` (Better Auth). Everything else returns `401 { error: "Please sign in again" }` without a valid session.
+- **Bodies:** JSON in, JSON out. An empty or invalid JSON body is read as `{}` and then validated.
+- **Errors:** always `{ "error": "Readable sentence" }` with an HTTP status. Thrown `HttpError`s keep their status and message; anything unexpected is logged and returns `500 { error: "Something went wrong on our side. Please try again." }`. Unknown routes return `404 { error: "Not found" }`. The client turns these into `ApiError(status, message)` and shows the message; a `401` also fires a `trolleybee:unauthorized` event so the app returns to the login screen.
+- **Status codes used:** 200, 400 (invalid input), 401 (not signed in), 403 (not a member / not allowed), 404, 413 (payload too large), 429 (rate limit or AI quota), 500, 502 (AI failed or returned bad data), 503 (AI not configured / out of credit, or could not create family).
+- **Time zones:** month-based insights accept `?tz_offset_minutes=N` (local − UTC, e.g. 330 for India); default UTC.
+
+Route groups (full reference in `05-Backend-Schema.md` §5):
 
 | Domain | Endpoints |
 |---|---|
-| Auth | `POST /auth/signup`, `POST /user/ensure` |
-| User | `GET/PUT /user/:userId`, `POST /user/:userId/avatar` |
-| Family | `POST /family`, `POST /family/join`, `GET /family/:id`, `DELETE /family/:id/members/:memberId`, `PUT /family/:id/transfer-admin`, `GET/PUT /family/:id/monthly-budget` |
-| Lists | `GET /lists/:familyId`, `POST /lists`, `PUT /lists/:id/members`, `PUT /lists/:id/archive`, `PUT /lists/:id/unarchive`, `DELETE /lists/:id`, `PUT /lists/:id/budget` |
-| Items | `GET /items/:listId`, `POST /items`, `POST /items/bulk`, `PUT /items/:id/toggle`, `PUT /items/:id`, `DELETE /items/:id`, `PUT /items/reorder` |
+| Public | `GET /health`, `GET /config`, `GET`/`POST /auth/*` |
+| Me | `GET/PUT /me`, `PUT /me/active-family`, `POST/DELETE /me/avatar` |
+| Family | `POST /family`, `POST /family/join`, `GET/PUT /family/:id`, `POST /family/:id/leave`, `DELETE /family/:id/members/:memberId`, `PUT /family/:id/transfer-admin`, `GET/PUT /family/:id/monthly-budget` |
+| Lists | `GET /lists/:familyId`, `POST /lists`, `PUT /lists/:id/{members,archive,unarchive,budget}`, `DELETE /lists/:id` |
+| Items | `GET /items/:listId`, `POST /items`, `POST /items/bulk`, `PUT /items/reorder`, `PUT /items/:id/toggle`, `PUT /items/:id`, `DELETE /items/:id` |
+| Insights | `GET /budget-alerts/:familyId`, `GET /recurring/:familyId`, `GET /analytics/:familyId`, `GET /activity/:familyId` |
 | Receipts | `POST /receipt/scan`, `POST /receipt/history`, `GET /receipt/history/:familyId`, `DELETE /receipt/history/:familyId/:receiptId` |
-| AI | `POST /ai/budget-advisor`, `POST /ai/nutrition-insights`, `POST /ai/expiry-tracker` |
-| Analytics | `GET /analytics/:familyId`, `GET /budget-alerts/:familyId`, `GET /recurring/:familyId` |
-| Health | `GET /health` |
-
-All endpoints share base URL `https://vficvkicmazigttbwjir.supabase.co/functions/v1/make-server-22eacafe`.
+| AI | `POST /ai/{budget-advisor,nutrition-insights,expiry-tracker,coach,translate-item,aisle-order/record}`, `GET /ai/{predict-list,aisle-order}` |
 
 ---
 
-## 7. Authentication Flow
+## 7. Authentication
 
-### 7.1 Email / password
-1. Client → `POST /auth/signup { email, password, name }`.
-2. Server `supabase.auth.admin.createUser` with `email_confirm: true` (auto-confirmed).
-3. Server writes initial profile under `user:{id}` (role=admin, no family).
-4. Client immediately calls `supabase.auth.signInWithPassword` to get a session.
-5. `onAuthStateChange` fires `SIGNED_IN` → client calls `POST /user/ensure` to fetch profile.
+Better Auth runs inside the API at `/api/auth/*` (`server/auth.ts`). The browser uses `authClient` from `better-auth/react`.
 
-### 7.2 Google OAuth (PKCE)
-1. Client → `supabase.auth.signInWithOAuth({ provider: 'google', redirectTo, flowType: 'pkce' })`.
-2. Browser/Custom-Tab opens Google OAuth → user authenticates.
-3. Google redirects to `redirectTo`:
-   - Web: site origin with `?code=…`.
-   - Flutter (Android): `com.trolleybee.trolleybee://login-callback/` — handled by intent filter; Supabase SDK exchanges the code internally.
-4. `supabase.auth.exchangeCodeForSession` runs.
-5. `onAuthStateChange` fires `SIGNED_IN` → client calls `POST /user/ensure` which idempotently creates or syncs the profile.
+### 7.1 Email and password
+1. Sign-up: `authClient.signUp.email({ email, password, name })`. Minimum password length 8. `autoSignIn` is on, so the user is signed in straight away.
+2. A database hook creates the user's `profiles` row (`ensureProfile`, also called defensively by `/api/me`).
+3. Sign-in: `authClient.signIn.email(...)`. Email verification is not required.
 
-### 7.3 Session restoration on startup
-- Web: `supabase.auth.getSession()` at boot returns the persisted session (localStorage). `INITIAL_SESSION` event handled by `AuthContext`.
-- Flutter: same mechanism via `supabase_flutter`'s built-in persistence. `AuthChangeEvent.initialSession` is the trigger.
+### 7.2 Google
+- Enabled only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; the client asks `GET /api/config` whether to show the button. Currently configured in production.
+- `prompt: 'select_account'`. Account linking is on with Google as a trusted provider, so someone who signed up with email can later "Continue with Google" with the same address.
 
-### 7.4 Authorization (current implementation)
-- All Edge Function calls send `Authorization: Bearer <anon-key>` (HS256 JWT).
-- The function does **not** verify the user's identity from a JWT; it trusts `userId` / `requesterId` passed in the URL or body.
-- Admin-only endpoints (`remove member`, `transfer admin`, `set family budget`) check `requesterId`'s role in the KV store.
-- This is documented as a known gap (NFR-6) and will be remediated by introducing JWT verification middleware.
+### 7.3 Password reset
+1. `/forgot-password` asks Better Auth to send a reset link.
+2. With `RESEND_API_KEY` set, the email goes out through Resend (`EMAIL_FROM`, default `TrolleyBee <onboarding@resend.dev>`). Without it, the link is written to the server log only (current production state).
+3. The link opens `/reset-password`, where the user chooses a new password. The link expires after 1 hour.
+4. On reset, all the user's existing sessions are revoked.
 
-### 7.5 Why the anon key, not the user JWT?
-- Supabase recently rolled out **ES256** user JWTs for new projects.
-- The Edge Function was originally configured to validate **HS256** tokens.
-- An ES256 user JWT triggers `UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM` from the function.
-- Both clients now exclusively bear the anon key. (See incident notes in `06-Implementation-Plan.md`.)
+### 7.4 Sessions
+- Stored in Better Auth's `session` table; the browser holds only an **http-only cookie** `better-auth.session_token` (`__Secure-` prefix on HTTPS).
+- On start-up `AuthContext` calls `GET /api/me`: success → signed in; `401` → signed out; other errors keep the current state and show an error.
+- Allowed hosts: `localhost:5173`, `127.0.0.1:5173`, `*.vercel.app` (production and previews) and `APP_DOMAIN` if set. Fallback base URL: `BETTER_AUTH_URL`.
+
+### 7.5 Invites
+- `/join?code=XXXXXX` links and QR codes carry the family invite code. If the visitor is not signed in, the code is remembered (`pendingInvite.ts`) through sign-up / login and then applied with `POST /api/family/join`.
 
 ---
 
-## 8. State Management
+## 8. Authorization Model
 
-### Web — React Context-based
+Every non-public route gets the user from the session and checks access with helpers in `server/lib/access.ts`:
+
+| Helper | Rule |
+|---|---|
+| `requireFamilyMember(user, familyId)` | caller must have a `family_members` row for that family → returns their role; else 403 |
+| `requireFamilyAdmin(user, familyId)` | as above and role must be `admin`; else 403 |
+| `requireListAccess(user, listId)` | list exists (404), caller is a family member, and can see the list: admin, **or** `member_ids` is empty, **or** caller is in `member_ids`, **or** caller created it; else 403 |
+| `requireItemAccess(user, itemId)` | item exists and caller passes `requireListAccess` for its list |
+
+- **Roles are per family** (`family_members.role`), so a user can be admin of one family and member of another. Multi-family is supported; `profiles.active_family_id` picks which one the app shows.
+- **List management** (members, budget, archive/unarchive, delete) is limited to the list creator or a family admin.
+- **Family admin only:** rename family, remove a member, transfer admin, set the monthly budget. Any member may change the family currency.
+- **Private-list privacy** extends to the activity feed, receipt history, receipt matching, predicted list and AI insights: entries tied to a list the caller cannot see are left out.
+- Ids are validated as UUIDs before querying; SQL is always parameterised.
+
+The full rule-by-route table is in `05-Backend-Schema.md` §5–6.
+
+---
+
+## 9. Data Flow and State Management
+
+### 9.1 Web — React Context
 | Context | Responsibility |
 |---|---|
-| `AuthContext` | `user`, `session`, `loading`, `googleLoading`, `error`; methods: login/signup/logout/loginWithGoogle/updateProfile/refreshUser. Subscribes to `onAuthStateChange`. |
-| `DataContext` | `family`, `familyMembers`, `formerMembers`, `lists`, `items` keyed by listId, `recurringSuggestions`. Optimistic mutations + Supabase Realtime sync. |
-| `ThemeContext` | `themePreference`, `resolvedTheme` (with `system` resolution). Persists to localStorage. |
-| `LanguageContext` | Active language; provided down from user profile. |
-| `AiCacheContext` | localStorage cache of AI results (7-day TTL, scoped by family + language). |
+| `AuthContext` | `user`, `loading`, `googleLoading`, `error`; login / signup / Google / logout / updateProfile / refresh via `authClient` and `/api/me`. Listens for `trolleybee:unauthorized`. |
+| `DataContext` | `family`, members, former members, `lists`, `items` per list, recurring suggestions. Calls `/api/*` through `apiFetch`; optimistic check/uncheck with rollback on error; polling (below). |
+| `ThemeContext` / `LanguageContext` / `currencyContext` | Theme (light/dark/system), active language (6 languages), family currency formatting. |
+| `AiCacheContext` (`components/ai/`) | Browser `localStorage` cache of AI card results, 7-day TTL, on top of the server cache. |
 
-All contexts use the **`globalThis` pattern** for HMR survival (the React context object itself is cached on `globalThis` to survive Vite hot reloads).
+### 9.2 Typical request
+1. Component calls a `DataContext` method → `apiFetch('/items', { method: 'POST', body })`.
+2. Vercel routes `/api/items` to the function → Hono → session middleware sets `c.get('user')`.
+3. Route validates input, runs the access check, writes to Postgres, bumps `grocery_lists.updated_at`, and logs to `activity` where relevant.
+4. Response JSON updates React state; other family members see it on their next poll.
 
-### Flutter — Riverpod
-| Provider | Type | Responsibility |
+### 9.3 Sync — "smart polling" (`src/app/lib/useRealtimeSync.ts`)
+Supabase Realtime was replaced by `usePolling(enabled, refresh, intervalMs)`:
+
+| Data | Interval | Where |
 |---|---|---|
-| `authProvider` | `StateNotifierProvider<AuthNotifier, AuthState>` | Mirrors web AuthContext. |
-| `familyProvider` | `FutureProvider.autoDispose<FamilyGroup?>` | Fetches `/family/:id`. |
-| `listsProvider` | `FutureProvider.autoDispose<List<GroceryList>>` | Fetches `/lists/:familyId`. |
-| `itemsProvider` | `FutureProvider.autoDispose.family<List<GroceryItem>, String>` | Per-list items. |
-| `receiptHistoryProvider` | `FutureProvider.autoDispose<List<ReceiptHistory>>` | Receipt history. |
-| `analyticsProvider` | `FutureProvider.autoDispose<AnalyticsData>` | Aggregated analytics. |
-| `themeProvider` | `StateNotifierProvider<ThemeNotifier, ThemeMode>` | Theme mode. |
-| `languageProvider` | `StateNotifierProvider<LanguageNotifier, AppLanguage>` | Active language. |
+| Items of the open list | 5 s | `ListDetail` (via the `useRealtimeKvSync` compatibility wrapper) |
+| Lists of the active family | 15 s | `DataContext` |
+| Family + members | 60 s | `DataContext` |
 
-Mutations call `apiService` directly and then invalidate the relevant provider with `ref.invalidate(...)`. **No optimistic updates** in Flutter today.
+- Polls only while the tab is visible; the timer stops when hidden.
+- Refreshes immediately when the tab becomes visible, the window regains focus, or the device comes back online.
+- Never runs two refreshes of the same thing at once.
 
----
-
-## 9. File Storage Strategy
-
-- **Avatars** — Supabase Storage bucket `make-22eacafe-avatars`, *private*.
-  - Path scheme: `{userId}/avatar_{timestamp}.{jpg|png}`.
-  - Old files for the same user are deleted on each new upload.
-  - Access via 1-year signed URLs returned to the client.
-  - Custom upload toggles `user.avatar_custom = true`, preventing OAuth profile-image overwrites on subsequent logins.
-- **Receipts** — *Not stored as files.* Receipt images are base64-encoded in-flight, OCR'd, and discarded; only the extracted structured data lives in the KV store.
-- **Application assets** — bundled with the client builds (logo PNG, app icon, fonts).
+Worst-case staleness is therefore about 5 s on an open list. This is a deliberate trade-off for simplicity on serverless.
 
 ---
 
-## 10. Deployment Architecture
+## 10. File Storage Strategy
 
-### Web (planned / current)
-- Build: `npm run build` → static assets in `dist/`.
-- Hosting: any static host (Vercel, Netlify, Cloudflare Pages, Supabase Hosting, S3+CDN). Currently no deployment pipeline is committed.
+- **Avatars:** the client shrinks the photo, then `POST /api/me/avatar` stores it as a data URL (JPEG/PNG/WebP, ≤ 400,000 characters ≈ 300 KB) in `profiles.avatar`. It overrides the Google photo (`user.image`); `DELETE /api/me/avatar` reverts. No file storage service is used.
+- **Receipts:** images are sent as data URLs, read by OpenAI, and discarded. Only the structured result is stored (`receipts.items` JSONB).
+- **App assets:** bundled in the build (`public/icons/*`, logo, fonts).
 
-### Android
-- Build: `flutter build apk --release` with `JAVA_HOME` pointing at Android Studio's bundled JDK.
-- Output: `Flutter/build/app/outputs/flutter-apk/app-release.apk`, copied to `TrolleyBee-1.0.0.apk` at project root for sideloading.
-- Signing: currently uses Android debug keystore (release builds are **not** play-store-ready until a real keystore is configured).
-- App ID: `com.trolleybee.trolleybee`.
+---
+
+## 11. Security
+
+| Topic | Current state |
+|---|---|
+| Identity | From the Better Auth session cookie only. Request-body user ids are ignored. |
+| Session cookie | http-only, `Secure` on HTTPS, same-origin; JavaScript never sees a token. |
+| Authorization | Membership / role / list-visibility checks on every route (§8). |
+| Passwords | Hashed by Better Auth; min 8 chars; sessions revoked on reset. |
+| Auth rate limiting | Better Auth's built-in limiter (on in production; strict limits on sign-in / sign-up). |
+| App rate limiting | In-memory per function instance (`rateLimit` in `server/lib/http.ts`): join family 10 / 10 min; receipt scan 10 / 10 min; AI insight cards 10 / min; coach 20 / min; predict-list 20 / min; translate 30 / min (per user). Soft: Vercel may run several instances. |
+| AI cost control | 50 AI calls per family per UTC day (`ai_quota`), server cache checked first (`ai_cache`), unit refunded if the call fails. |
+| Input validation | Hand-written validators per route: lengths, enums (categories, languages, currencies, themes), number ranges matching column sizes, UUID format, image data-URL format and size, bulk limits (200 items, 300 receipt lines). |
+| SQL injection | Parameterised queries only; dynamic column names in `PUT /items/:id` come from a fixed list. |
+| Secrets | Server-side env vars in Vercel. Only `VITE_POSTHOG_KEY` reaches the browser. `OPENAI_API_KEY` never leaves the server. |
+| Transport | HTTPS (Vercel), TLS to Neon (`sslmode=require`) and OpenAI. |
+| CORS | Not needed (same origin); no CORS middleware. |
+| Privacy | Former members are anonymised 180 days after leaving. Receipts filed under private lists are hidden from people who cannot see the list. |
+
+---
+
+## 12. Performance
+
+### Region co-location
+The Vercel Function runs in **`sin1` (Singapore)** and Neon runs in **aws ap-southeast-1 (Singapore)**, so database round-trips stay inside one region. This matters because most routes make several small queries. Users are mainly in India, about 30–60 ms from Singapore.
 
 ### Backend
-- Edge Function name: `make-server-22eacafe` under project `vficvkicmazigttbwjir`.
-- Deploy: `supabase functions deploy make-server-22eacafe` (manual).
-- Env vars (set in Supabase dashboard or `.env`):
-  - `SUPABASE_URL`
-  - `SUPABASE_SERVICE_ROLE_KEY`
-  - `OPENAI_API_KEY`
-
-### iOS
-- **Not configured.** The Flutter project's iOS folder isn't currently set up; planned for future release.
-
----
-
-## 11. Security Considerations
-
-| Topic | Current state | Recommendation |
-|---|---|---|
-| Secrets management | Server-only env vars (service-role key, OpenAI key) | OK |
-| Transport | HTTPS to Supabase, HTTPS to OpenAI | OK |
-| Auth | Anon-key bearer for all API calls; client-supplied `userId` trusted | ⚠️ Add JWT-verification middleware in the Edge Function; derive user identity from the verified JWT instead of the request body |
-| Storage access | Avatars in a *private* bucket exposed via 1-year signed URLs | Acceptable; consider shortening to 7 days + on-demand re-signing |
-| Input validation | Per-handler manual checks | Replace with Zod/Valibot schemas |
-| Rate limiting | None | Add per-IP + per-user rate limits, especially on `/receipt/scan` and AI endpoints (OpenAI cost protection) |
-| CORS | `origin: *` | Tighten to known origins once web is deployed to a fixed domain |
-| Logging | `console.log` everywhere | Pipe to structured logging service |
-| PII | User email, name, avatar in KV store; receipt items + prices | Add a deletion endpoint that purges `user:{id}` and orphans any references (GDPR/DPDP-ready) |
-
----
-
-## 12. Performance Considerations
+- `pg` Pool with at most 5 connections per instance, Neon's pooled connection string.
+- Counts (`item_count`, `purchased_count`) are computed in SQL with a lateral join; analytics, budget alerts and recurring suggestions are single aggregate queries.
+- Indexes on every family/list foreign key and on `(list_id, is_purchased, purchased_at)` for spend queries.
+- AI results cached in Postgres (3 h–30 days depending on feature, see `05-Backend-Schema.md`). AI calls time out after 45 s by default (receipt scan 55 s); function limit is 60 s.
+- Adding an item runs AI normalisation/translation with an 8 s timeout and never fails the request.
+- The activity feed keeps only the newest 200 entries per family.
 
 ### Frontend
-- **Web** uses Vite for dev (HMR <100 ms) and produces ESM-only production bundles. The shadcn/ui primitives are tree-shakeable. `motion` and `recharts` are large; consider route-level code splitting (currently the app is one big chunk).
-- **Flutter** uses release-mode AOT compilation; tree-shaken icon fonts (Cupertino 99.7% reduction; Material 99.5%) — APK size ~24.6 MB.
-- Image resizing client-side keeps `/receipt/scan` payloads modest (typically <500 KB).
-- Cached network images (`cached_network_image`) avoid repeated avatar fetches in Flutter.
+- Pages are lazy-loaded per route; vendor code is split into `vendor-react`, `vendor-recharts`, `vendor-motion` and `vendor-radix` chunks.
+- Receipt photos are re-encoded in the browser to stay under the ~4 MB request limit (Vercel rejects bodies over 4.5 MB).
+- Optimistic update for check/uncheck (the most frequent action while shopping).
 
-### Backend
-- Most reads use `getByPrefix(...)` which translates to `WHERE key LIKE 'prefix:%'`. At family-scale this is fine. Beyond ~10⁴ items per family it will need indexes or schema migration.
-- AI endpoints are the slow path (network + LLM latency). The web client caches results client-side for 7 days; the Flutter client currently does not.
-- The Edge Function has no per-instance state — Supabase scales it horizontally.
-- Cold starts on Deno Edge are ~100 ms; warm requests are negligible.
+### PWA caching and updates
+- One manifest generated by vite-plugin-pwa (name, theme colour `#327F39`, icons in `public/icons`, shortcuts to Lists and Scan Receipt).
+- Workbox pre-caches built JS/CSS/HTML/fonts/images; Google Fonts are cached CacheFirst. `/api/*` is **never** cached (`navigateFallbackDenylist`).
+- `skipWaiting` + `clientsClaim` + `cleanupOutdatedCaches`, and `registerSW({ immediate: true })` in `src/main.tsx` (production only). A new deploy activates on the next load and the page reloads once onto it, so nobody stays on an old version.
 
 ---
 
-## 13. Scalability Considerations
+## 13. Scalability and Non-Functional Requirements
 
-| Dimension | Today | Bottleneck |
+### 13.1 Non-functional requirements
+
+| ID | Requirement | Target / rule | Status (Dec 2026) |
+|---|---|---|---|
+| NFR-1 | Responsiveness | Normal API calls answer in < 500 ms from India; list check/uncheck feels instant (optimistic) | Met (Singapore co-location) |
+| NFR-2 | Freshness of shared data | Changes by other members visible within ~5 s on an open list, ≤ 15 s on the lists screen | Met (polling) |
+| NFR-3 | Identity and access | Server derives the user from the session; every family/list/item route checks membership and role | Met |
+| NFR-4 | AI cost control | ≤ 50 AI calls per family per day; repeated requests served from cache | Met |
+| NFR-5 | AI graceful failure | AI outages never break core lists; item add works without AI; AI cards show a friendly message | Met |
+| NFR-6 | Mobile-first UI | Usable from 320 px; tap targets ≥ 40–44 px; text ≥ 10–11 px; iPhone safe areas respected | Met (manual checks) |
+| NFR-7 | Installable PWA, always current | Installable; new deploys apply on the next load | Met |
+| NFR-8 | Accessibility | Labelled form inputs, `aria-label` on icon buttons, switch roles | Partly met (no formal audit) |
+| NFR-9 | Localisation | 6 languages (en, ml, ta, te, kn, hi) | Partly met (some receipt/AI strings English-only) |
+| NFR-10 | Privacy | Private lists hidden everywhere (feed, receipts, AI); former members anonymised after 180 days | Met |
+| NFR-11 | Quality gates | Type-check, unit tests and build pass before deploy | Met in CI; no E2E |
+| NFR-12 | Recoverability | Point-in-time restore of the database | Neon PITR only |
+
+### 13.2 Scalability
+
+| Dimension | Today | Next bottleneck |
 |---|---|---|
-| Concurrent families | tested for tens | KV scan on `getByPrefix` will dominate beyond ~10K families |
-| Items per family | tested for hundreds | same as above |
-| Receipt scans/day | OpenAI rate-limited | move to per-customer key + queue |
-| Real-time sync | family-channel realtime + 120 s poll fallback | works to small family sizes; add presence-aware backoff |
-| Concurrent OCR | unbounded | add a queue + per-family quota |
-
-Migration path: introduce typed Postgres tables (users, families, lists, items, receipts) with indexes on `family_group_id` and `list_id`, keep the KV table for ephemeral / sparse fields.
+| Families / users | small (tested with a handful) | none expected for thousands; indexed relational queries |
+| API instances | Vercel scales the function automatically | in-memory rate limits are per instance (soft) |
+| DB connections | ≤ 5 per instance via Neon pooler | very high concurrency → rely on Neon pooled endpoint |
+| Sync load | each open client polls every 5–60 s while visible | many simultaneous open lists → consider ETag/`updated_at` checks or push-based sync |
+| AI cost | 50 calls / family / day + cache | OpenAI account credit (currently none) |
+| Receipt scans | 10 / user / 10 min, ≤ 8 images | function timeout 60 s |
 
 ---
 
 ## 14. Environment Setup
 
 ### Prerequisites
-- macOS / Linux / Windows (WSL2 OK).
-- **Node.js ≥ 20** + npm.
-- **Flutter ≥ 3.29** + Android SDK + Android Studio (for icon generation + bundled JDK).
-- **Deno ≥ 1.40** (for local Edge Function dev) or Supabase CLI.
-- A Supabase project with the Edge Function deployed and a Postgres `kv_store_22eacafe` table created.
-- `OPENAI_API_KEY` set in the Supabase Edge Function's environment.
+- Node.js 22.x + npm.
+- A Neon database (or a Neon branch for development — recommended, see §17).
+- Optional: OpenAI key, Google OAuth client, Resend key.
 
-### One-time configuration
-1. Clone the repo.
-2. **Web:** `npm install` → `npm run dev`. Vite serves on `http://localhost:5173`.
-3. **Flutter:** `cd Flutter && flutter pub get`. Run with `flutter run` for debug or `flutter build apk --release` for APK.
-4. **Backend:** `supabase functions serve make-server-22eacafe` for local dev (requires env vars).
-5. **Database (one-time):**
-   ```sql
-   CREATE TABLE IF NOT EXISTS kv_store_22eacafe (
-     key TEXT PRIMARY KEY,
-     value JSONB NOT NULL
-   );
-   ```
-6. **Storage (one-time):** create bucket `make-22eacafe-avatars` as private in the Supabase dashboard.
-
-### Secrets / config files
-- `Flutter/lib/core/constants/api_constants.dart` contains the **anon key** (public) and project URL.
-- `src/utils/supabase/info.tsx` (web) contains the same.
-- No `.env` files are committed; the service-role and OpenAI keys live only in the Supabase Function environment.
-
----
-
-## 15. Build / Deployment Process
-
-### Web
+### Local development
 ```bash
 npm install
-npm run build         # outputs dist/
-# deploy dist/ to any static host
+cp .env.example .env.local      # fill in DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL=http://localhost:5173, ...
+npm run db:migrate              # creates / updates all tables (safe to re-run)
+npm run dev                     # Vite on http://localhost:5173, API at /api via @hono/vite-dev-server
 ```
+`vite.config.ts` copies non-`VITE_` variables from `.env.local` into `process.env` for the API (shell variables win).
 
-### Flutter (Android)
-```bash
-cd Flutter
-flutter pub get
-# Refresh icons after a logo change:
-dart run flutter_launcher_icons
-# Release APK:
-JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
-  flutter build apk --release
-# Output: build/app/outputs/flutter-apk/app-release.apk
-```
+### Environment variables
 
-### Backend
-```bash
-cd supabase
-supabase functions deploy make-server-22eacafe
-```
+| Name | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | yes | Neon connection string (added automatically by the Vercel–Neon integration) |
+| `BETTER_AUTH_SECRET` | yes | Signs sessions (`openssl rand -base64 32`) |
+| `BETTER_AUTH_URL` | yes | Site address; fallback base URL for Better Auth |
+| `OPENAI_API_KEY` | for AI | Receipt scan, insights, coach, translation |
+| `OPENAI_MODEL` | no | Default `gpt-4o-mini` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | Enables Google sign-in |
+| `RESEND_API_KEY` | no | Sends password-reset emails |
+| `EMAIL_FROM` | no | Sender address for emails |
+| `APP_DOMAIN` | no | Custom domain allowed by Better Auth |
+| `VITE_POSTHOG_KEY` | no | Browser analytics |
 
-### CI/CD
-- **Not configured.** All builds are currently manual on the developer's machine.
-- Recommended future state:
-  - GitHub Actions: lint + typecheck + build on PR.
-  - Auto-deploy Edge Function on merge to `main`.
-  - Fastlane / Codemagic for Flutter Play Store delivery.
+See `.env.example` and `DEPLOYMENT.md`.
 
 ---
 
-## 16. Observability
+## 15. Build, Deployment and CI
 
-- **Logging:** `console.log` only, in the Edge Function. Surfaces in Supabase Dashboard → Functions → Logs.
-- **Error tracking:** none. Recommend Sentry (web + Flutter) and Logflare/Datadog for backend.
-- **Metrics:** none today.
-- **Tracing:** none today.
+### Source control
+- Private GitHub repo `Ajaysm03/trolleybee-web` — **web app only** (`Flutter/`, `Documents/` and Android screenshots are excluded by `.gitignore`).
+
+### CI (`.github/workflows/ci.yml`)
+On every push and PR to `main`: `npm ci` → `npm run typecheck` → `npm test` (vitest) → `npm run build`, on Node 22.
+
+### Deployment (Vercel)
+- Push to `main` → production deploy to https://trolleybee-web.vercel.app. Other branches / PRs → preview deploys (`*.vercel.app`, allowed by Better Auth).
+- `vercel.json`: framework `vite`, build `npm run build`, output `dist`, region `sin1`, `api/index.ts` `maxDuration` 60 s, rewrites `/api/(.*)` → `/api` and an SPA fallback to `/index.html` for paths that are not `api/`, `assets/` or files.
+- Database changes: run `npm run db:migrate` against the target database **before** deploying code that needs them (it is idempotent). It is not run automatically by the build.
+
+### Testing
+- **Unit tests:** 38 vitest tests (`src/__tests__/`: auth forms, currency formatting, unit detection/parsing), run in CI.
+- **API smoke test:** a 42-check script was run manually against production on 2 Dec 2026 (auth, families, lists, items, budgets, analytics, activity, invites, and security checks such as cross-family access being refused). It is not part of CI.
+- **Manual:** responsive checks from 320 px to 1280 px.
+- **Not yet:** automated end-to-end/browser tests, API tests in CI.
 
 ---
 
-## 17. Known Technical Debt
+## 16. Flutter Client (legacy — needs migration)
+
+The Android app in `Flutter/` was **not** part of the December 2026 migration.
+
+- It still uses `supabase_flutter` 2.8.4 for auth and calls the **legacy Supabase Edge Function** `…supabase.co/functions/v1/make-server-22eacafe` (`Flutter/lib/core/constants/api_constants.dart`), which stores data in the old KV table.
+- The web app's data now lives in Neon, so the Flutter app **does not see the same data** and should be treated as broken until migrated. The legacy backend is no longer maintained (and lacks the security fixes in §11).
+
+### Stack (unchanged)
+| Layer | Choice | Version |
+|---|---|---|
+| Language / framework | Dart ≥ 3.0 / Flutter | 3.29.3 |
+| State | Riverpod | 2.6.1 |
+| Routing | go_router | 14.8.1 |
+| Auth | supabase_flutter | 2.8.4 |
+| Charts | fl_chart | 0.70.2 |
+| HTTP | http | 1.2.2 |
+| Other | image_picker, qr_flutter, cached_network_image, shared_preferences, shimmer, url_launcher | — |
+
+Build: `cd Flutter && flutter build apk --release` (debug keystore; not Play-Store ready). App id `com.trolleybee.trolleybee`. iOS not configured.
+
+### Migration requirements
+1. Replace Supabase Auth with Better Auth: call `/api/auth/*` (email/password sign-in/sign-up, Google) and keep the session cookie (e.g. a persistent cookie jar), or add Better Auth's bearer/mobile support on the server.
+2. Point `ApiService` at `https://trolleybee-web.vercel.app/api` and switch to the new routes: `/me` instead of `/user/:id` and `/user/ensure`; stop sending `userId` / `requesterId` / `createdBy` in bodies; use `POST /family/:id/leave`; send `familyGroupId` where the new routes expect it.
+3. Treat `price` as the line total.
+4. Handle `{ error }` responses with 401/403/429 statuses.
+5. Replace realtime with the same polling intervals as the web.
+6. Once Flutter is migrated, delete the old Supabase project.
+
+---
+
+## 17. Observability and Known Gaps
+
+### Observability
+- **Logs:** `console.error` / `console.warn` in the function → Vercel → Project → Logs. AI failures log the OpenAI status and the reason (e.g. out of credit, key rejected).
+- **Analytics:** PostHog (browser), optional.
+- **Error tracking / metrics / tracing:** none yet (no Sentry).
+- **Backups:** Neon's built-in point-in-time restore only.
+
+### Known gaps and technical debt
 
 | Item | Impact | Priority |
 |---|---|---|
-| No JWT verification on the Edge Function | Any holder of the anon key can read/write any family's data given IDs | **P0 — Critical** |
-| Single KV table (no typed schema, no FKs) | Hard to query, no integrity guarantees | P1 |
-| No tests anywhere (web, Flutter, backend) | Regression risk on every change | P1 |
-| No CI/CD | Manual builds; release toil | P1 |
-| No structured error responses (only string `error`) | Hard to localize / branch on errors in clients | P2 |
-| Web bundle is one chunk | Slow initial paint on slow networks | P2 |
-| Flutter has no real-time sync | Data lag vs web client | P2 |
-| Flutter has no optimistic updates | UI feels sluggish on slow networks | P2 |
-| `list_order:{listId}` is not cleaned up on list delete | Orphan rows; benign but accumulates | P3 |
-| `list.item_count` / `purchased_count` are written stale on mutations (recomputed on GET) | Trust GET-time only | P3 |
-| Currency hardcoded to ₹ | Future internationalization blocked | P3 |
-| Voice input missing on Flutter | Feature parity gap | P2 |
-| AI cache missing on Flutter | Cost + UX gap | P2 |
-| Receipt OCR not validating caller belongs to `familyGroupId` | Cross-family leak risk | P0 (covered by JWT fix above) |
+| Flutter app still on legacy Supabase backend | Android app out of sync / broken | **P0** |
+| OpenAI account has no credit (`insufficient_quota`) | All AI features show "temporarily unavailable" until billing is added | **P0 (ops)** |
+| Resend not configured | Password-reset links only appear in Vercel logs | **P1 (ops)** |
+| No E2E tests; smoke test not in CI | Regression risk in flows | P1 |
+| No error monitoring (Sentry etc.) | Failures only visible in logs | P1 |
+| Local `.env.local` points at the production database | Development can change real data — use a Neon branch | P1 |
+| Rate limiting is in-memory per instance | Soft limit only | P2 |
+| No push notifications (FCM removed) | Budget/expiry reminders are in-app only | P2 |
+| Nutrition badge calls OpenFoodFacts from the browser (blocked by CORS) | Badge never loads — needs a server proxy | P2 |
+| Some receipt/AI strings are English-only; `formatCurrency` uses en-IN grouping | Partial localisation | P3 |
+| Unused components (`PriceTrendSection`, `PriceComparisonCard`, `figma/ImageWithFallback`, `ItemEditDialog`) | Dead code | P3 |
+| No automated DB backups beyond Neon PITR | Recovery depends on Neon retention | P3 |

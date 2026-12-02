@@ -1,195 +1,209 @@
 # TrolleyBee — Implementation Plan
 
-**Document version:** 1.0
-**Last updated:** May 2026
+**Document version:** 2.0
+**Last updated:** December 2026
 **Audience:** Engineering leads, contributors, technical product managers.
+
+---
+
+## What changed in v2.0
+
+The v1.0 plan (May 2026) put **security hardening** first and a **move off the single Supabase
+KV table** fifth. Both are now done for the web app, in a different way than v1.0 proposed:
+
+- **Web app moved off Supabase entirely (2 Dec 2026).** It now runs on **Vercel** (static site +
+  one Hono API function at `/api`, Singapore region `sin1`), **Neon Postgres** (typed relational
+  schema, Singapore) and **Better Auth** (email/password, Google, password reset). Production:
+  <https://trolleybee-web.vercel.app>. Code: private GitHub repo `Ajaysm03/trolleybee-web`.
+- **Security model replaced.** The server takes the user from the session cookie and checks
+  family/list membership on every route. Roles are stored per family. This closes the v1.0 P0
+  risks (anon-key access, client-supplied user ids, missing membership checks).
+- **Full web audit (~60 issues) fixed**, including crashes, wrong totals, broken Leave family /
+  password reset / Shopping Coach, and a mobile-first responsive pass (320–1280 px).
+- **Realtime replaced by smart polling** (5 s open list, 15 s lists, 60 s family; only while the tab
+  is visible).
+- **CI added** (type-check, unit tests, build) and **push-to-deploy** via Vercel.
+- **New critical gap:** the **Flutter app still talks to the old Supabase backend** and must be
+  migrated before it can be used again. This is now Phase 1.
 
 ---
 
 ## 1. Current Implementation Status
 
-Legend: ✅ Production-ready · ⚠️ Partial · 🚧 Stubbed · ❌ Not started
+Legend: ✅ Done · ⚠️ Partial / caveat · 🚧 Stubbed · ❌ Not started · 🔌 Built, but on the legacy backend
 
-| Module | Backend | Web | Flutter |
+**Backend** = the new Vercel API (`server/`). **Flutter** UI status is unchanged since May, but every
+Flutter feature is 🔌: it calls the old Supabase function and will not work against production
+until Phase 1 is complete.
+
+| Module | Backend (Vercel API) | Web | Flutter |
 |---|---|---|---|
-| Auth: email/password | ✅ | ✅ | ✅ |
-| Auth: Google OAuth | ✅ | ✅ | ✅ |
-| Auth: password reset | ✅ | ✅ | ✅ |
+| Auth: email/password (min 8 chars) | ✅ | ✅ | 🔌 |
+| Auth: Google OAuth | ✅ (configured Dec 2026) | ✅ | 🔌 |
+| Auth: password reset (email → new password page) | ✅ | ✅ | 🔌 |
+| Password-reset emails delivered | ⚠️ needs Resend key (link logged until then) | ✅ | — |
+| Session expiry → back to login | ✅ | ✅ | 🔌 |
 | Onboarding tutorial | n/a | ✅ | ❌ |
-| Family create/join (invite code) | ✅ | ✅ | ✅ |
-| Family QR (generate) | n/a | ✅ | ✅ |
-| Family QR (scan) | n/a | ✅ | ❌ |
-| Family member list + admin badge | ✅ | ✅ | ✅ |
-| Remove member | ✅ | ✅ | ✅ |
-| Transfer admin | ✅ | ✅ | ✅ |
-| Family monthly budget | ✅ | ✅ | ⚠️ (read-only UI; no admin form) |
-| Lists CRUD | ✅ | ✅ | ✅ |
-| List icon picker | n/a | ✅ | ✅ |
-| List member-visibility | ✅ | ✅ | ❌ |
+| Family create / join by code | ✅ | ✅ | 🔌 |
+| Invite links & QR (`/join?code=`) | ✅ | ✅ | ❌ (QR generate only, old format) |
+| Multi-family + switch active family | ✅ | ✅ | 🔌 |
+| Per-family roles (admin/member) | ✅ | ✅ | ❌ |
+| Remove member / transfer admin | ✅ (admin-only, server-enforced) | ✅ | 🔌 |
+| Leave family (+ admin succession) | ✅ | ✅ | ❌ |
+| Family monthly budget | ✅ | ✅ | ⚠️🔌 read-only |
+| Currency setting (applied app-wide) | ✅ | ✅ | ❌ |
+| Lists CRUD, icons, archive | ✅ | ✅ | 🔌 |
+| List privacy (members) | ✅ | ✅ | ❌ |
 | List budget | ✅ | ✅ | ❌ |
-| Archive / unarchive / delete | ✅ | ✅ | ✅ |
-| Items CRUD (add/edit/delete/toggle) | ✅ | ✅ | ✅ |
-| Smart Quick Add (NL parsing) | n/a | ✅ | ❌ |
-| Smart Suggestions (autocomplete) | n/a | ✅ | ❌ |
-| Recurring Suggestions | ✅ | ✅ | ❌ |
-| Custom drag-to-reorder | ✅ | ✅ | ❌ |
-| Voice input (Web Speech API) | n/a | ✅ | ❌ |
-| Receipt scan (OpenAI vision) | ✅ | ✅ | ✅ |
-| Receipt history list | ✅ | ✅ | ⚠️ (data wired, UI minimal) |
-| Receipt stats / price comparison | ✅ | ✅ | ❌ |
-| Analytics dashboard | ✅ | ✅ | ✅ |
-| Price-trends chart | ✅ | ✅ | ❌ |
-| Budget report export (PNG) | n/a | ✅ | ❌ |
-| AI Budget Advisor | ✅ | ✅ | ⚠️ (call works; minimal UI) |
-| AI Nutrition Insights | ✅ | ✅ | ⚠️ |
-| AI Expiry Tracker | ✅ | ✅ | ⚠️ |
-| AI client cache (7-day TTL) | n/a | ✅ | ❌ |
-| Theme toggle (light/dark/system) | n/a | ✅ | ✅ |
-| 6-language i18n | n/a | ✅ | ✅ |
-| Real-time sync | n/a | ✅ | ❌ |
-| Optimistic UI on item toggle | n/a | ✅ | ❌ |
-| Pull-to-refresh | n/a | ✅ (mouse / event-driven) | ✅ |
-| Avatar upload | ✅ | ✅ | ❌ (planned) |
+| Items CRUD + toggle (idempotent) | ✅ | ✅ | 🔌 |
+| Clear fields (null) on edit | ✅ | ✅ | ❌ |
+| Smart Quick Add (NL parsing, unit conversion) | n/a | ✅ | ❌ |
+| Smart / recurring suggestions | ✅ | ✅ | ❌ |
+| Custom drag-to-reorder | ✅ (merged order) | ✅ | ❌ |
+| Voice input (6 languages) | n/a | ✅ | ❌ |
+| Live updates | ✅ polling | ✅ | ❌ |
+| Optimistic UI (item toggle) | n/a | ✅ (edits/deletes wait for the server) | ❌ |
+| Receipt scan (≤8 pages, ≤4 MB) | ✅ | ✅ | 🔌 |
+| Receipt history, stats, CSV export | ✅ | ✅ | ⚠️🔌 |
+| Price comparison (unit-aware) | n/a | ✅ | ❌ |
+| Analytics dashboard | ✅ (SQL, all lists incl. archived) | ✅ | 🔌 |
+| Budget report export (PNG / share) | n/a | ✅ | ❌ |
+| Budget alerts | ✅ | ✅ (in-app) | ❌ |
+| Activity feed | ✅ | ✅ | ❌ |
+| AI: budget advisor / nutrition / expiry / coach / predicted list | ✅ (quota 50/family/day, cached, validated) | ✅ | ⚠️🔌 |
+| AI available in production | ⚠️ OpenAI account needs credit | — | — |
+| Nutrition badge (OpenFoodFacts) | ❌ needs server proxy | ⚠️ blocked by CORS | ❌ |
+| Avatar upload | ✅ (stored in DB) | ✅ | ❌ |
+| Theme (light/dark/system) & 6-language i18n | n/a | ✅ (some receipt/AI strings English-only) | ✅ |
+| Responsive / mobile-first layout (320–1280 px) | n/a | ✅ | n/a |
+| Accessibility basics (labels, 44 px targets) | n/a | ✅ | ❌ |
+| PWA install + auto-update | n/a | ✅ | n/a |
+| Push notifications | ❌ (FCM removed in migration) | ❌ | ❌ |
+| Rate limiting | ⚠️ in-memory, per instance | n/a | n/a |
+| CI (type-check, tests, build) | ✅ | ✅ | ❌ (old workflow removed) |
+| Automated tests | ⚠️ API smoke script (manual run) | ⚠️ 38 unit tests | ⚠️ few |
+| E2E browser tests | ❌ | ❌ | ❌ |
+| Error monitoring (Sentry etc.) | ❌ | ❌ | ❌ |
 | iOS build | n/a | n/a | ❌ |
-| CI/CD | ❌ | ❌ | ❌ |
-| Tests (unit / e2e) | ❌ | ❌ | ❌ |
-| JWT verification middleware | ❌ | n/a | n/a |
-| Rate limiting | ❌ | n/a | n/a |
-| Error tracking (Sentry/Logflare) | ❌ | ❌ | ❌ |
 
 ---
 
-## 2. Completed Modules (snapshot)
+## 2. Completed Work
 
-### 2.1 Backend (`make-server-22eacafe`)
-- 1,716-line Hono app exposing 30+ endpoints across 9 domains.
-- Idempotent OAuth-friendly `/user/ensure`.
-- OpenAI proxy with three differentiated AI prompts (budget / nutrition / expiry).
-- Receipt OCR with `not_a_receipt` graceful fallback.
-- KV store helper.
+### 2.1 Backend — Vercel API (`server/`, December 2026)
+- Hono app served by one Vercel Function (`api/index.ts`, Node 22, region `sin1`, 60 s max).
+- ~45 routes across me, family, lists, items, insights, receipts and AI (see
+  [05-Backend-Schema.md](05-Backend-Schema.md)).
+- Neon Postgres with a typed schema (`server/schema.sql`) and an idempotent migration command
+  (`npm run db:migrate`).
+- Better Auth: cookie sessions, Google OAuth, password reset with session revocation.
+- Authorization helpers (`server/lib/access.ts`) used by every family/list/item route.
+- OpenAI helper with timeouts and friendly errors; per-family daily quota; cache checked before quota.
+- Receipt scanning with size/page limits, rate limiting and list matching.
 
 ### 2.2 Web client
-- React 18 + Vite 6 with Tailwind v4 and shadcn/ui (44 primitives).
-- 5-tab main shell + protected/auth/family-setup route guards.
-- All feature flows complete: lists/items/receipts/analytics/AI/settings/voice/onboarding.
-- 6-language i18n with ~270 keys.
-- Realtime sync, optimistic updates, 7-day AI cache.
+- React 18 + Vite 6 + Tailwind v4; cookie-based `apiFetch` + `authClient` (`src/app/lib/api.ts`).
+- New flows: reset password, invite links (`/join`), leave family, family switching.
+- `DataContext` rewritten: family-switch race protection, idempotent toggles, failed saves never
+  report success, polling sync.
+- Audit fixes across lists, voice, receipts, AI, analytics and settings.
+- Mobile-first responsive pass: no overflow at 320 px, 44 px tap targets, safe areas, `dvh`, layered
+  dialogs, centred list view on large screens; 5-tab bottom bar with Settings behind the header
+  avatar (gear badge); brand header inside the login card.
+- PWA: single manifest, real icons, service worker that activates new versions immediately.
 
-### 2.3 Flutter Android client
-- Material 3 + Riverpod + GoRouter.
-- Feature parity for the **basics**: auth (incl. Google OAuth), family, lists, items, receipt, analytics, settings.
-- 6-language i18n hand-ported from web.
-- App icon, splash, deep-link intent filter, release APK pipeline.
-- Same backend wire contract as web (anon key bearer).
+### 2.3 Platform
+- GitHub repo `trolleybee-web` (web only); GitHub Actions CI; Vercel Git integration
+  (push to `main` → production, other branches → preview).
+- Deployment guide: [`DEPLOYMENT.md`](../DEPLOYMENT.md).
 
-### 2.4 Recent stabilization (last sprint)
-- Fixed ES256 JWT rejection: Flutter now always uses anon key.
-- Fixed field-name mismatches across `lists`, `items`, `archive/unarchive`, `delete`, and `receipt/scan` payloads.
-- Fixed analytics translation key typo.
-- Added GoRouter `refreshListenable` + splash screen for clean session restoration.
-- Replaced incorrect yellow theme with the web's sage-green palette.
+### 2.4 Flutter Android client (unchanged since May 2026)
+- Material 3 + Riverpod + GoRouter; auth, family, lists, items, receipt, analytics, settings.
+- 6-language i18n; app icon, splash, deep links, release APK pipeline.
+- **Still uses the Supabase backend and Supabase Auth** — see Phase 1.
 
 ---
 
-## 3. Pending Modules
+## 3. Pending Work
 
-### 3.1 Flutter feature gaps (parity with web)
-1. **Voice input** — integrate `speech_to_text` package; mirror the web sheet preview + parser.
-2. **Smart Quick Add** — port `unitDetection.parseGroceryInput()` to Dart; reuse the same Hindi/Tamil/Malayalam/Telugu/Kannada unit aliases.
-3. **Smart Suggestions** — autocomplete dropdown using item history.
-4. **Recurring Suggestions** — call `/recurring/:familyId` and render a horizontal strip.
-5. **List members manager** — UI for selecting which family members can see a list.
-6. **List-level budget** — input + indicator on list cards.
-7. **Family monthly budget edit form** — admin-only inline edit.
-8. **Onboarding tutorial** — 5-step swipe carousel (motion-equivalent in Flutter).
-9. **Real-time sync** — Supabase Realtime channels with debounced refetch.
-10. **Optimistic updates** — at least for item toggle and delete.
-11. **AI client cache** — `SharedPreferences`-backed JSON cache with 7-day TTL.
-12. **Drag-to-reorder items** — `ReorderableListView`.
-13. **Avatar upload** — `image_picker` → base64 → `/user/:id/avatar`.
-14. **Receipt history & stats screens** — wire data already fetched.
-15. **Budget alerts** — surface via toast or settings.
-16. **Price comparison & price trends charts** — port from `recharts` to `fl_chart`.
-17. **Budget report PNG export** — Flutter equivalent via `screenshot` package.
+### 3.1 Launch readiness (owner actions, no code)
+1. **Add OpenAI billing credit** — every AI feature is unavailable until then.
+2. **Configure Resend** (`RESEND_API_KEY`, verified sending domain, `EMAIL_FROM`) so reset emails are delivered.
+3. **Publish the Google OAuth consent screen** (or add testers) so all users can use Google sign-in.
+4. **Create a Neon development branch** and point local `.env.local` at it (today local dev uses the production DB).
+5. **Add `OPENAI_API_KEY` (and Google keys if wanted) to the Preview environment** for preview deploys.
+6. **Custom domain** (optional): add in Vercel, set `APP_DOMAIN` and `BETTER_AUTH_URL`, update Google redirect URIs.
+7. **Retire the Supabase project** once Flutter no longer needs it (after Phase 1).
 
-### 3.2 Backend hardening
-1. **JWT verification middleware** (P0): verify bearer JWT, derive `userId` from claims, reject mismatch.
-2. **Schema validation**: introduce Zod / Valibot per route.
-3. **Authorization checks** on list budget, receipt history, AI endpoints (verify family membership).
-4. **Rate limiting**: per-IP and per-user, especially on `/receipt/scan` and `/ai/*`.
-5. **Structured error codes**: `{ code: "FAMILY_NOT_FOUND", message: "...", details: ... }`.
-6. **Cleanup `list_order:{listId}`** on list delete.
-7. **User deletion endpoint** (DPDP / GDPR readiness).
-8. **Better logging**: structured JSON to a sink (Logflare/Datadog).
+### 3.2 Flutter migration to the new backend (critical)
+1. Replace Supabase Auth with Better Auth: email/password, Google sign-in, password reset, and
+   cookie or bearer session handling on mobile (decide in Phase 1, e.g. Better Auth bearer plugin).
+2. Point `ApiService` at `https://trolleybee-web.vercel.app/api`; update every call to the new
+   routes and payloads (`/me` instead of `/user/:id`, `/family/:id/leave`, no client-supplied user ids).
+3. Replace Supabase Realtime with the same polling strategy as web.
+4. Remove `supabase_flutter`, the anon key and `api_constants` for Supabase.
+5. Update the CI workflow to build Flutter again (it was removed from the web repo).
 
-### 3.3 Cross-cutting
-1. **iOS build** — configure `Flutter/ios/`, sign with Apple Developer account, prepare TestFlight.
-2. **CI/CD** — GitHub Actions for: lint (web + Flutter), unit tests (once added), build APK + web bundle, deploy Edge Function on merge to `main`.
-3. **Test scaffolding** — Vitest for web, `flutter_test` for Flutter widget tests, Deno test for backend handlers.
-4. **Sentry integration** — web + Flutter for crash & error reporting.
-5. **Push notifications** — for budget alerts and family activity (FCM on Android, APNs on iOS).
-6. **Analytics SDK** — PostHog/Mixpanel for product analytics.
+### 3.3 Flutter feature parity (after migration)
+Voice input, Smart Quick Add (port `unitDetection` to Dart), smart/recurring suggestions, list members
+manager, list and family budget editors, onboarding, optimistic updates, AI cache, drag-to-reorder,
+avatar upload, receipt history/stats screens, budget alerts, price comparison charts, report export,
+invite links (`/join?code=`), leave family, currency setting.
+
+### 3.4 Web & backend quality
+1. **Nutrition lookup proxy** — `GET /api/nutrition?q=` that calls OpenFoodFacts server-side with caching (fixes the CORS block).
+2. **Error monitoring** — Sentry (web + API) with release tags from Vercel.
+3. **E2E tests** — Playwright smoke suite (sign-up, family, list, item toggle, receipt history) in CI against a Neon branch; turn the API smoke script into a CI job.
+4. **Durable rate limiting** — move from in-memory to Postgres or Upstash Redis.
+5. **Notifications** — web push and/or email digests for budget alerts and expiry (replaces removed FCM); FCM/APNs for Flutter later.
+6. **i18n gaps** — add the English-only receipt/AI strings to all six languages; locale-aware number formatting per currency.
+7. **Cleanup** — remove unused components (`PriceTrendSection`, `PriceComparisonCard`, `ImageWithFallback`, `ItemEditDialog`) and the unused `@mui/*` dependencies, remove the unused centre-button code in `TabLayout`, review bundle size.
+8. **Account deletion & data export** (DPDP/GDPR readiness). Also make the Budget Advisor respect private lists (today it uses family-wide totals).
+9. **Structured logging** and a simple status/uptime check on `/api/health`.
+10. **Hide actions people can't use** — Manage members / Archive / Delete in the list menu are shown to every member; the server correctly returns 403 for non-creators/non-admins, so show them only to the list creator and family admins.
+11. **Remaining accessibility gaps** — raise the ~12 remaining 9 px labels (AI cards, analytics budget labels, recurring suggestions) to ≥10 px; update `<html lang>` when the language changes; add `aria-live` regions for toasts/status; translate the few English-only aria-labels; use `dvh` on the auth pages.
 
 ---
 
 ## 4. Suggested Development Phases
 
-### Phase 1 — Security & stability (2 weeks)
-**Goal:** make production-deployable.
-- P0: JWT verification middleware + structured error codes.
-- P0: Authorization checks on all mutating endpoints.
-- P1: Sentry on web + Flutter; structured backend logs.
-- P1: CI/CD basics (lint + build on PR).
-- P1: Backups for `kv_store_22eacafe` (Supabase scheduled backup).
+### Phase 0 — Launch readiness (this week)
+- Owner actions in §3.1 (OpenAI credit, Resend, Google consent screen, Neon dev branch).
+- Sentry on web + API.
 
-**Exit criteria:** A malicious client with only the anon key cannot read or modify another family's data.
+**Exit criteria:** every web feature works in production for any user; errors are reported.
 
-### Phase 2 — Flutter parity sprint (3 weeks)
-**Goal:** Flutter usable as the daily-driver app, not just a feature subset.
-- Real-time sync (Supabase channels).
-- Optimistic UI on item toggle & delete.
-- AI client cache.
-- Receipt history + stats screens.
-- List member manager + list/family budget editors.
-- Avatar upload.
-- Onboarding tutorial.
+### Phase 1 — Flutter migration to the Vercel API (2–3 weeks)
+- §3.2 in full. Keep the existing Flutter UI; change only auth, networking and sync.
+- Rebuild the release APK; internal testing on Android phones.
 
-**Exit criteria:** Daily-active user can do everything the web user can do, on Android.
+**Exit criteria:** the Android app signs in with the same accounts as web and reads/writes the same
+families, lists and items; the Supabase project can be deleted.
 
-### Phase 3 — Voice & smart input on Flutter (2 weeks)
-**Goal:** Close the input-friction gap.
-- `speech_to_text` integration in 6 locales.
-- NL parser port to Dart.
-- Smart Suggestions autocomplete.
-- Recurring suggestions strip.
+### Phase 2 — Quality & safety net (2 weeks, can overlap Phase 1)
+- E2E tests in CI, API smoke tests in CI, Neon branch per preview deploy.
+- Nutrition proxy, durable rate limiting, i18n gaps, unused-code cleanup.
 
-**Exit criteria:** A Malayalam-speaking user can voice-add 5 items in under 30 seconds.
+**Exit criteria:** every pull request runs unit + API + E2E checks; no known broken features on web.
 
-### Phase 4 — iOS launch (3 weeks, can run parallel to Phase 3)
-**Goal:** App Store submission.
-- Configure `Flutter/ios/` (Xcode project, signing, capabilities, Info.plist deep links).
-- Apple Developer account + provisioning.
-- App Store assets (icons, screenshots in 6 languages, description).
-- TestFlight beta with internal users.
+### Phase 3 — Flutter parity sprint (3 weeks)
+- §3.3, starting with live updates, optimistic UI, list privacy/budgets, invite links, leave family.
 
-**Exit criteria:** App approved & live on App Store.
+**Exit criteria:** an Android user can do everything a web user can.
 
-### Phase 5 — Schema migration (4 weeks)
-**Goal:** Move off the single KV table.
-- Design typed Postgres schema (users, families, lists, items, receipts, ...).
-- Add RLS (Row Level Security) policies — replaces our app-layer authz.
-- Migration script: read existing KV rows, write to new tables.
-- Update Edge Function (or replace with PostgREST + a thin auth layer).
+### Phase 4 — Voice & smart input on Flutter (2 weeks)
+- `speech_to_text` in 6 locales, Dart NL parser, suggestions.
 
-**Exit criteria:** All reads/writes go through typed tables with RLS; KV table retained only for ephemeral data.
+**Exit criteria:** a Malayalam-speaking user can voice-add 5 items in under 30 seconds.
 
-### Phase 6 — Growth features (ongoing)
-- Push notifications.
-- Product analytics (event tracking).
-- A/B framework.
-- Multi-currency (₹/$/€/...).
-- Tablet & web-large layouts.
-- Subscription tier (e.g. unlimited AI insights).
+### Phase 5 — iOS launch (3 weeks, parallel to Phase 4)
+- Xcode project, signing, Info.plist (deep links, privacy strings), App Store assets, TestFlight.
+
+**Exit criteria:** approved and live on the App Store.
+
+### Phase 6 — Growth (ongoing)
+- Notifications (web push, FCM, APNs), product analytics events, subscription tier for AI,
+  household sharing improvements, custom domain and SEO for the landing page.
 
 ---
 
@@ -197,35 +211,34 @@ Legend: ✅ Production-ready · ⚠️ Partial · 🚧 Stubbed · ❌ Not starte
 
 ```
                       Impact
-              Low     Medium    High
-   ┌──────────┬──────────┬──────────┐
-H  │          │   iOS    │  JWT     │
-i  │          │  build   │  verify  │  ← do these first
-g  │          │          │  Optim.  │
-h  ├──────────┼──────────┼──────────┤
-E  │  Tests   │ Voice on │  Real-   │
-f  │          │  Flutter │  time on │
-f  │          │          │  Flutter │
-o  ├──────────┼──────────┼──────────┤
-r  │ Cleanup  │   PNG    │ Sentry / │
-t  │ list_order│ export  │ logging  │
-   └──────────┴──────────┴──────────┘
-                      ↑
-                  Low Effort wins
+              Low       Medium      High
+   ┌──────────┬───────────┬───────────┐
+L  │ Unused   │ i18n gaps │ OpenAI    │
+o  │ code     │ Nutrition │ credit,   │  ← do these first
+w  │ cleanup  │ proxy     │ Resend,   │
+   │          │           │ Sentry    │
+E  ├──────────┼───────────┼───────────┤
+f  │          │ Durable   │ E2E tests │
+f  │          │ rate limit│ in CI     │
+o  ├──────────┼───────────┼───────────┤
+r  │          │ iOS build │ Flutter   │
+t  │          │           │ migration │
+   └──────────┴───────────┴───────────┘
+High effort ↓
 ```
 
 | Rank | Item | Impact | Effort |
 |---|---|---|---|
-| 1 | JWT verification middleware | Critical | Low |
-| 2 | Sentry integration (web + Flutter) | High | Low |
-| 3 | CI/CD (lint + build) | High | Low |
-| 4 | Authorization checks on remaining endpoints | Critical | Low |
-| 5 | Flutter real-time sync | High | Medium |
-| 6 | Flutter optimistic updates | High | Low |
-| 7 | Flutter voice input | High | Medium |
-| 8 | iOS build | High | Medium |
-| 9 | AI cache on Flutter | Medium | Low |
-| 10 | Schema migration to typed Postgres | High | High |
+| 1 | OpenAI credit, Resend, Google consent screen (owner actions) | Critical | Very low |
+| 2 | Flutter migration to Vercel API + Better Auth | Critical | Medium–High |
+| 3 | Sentry (web + API) | High | Low |
+| 4 | E2E + API smoke tests in CI | High | Medium |
+| 5 | Neon dev/preview branches | High | Low |
+| 6 | Nutrition lookup proxy | Medium | Low |
+| 7 | Durable rate limiting | Medium | Low–Medium |
+| 8 | Flutter parity (live updates, optimistic UI, privacy, budgets) | High | Medium |
+| 9 | Notifications (web push / email, then mobile) | Medium | Medium |
+| 10 | iOS launch | High | Medium |
 
 ---
 
@@ -233,22 +246,27 @@ t  │ list_order│ export  │ logging  │
 
 ```mermaid
 graph TD
-    A[JWT verification] --> B[Authorization checks]
-    B --> C[Tighten CORS to known origins]
-    D[CI/CD] --> E[Auto-deploy Edge Function]
-    F[Real-time sync Flutter] --> G[Optimistic updates Flutter]
-    H[iOS build] --> I[App Store launch]
-    J[Schema migration] --> K[Drop KV scans]
-    K --> L[Performance at scale]
-    M[Sentry] --> N[Better incident response]
+    A[OpenAI credit] --> B[AI features live]
+    C[Resend + domain] --> D[Password reset emails]
+    E[Google consent published] --> F[Google sign-in for all users]
+    G[Better Auth mobile sessions] --> H[Flutter migration]
+    H --> I[Delete Supabase project]
+    H --> J[Flutter parity]
+    J --> K[iOS launch]
+    L[Neon branches] --> M[E2E tests in CI]
+    M --> N[Safe refactors & cleanup]
+    O[Nutrition proxy] --> P[Nutrition badge works]
+    Q[Sentry] --> R[Faster incident response]
 ```
 
 External dependencies:
-- **Supabase** project + service-role key.
-- **OpenAI** API quota (per-environment keys for prod vs dev recommended).
-- **Apple Developer** account ($99/yr) for iOS.
-- **Google Play Console** ($25 one-time) for Android.
-- **Sentry** account.
+- **Vercel** (Hobby to start; Pro when traffic/limits require) — hosting, functions, env vars.
+- **Neon** via Vercel Marketplace — Postgres, branches, point-in-time restore.
+- **OpenAI** API key **with billing credit**.
+- **Google Cloud** OAuth client (consent screen published).
+- **Resend** account + verified domain for emails.
+- **Apple Developer** ($99/yr) and **Google Play Console** ($25 one-time) for mobile.
+- **Sentry** (or similar) account.
 
 ---
 
@@ -256,95 +274,92 @@ External dependencies:
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| Anon-key data exfiltration before JWT fix ships | Medium | Critical | Prioritize Phase 1 immediately; consider rotating the anon key and short-lived deploys |
-| OpenAI cost runaway (no rate limiting) | Medium | High | Add per-user quotas; cache aggressively; consider cheaper local OCR for receipts |
-| Single KV table scan latency | Low (today) → High (at scale) | Medium | Phase 5 migration; in the meantime add `text_pattern_ops` indexes |
-| Supabase Realtime sockets dropping silently | Medium | Medium | Keep 120 s fallback poll; instrument socket lifecycle events |
-| Apple App Store rejection (privacy strings, deep links) | Medium | Medium | Pre-flight checks in Phase 4; thorough Info.plist + privacy manifest |
-| Voice recognition accuracy in Indic languages | Medium | Medium | Test with native speakers; allow inline edit before save |
-| Receipt OCR errors lead to wrong prices/items | Medium | Medium | Always show editable preview before save (already the case) |
-| Schema migration data loss | Low | Critical | Dual-write window + backups + rehearsed rollback |
-| Maintainer key person risk | Medium | Medium | Document everything in this `docs/` folder; add a `CONTRIBUTING.md` |
+| Flutter users can't use the app until migrated | High (today) | High | Phase 1 first; tell Android testers to use the web app (installable PWA) meanwhile |
+| OpenAI credit runs out again | Medium | High | Billing alerts on OpenAI; per-family quota already in place; friendly "unavailable" message |
+| Reset emails not delivered | High until Resend set up | Medium | Configure Resend in Phase 0; monitor bounces |
+| Local development writes to production data | Medium | High | Neon dev branch in Phase 0 |
+| Function region drifts from database region | Low | High (3 s requests) | `regions: ["sin1"]` in `vercel.json`; documented in DEPLOYMENT.md |
+| Stale app versions after deploys | Low (fixed) | Medium | Service worker activates new versions immediately |
+| In-memory rate limits bypassed across instances | Medium | Medium | Durable rate limiting in Phase 2 |
+| No error monitoring → silent failures | Medium | Medium | Sentry in Phase 0 |
+| Vendor limits (Vercel Hobby, Neon free tier) | Low → Medium | Medium | Watch usage dashboards; upgrade plans as usage grows |
+| Voice recognition accuracy in Indic languages | Medium | Medium | Native-speaker testing; editable preview before saving |
+| Receipt OCR errors | Medium | Medium | Editable preview before saving (already in place) |
+| Key-person risk | Medium | Medium | Keep `docs/` and `DEPLOYMENT.md` current; add CONTRIBUTING.md |
 
 ---
 
 ## 8. Estimated Implementation Sequence
 
 ```
-Week 1–2   Phase 1 (Security & stability)
-Week 3–5   Phase 2 (Flutter parity) — in parallel: Phase 4 iOS setup
-Week 6–7   Phase 3 (Voice & smart input)
-Week 8–10  Phase 4 (iOS launch)
-Week 11–14 Phase 5 (Schema migration)
-Week 15+   Phase 6 (Growth) — ongoing
+Week 1        Phase 0 (launch readiness, Sentry)
+Week 1–3      Phase 1 (Flutter migration)        ║ Phase 2 (quality & safety net)
+Week 4–6      Phase 3 (Flutter parity)
+Week 7–8      Phase 4 (voice on Flutter)         ║ Phase 5 (iOS launch, weeks 7–9)
+Week 10+      Phase 6 (growth) — ongoing
 ```
 
-Cumulative team-weeks (1 backend, 1 web/Flutter shared, 1 designer/QA part-time):
-- Phase 1: 4
-- Phase 2: 6
-- Phase 3: 4
-- Phase 4: 6
-- Phase 5: 8
-- **Total to Phase 5 complete: ~28 team-weeks** ≈ 7 calendar weeks with a team of 4.
+Rough effort (1 full-stack/web engineer, 1 Flutter engineer, part-time design/QA):
+- Phase 0: 0.5 team-weeks (+ owner actions)
+- Phase 1: 4–5
+- Phase 2: 3
+- Phase 3: 5
+- Phase 4: 3
+- Phase 5: 5
+- **Total to iOS launch: ~21 team-weeks** ≈ 9–10 calendar weeks with this team.
 
 ---
 
 ## 9. Suggested Team Responsibilities
 
-### Backend engineer
-- Edge Function: auth middleware, authorization, validation, structured errors.
-- Schema migration to typed tables with RLS.
-- Logging + observability pipeline.
-- OpenAI cost / rate-limit guardrails.
+### Full-stack / web engineer
+- Vercel API: new routes, validation, authorization, rate limiting, nutrition proxy.
+- Neon schema changes (`server/schema.sql` + `npm run db:migrate`), branches for dev/preview.
+- Web features, i18n gaps, cleanup; Sentry and logging.
+- Support the Flutter engineer with Better Auth mobile sessions.
 
-### Mobile/Flutter engineer
-- Flutter feature parity (voice, NL parse, smart suggestions, recurring, real-time, optimistic updates, list/family budget editors, onboarding).
-- iOS build & App Store submission.
-- Push notifications (FCM + APNs).
-- Avatar upload + image cache.
-
-### Web engineer
-- Component-library consolidation (drop MUI in favor of shadcn).
-- Icon-library consolidation (drop MUI icons in favor of lucide).
-- Bundle splitting (code-split per route).
-- Sentry + product analytics integration.
+### Mobile / Flutter engineer
+- Phase 1 migration (auth, networking, polling), then parity and voice.
+- iOS build and App Store submission; mobile push notifications later.
 
 ### Designer / QA
-- 6-language string review (especially AI prompt outputs).
-- Accessibility audit (contrast, screen reader, keyboard).
-- App Store / Play Store assets.
-- Manual regression test plan; help bootstrap automated tests.
+- 6-language string review (including AI outputs).
+- Accessibility checks (contrast, screen reader, keyboard) on web and Flutter.
+- Real-device checks (iPhone + Android) for every release; store assets.
+- Maintain the manual regression checklist until E2E coverage exists.
 
-### DevOps / Platform (can be the backend engineer)
-- GitHub Actions CI for web + Flutter + Edge Function.
-- Supabase project hardening (RLS, backups, alerts).
-- Cost monitoring dashboards.
+### Owner / Platform
+- Vercel, Neon, OpenAI, Google Cloud, Resend accounts and billing.
+- Environment variables (Production + Preview) and custom domain.
+- Usage and cost dashboards.
 
 ---
 
 ## 10. Reusable Systems Worth Highlighting
 
-These are well-isolated and should be the foundation for future features:
-
 | System | Files | Why it's reusable |
 |---|---|---|
-| `apiFetch` (web) / `ApiService` (Flutter) | `src/app/lib/supabase.ts`, `Flutter/lib/services/api_service.dart` | Single chokepoint for backend calls; any auth/logging cross-cutting concerns plug in once. |
-| AppLocalizations (Flutter) + i18n.ts (web) | `Flutter/lib/core/l10n/app_localizations.dart`, `src/app/lib/i18n.ts` | Single source of truth for translations; key-based lookup with fallback to English. |
-| AppTheme (Flutter) + theme.css (web) | `Flutter/lib/core/theme/app_theme.dart`, `src/styles/theme.css` | Token-based colors; light/dark switch is a single class flip / `ThemeMode` setting. |
-| KV helper (`kv_store.tsx`) | `supabase/functions/server/kv_store.tsx` | Clean abstraction; ready to be swapped for typed Postgres calls in Phase 5. |
-| Riverpod auth state | `Flutter/lib/providers/auth_provider.dart` | Properly handles `INITIAL_SESSION` + `signedIn` + `signedOut` + `tokenRefreshed`. |
-| Web `useRealtimeKvSync` hook | `src/app/lib/useRealtimeSync.ts` | Generic family-channel sync with debounce + fallback poll. Port pattern to Flutter. |
-| Web `AiCacheContext` | `src/app/components/ai/AiCacheContext.tsx` | 7-day localStorage cache pattern; reuse for any other expensive-to-fetch resource. |
-| `_RouterRefreshNotifier` (Flutter) | `Flutter/lib/app.dart` | Bridges Riverpod state changes into GoRouter `refreshListenable`. |
+| Authorization helpers | `server/lib/access.ts` | One place for "is this user allowed?" — every new route should call these. |
+| API conventions | `server/lib/http.ts`, `server/app.ts` | `HttpError` → `{error}` JSON, `readJson`, `rateLimit`, session middleware. |
+| User payload builder | `server/lib/users.ts` | Single definition of the `User` object both clients consume. |
+| OpenAI helper | `server/lib/openai.ts` | Timeouts, JSON mode, friendly errors, configurable model. |
+| `apiFetch` + `authClient` (web) | `src/app/lib/api.ts` | Cookie sessions, readable errors, global 401 handling. |
+| `usePolling` | `src/app/lib/useRealtimeSync.ts` | Visibility-aware sync; port the same timings to Flutter. |
+| `DataContext` patterns | `src/app/lib/DataContext.tsx` | Family-scoped state, stale-response guards, optimistic updates with precise rollback. |
+| i18n (web) / AppLocalizations (Flutter) | `src/app/lib/i18n.ts`, `Flutter/lib/core/l10n/` | Key-based translations in 6 languages. |
+| Theme tokens | `src/styles/theme.css`, `Flutter/lib/core/theme/app_theme.dart` | Shared sage-green palette; light/dark from tokens. |
+| Unit parser | `src/app/lib/unitDetection.ts` (+ tests) | Natural-language item parsing with unit conversion; port to Dart. |
 
 ---
 
 ## 11. Definition of Done (per feature)
 
 A feature is "done" when:
-1. Backend endpoints have request validation + auth checks + structured error responses.
-2. Web implementation is shipped behind the right route, follows the design system, and uses theme tokens.
-3. Flutter implementation matches web behavior on Android.
-4. Strings are localized in all 6 languages.
-5. The feature has a manual test plan (and at least one widget/component test if practical).
-6. The feature shows up in this `docs/` folder (PRD updated; flow doc updated; design doc updated if new pattern; backend doc updated if new endpoint).
+1. API routes validate input, use the session user, call the `access.ts` checks, and return `{error}` messages on failure.
+2. Schema changes are in `server/schema.sql` and applied with `npm run db:migrate` (safe to re-run).
+3. Web UI follows the design system: works from 320 px up, 44 px tap targets, labels for controls, light/dark tokens.
+4. Strings exist in all 6 languages.
+5. `npm run typecheck`, `npm test` and `npm run build` pass in CI; new logic has unit tests where practical.
+6. Checked on a real phone after the Vercel deploy.
+7. Flutter behaviour matches web (once Phase 1 is complete).
+8. Docs updated: PRD, flow, design system, backend reference and this plan as relevant.

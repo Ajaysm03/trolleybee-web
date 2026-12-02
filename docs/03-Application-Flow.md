@@ -1,8 +1,25 @@
 # TrolleyBee — Application Flow Documentation
 
-**Document version:** 1.0
-**Last updated:** May 2026
-**Scope:** Every user-facing flow currently implemented, plus error paths and empty states. Diagrams are rendered in Mermaid; if your viewer doesn't support Mermaid, the prose description preceding each diagram is authoritative.
+**Document version:** 2.0
+**Last updated:** December 2026
+**Scope:** Every user-facing flow in the **web app** (https://trolleybee-web.vercel.app), plus error paths and empty states. All API paths are relative to `/api` on the same site. Diagrams use Mermaid; if your viewer doesn't render Mermaid, the text before each diagram is authoritative.
+
+> **Flutter (Android):** the Flutter app still talks to the legacy Supabase backend and does not work with the live data until it is migrated to `/api` + Better Auth. Flows below describe the web app; Flutter-specific notes from v1.0 have been removed.
+
+---
+
+## What changed in v2.0
+
+- **Sign-in runs on Better Auth.** The session is an http-only cookie; the app asks `GET /me` "who am I?". Sign-up and log-in pages show the brand header inside the card; the Google button appears only when Google is configured; failed Google sign-ins come back to `/login` with a toast.
+- **Password reset is a real flow:** forgot password → email → `/reset-password` → choose a new password → done.
+- **Invite links:** `/join?code=XXXXXX` (also inside the QR code). The code is remembered through sign-up/log-in. Users already in a family are asked to confirm joining another.
+- **Multiple families** with a switcher, per-family roles, and a working **Leave family**.
+- **Navigation:** bottom bar now has 5 tabs (My Lists, Analytics, Scan Receipt, AI Assistant, Activity). Settings moved to the avatar button in the header (with a gear badge). The desktop sidebar still lists Settings.
+- **Lists** are private to the creator unless members are chosen; only the creator or an admin can manage a list.
+- **Live updates use polling** (≈5 s on an open list) instead of realtime sockets.
+- **Receipts:** up to 8 pages; re-adding from history does not count as spend.
+- **AI** is server-side with a daily family limit; it is currently unavailable (no OpenAI credit).
+- **Session expiry:** any 401 sends the user back to the login page.
 
 ---
 
@@ -10,83 +27,113 @@
 
 ```mermaid
 flowchart LR
-    A[App Launch] --> B{Session?}
-    B -- no --> C[Login / Signup]
-    B -- yes --> D{Has family?}
+    A[Open app] --> B{Session cookie valid?<br/>GET /me}
+    B -- no --> C[Login / Sign up]
+    B -- yes --> D{Has an active family?}
     C --> D
-    D -- no --> E[Family Setup]
-    D -- yes --> F[Main Shell: 5 Tabs]
+    D -- no --> E[Family setup]
+    D -- yes --> F[Main shell]
     E --> F
-    F --> G[Lists]
+    J[Invite link /join?code=] --> B
+    F --> G[My Lists]
     F --> H[Analytics]
-    F --> I[Receipt Scanner]
-    F --> J[AI Hub]
-    F --> K[Settings]
-    G --> L[List Detail]
+    F --> I[Scan Receipt]
+    F --> K[AI Assistant]
+    F --> L[Activity]
+    F -. header avatar .-> S[Settings]
+    G --> M[List detail]
 ```
 
-The five bottom-tab destinations (Lists, Analytics, Receipt, AI, Settings) are the steady-state of the app. Every other screen is either an entry funnel (auth, family setup) or a child screen (list detail, modals).
+The five bottom-bar tabs are the steady state of the app. Settings is reached from the avatar button in the header. Every other screen is an entry funnel (auth, invite, family setup) or a child screen (list detail, sheets, dialogs).
 
 ---
 
 ## 2. Authentication Flow
 
-### 2.1 First-time sign-up (email)
-1. User opens app → splash → no session → routed to `/login`.
-2. User taps "Sign Up" → `/signup` form.
-3. User enters name + email + password → submit.
-4. Client → `POST /auth/signup` → backend creates `auth.users` row + KV profile (role=admin, no family).
-5. Client immediately calls `signInWithPassword` → session established.
-6. `SIGNED_IN` event → client calls `POST /user/ensure` → profile returned.
-7. Router redirects to `/family-setup` (because `family_group_id` is null).
+All auth pages share one layout: a card that starts with the brand header (logo, "TrolleyBee", tagline), then the form title and fields. Labels are linked to their inputs, and the show/hide password button has an accessible label.
 
-### 2.2 Email log-in (returning user)
-1. `/login` form → submit credentials.
-2. `signInWithPassword` → session.
-3. `SIGNED_IN` → `POST /user/ensure` → profile.
-4. Has family? → redirect to `/lists`. Otherwise → `/family-setup`.
+### 2.1 Sign-up (email)
+1. Signed-out user lands on `/login` → taps **Sign Up** → `/signup`.
+2. Enters name, email and password. Empty fields → toast "Please fill in all fields". Password under 8 characters → toast "Password must be at least 8 characters".
+3. App calls Better Auth sign-up; the server creates the account and session cookie.
+4. App calls `GET /me` to load the profile → toast "Account created!".
+5. Route guard sends the user to `/family-setup` (no family yet), or to `/join?code=…` if they came from an invite link (see §4.2).
+6. Errors are shown as readable toasts, e.g. "An account with this email already exists. Try logging in instead."
 
-### 2.3 Google OAuth
+### 2.2 Log-in (email)
+1. `/login` → email + password → **Log in**.
+2. Better Auth signs in and sets the cookie → `GET /me`.
+3. Has a family → `/lists` (or `/join?code=…` if an invite is pending). No family → `/family-setup`.
+4. Wrong details → "Incorrect email or password."; too many attempts → "Too many attempts. Please wait a minute and try again."
+
+### 2.3 Google sign-in
+The **Continue with Google** button (and the "or" divider) appears only if `GET /config` returns `googleEnabled: true`.
+
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant App as Client
-    participant SA as Supabase Auth
+    participant App as Web app
+    participant API as /api/auth (Better Auth)
     participant G as Google
-    participant EF as Edge Function
 
     U->>App: Tap "Continue with Google"
-    App->>SA: signInWithOAuth(google, PKCE)
-    SA->>G: redirect for consent
-    G-->>U: consent screen
-    U->>G: approve
-    G->>App: redirect (code=…)
-    App->>SA: exchangeCodeForSession(code)
-    SA-->>App: session
-    App->>EF: POST /user/ensure {id, email, name, avatar_url}
-    EF-->>App: profile (idempotent)
+    App->>API: signIn.social(google, callbackURL=/, errorCallbackURL=/login)
+    API-->>App: redirect to Google
+    App->>G: consent screen
+    U->>G: approve or cancel
+    alt success
+        G->>API: callback with code
+        API-->>App: set session cookie, redirect to /
+        App->>API: GET /me
+    else failure / cancel
+        G->>API: callback with error
+        API-->>App: redirect to /login?error=…
+        App->>U: toast, then clean the URL
+    end
 ```
 
-- **Web** redirect target: site origin.
-- **Flutter (Android)** redirect target: `com.trolleybee.trolleybee://login-callback/`, captured by the intent filter in `AndroidManifest.xml`. The `supabase_flutter` SDK handles the code exchange internally.
+Error toasts on `/login`:
+| `?error=` | Message |
+|---|---|
+| `access_denied` | "Google sign-in was cancelled." |
+| `account_not_linked` | "This email is already registered. Log in with your password first." |
+| anything else | "Google sign-in failed. Please try again." |
 
-### 2.4 Forgot password
-1. `/forgot-password` form → enter email.
-2. `supabase.auth.resetPasswordForEmail` → email with reset link sent.
-3. User clicks link → Supabase-hosted reset page (out of app).
-4. After reset, user returns to app and signs in normally.
+### 2.4 Forgot and reset password
+
+```mermaid
+flowchart TD
+    A[/login/] --> B[Forgot password?]
+    B --> C[/forgot-password/: enter email]
+    C --> D[requestPasswordReset<br/>redirectTo=/reset-password]
+    D --> E[Card: 'check your email']
+    E --> F[User opens email link]
+    F --> G{Link valid?}
+    G -- yes: ?token= --> H[/reset-password/: new password + confirm]
+    H --> I{≥ 8 chars and match?}
+    I -- no --> H
+    I -- yes --> J[resetPassword]
+    J --> K[Password changed<br/>other devices signed out]
+    K --> L[Back to login]
+    G -- no: expired / used / ?error= --> M["This link doesn't work"]
+    M --> N[Request a new link] --> C
+```
+
+- Reset links expire after 1 hour and work once.
+- `/reset-password` is reachable whether or not someone is signed in.
+- Known gap: the email service (Resend) is not configured in production yet, so reset links currently appear only in the server logs.
 
 ### 2.5 Sign out
-1. Settings → Sign Out.
-2. `supabase.auth.signOut` → `SIGNED_OUT` event → `AuthState(user=null)`.
-3. GoRouter/React Router redirect to `/login`.
+1. Settings → **Sign out**.
+2. Better Auth signs out (cookie cleared); the browser's AI cache is removed.
+3. User state becomes empty → route guard sends the user to `/login`.
 
-### 2.6 Splash / initial session restore (Flutter)
-- On app start, `SplashScreen` is shown.
-- `Supabase.initialize` triggers `INITIAL_SESSION` via `onAuthStateChange`.
-- If a saved session exists, `_loadUserProfile` runs and state transitions to `isLoading: false, user: …`.
-- If no session, state transitions to `isLoading: false, user: null` → router redirects to `/login`.
-- A custom `_RouterRefreshNotifier` bridges Riverpod auth state changes into GoRouter's `refreshListenable` so redirects always re-evaluate.
+### 2.6 App start / session restore
+1. A full-screen splash (logo + spinner) shows while the app calls `GET /me`.
+2. 200 → signed in. 401 → signed out. Network error → stop the splash and keep whatever was known.
+
+### 2.7 Session expiry
+If **any** API call returns 401 (session expired, or signed out after a password reset on another device), the app raises an "unauthorized" event, clears the user, and the route guard redirects to `/login`.
 
 ---
 
@@ -95,155 +142,252 @@ sequenceDiagram
 ### 3.1 Route map
 
 ```
-/splash             (Flutter only; transient, shown while auth is initializing)
-/login
-/signup
-/forgot-password
-/family-setup
+/login                 ┐ public; redirect away if signed in
+/signup                │
+/forgot-password       ┘
+/reset-password        always reachable (email link)
+/join?code=XXXXXX      always reachable (invite link / QR)
+/family-setup          signed in, no family
 /
-├── /lists                  ──┐
-├── /analytics                │  inside main shell
-├── /receipt                  │  (bottom tab bar)
-├── /ai                       │
-├── /settings                ──┘
-└── /lists/:listId           (full-screen, no tab bar)
+├── /lists             ┐
+├── /analytics         │  main shell: header + bottom bar (phones)
+├── /receipt           │  or sidebar (≥ 1280 px)
+├── /ai                │
+├── /activity          │
+├── /settings          ┘  (header avatar; sidebar on desktop)
+└── /lists/:listId     full screen, no bottom bar
+any other path         → /lists
 ```
 
 ### 3.2 Guards
 
 | Guard | Trigger | Action |
 |---|---|---|
-| `AuthGuard` (web) / inline check (Flutter) | unauthenticated user hits a protected page | redirect to `/login` |
-| Auth → No-family | authenticated user without a family_group_id | redirect to `/family-setup` |
-| Reverse guard | authenticated + has family hits `/login`, `/signup`, `/forgot-password`, `/family-setup` | redirect to `/lists` |
-| Loading guard (Flutter only) | `auth.isLoading == true` | redirect to `/splash` |
+| `AuthGuard` | signed-in user opens `/login`, `/signup` or `/forgot-password` | → `/join?code=…` if an invite is pending and they have a family; else `/lists`; or `/family-setup` if no family |
+| `ProtectedRoute` | signed-out user opens a main-app page | → `/login` |
+| `ProtectedRoute` | signed-in user with no active family | → `/family-setup` |
+| `FamilySetupLayout` | user who already has a family opens `/family-setup` | → `/lists` |
+| List detail | list not found / no access once lists have loaded | → `/lists` |
 
-### 3.3 Deep linking
-- **Web:** standard URL deep linking is preserved across routes (React Router data router).
-- **Flutter:** the deep-link intent filter on `com.trolleybee.trolleybee://login-callback` is reserved for OAuth callback only. There are no other deep link routes today.
+### 3.3 Shell layout
+
+```mermaid
+flowchart TB
+    subgraph Phone_and_tablet["Phones and tablets (< 1280 px)"]
+      H1[Header: logo left · avatar button with gear badge right → /settings]
+      C1[Page content]
+      N1[Floating bottom bar: My Lists · Analytics · Scan Receipt · AI Assistant · Activity]
+    end
+    subgraph Desktop["Desktop (≥ 1280 px)"]
+      S2[Left sidebar: the same 5 pages + Settings]
+      H2[Header: avatar button right]
+      C2[Page content]
+    end
+```
+
+- Bottom-bar labels are 10 px; the active tab is shown by colour and a tinted icon background.
+- The avatar's ring turns the primary colour while on `/settings`.
+- The AI Shopping Coach is a floating button on every tab page.
+- Dialogs and sheets (z-50) always cover the bottom bar and the coach button (z-40).
+- List detail is a full-screen page, centred in a readable column (max ~768 px) on wide screens.
+- The layout respects iPhone notches and the home indicator.
+
+### 3.4 Deep links
+- Any route can be opened directly by URL.
+- `/join?code=` is the invite deep link (shared as a link or inside the QR code).
+- `/reset-password?token=` is opened from the reset email.
 
 ---
 
 ## 4. Module-Wise Flows
 
 ### 4.1 Family setup
+Shown to a signed-in user with no family. Starts on a choice screen, or directly on **Join** with the code filled in if an invite is pending.
 
 ```mermaid
 flowchart TD
-    A[/family-setup/] --> B{Choice}
-    B -- Create --> C[Enter family name]
-    C --> D[POST /family]
-    D --> E[setFamilyGroup id]
-    B -- Join --> F[Enter 6-char invite code]
-    F --> G[POST /family/join]
-    G --> E
-    E --> H[/lists/]
+    A[/family-setup/] --> B{Pending invite?}
+    B -- yes --> F
+    B -- no --> C{Choose}
+    C -- Create --> D[Enter family name] --> E[POST /family]
+    C -- Join --> F[Enter 6-char code] --> G[POST /family/join]
+    E --> H[GET /me → new active family]
+    G --> H
+    H --> I[/lists/]
 ```
 
-- Web shows a tabbed wizard (Create / Join) with a polished hero animation.
-- Flutter shows a single page with two buttons that open separate input dialogs.
+- Join is disabled until the code has 6 characters. Codes are case-insensitive.
+- Creating makes the user admin of the new family; joining makes them a member.
 
-### 4.2 Lists home → list detail
+### 4.2 Invite link flow
+
+```mermaid
+flowchart TD
+    A[Open /join?code=ABC123] --> B[Remember code in this browser tab]
+    B --> C{Signed in?}
+    C -- no --> D[/signup/] --> D2[Sign up or switch to log in]
+    D2 --> E{Has family?}
+    C -- yes --> E
+    E -- no --> F[/family-setup/ with code pre-filled] --> G[POST /family/join]
+    E -- yes --> H["Join another family?" card]
+    H -- Join family --> G2[POST /family/join] --> I[Joined → /lists, new family active]
+    H -- Not now --> J[Forget code → /lists]
+    G --> I
+```
+
+- The code is kept in session storage, so it survives the trip through sign-up or log-in in the same tab.
+- Joining another family keeps the current one; the user can switch back in Settings.
+
+### 4.3 Lists home → list detail
 
 ```mermaid
 flowchart LR
-    A[/lists/] --> B[Tap card]
-    B --> C[/lists/:id/]
-    A --> D[FAB / + Create]
-    D --> E[Icon + name dialog]
+    A[/lists/] --> P[Predicted list card - AI]
+    A --> B[Tap list card] --> C[/lists/:id/]
+    A --> D[+ New list]
+    D --> E[Name + icon + optional members]
     E --> F[POST /lists]
-    F --> A
-    A --> G[Long-press / popup menu]
-    G --> H[Archive / Unarchive / Delete]
-    H --> A
+    F --> C
 ```
 
-### 4.3 Add item (within list detail)
+- While lists load, grey placeholder cards are shown (not "No lists yet").
+- List cards are one per row on phones and truncate long names.
+- **Privacy:** if no members are picked, only the creator (and family admins) can see the list.
+
+### 4.4 List detail
+Header: back, list name (up to 2 lines), progress, **Share** menu (copy as text, share, print) and **More** menu (manage members, archive/unarchive, delete).
+
+```mermaid
+flowchart TD
+    L[/lists/:id/] --> Q[Quick add bar + suggestions]
+    L --> V[Voice button]
+    L --> R[Buy again suggestions]
+    L --> B[Budget tracker]
+    L --> I[Item rows]
+    I --> T[Tap checkbox → toggle purchased]
+    I --> SR[Swipe right → quick edit]
+    I --> SL[Swipe left → delete]
+    I --> FE[Full edit sheet]
+    I --> DD[Drag to reorder → PUT /items/reorder]
+    L --> M[More menu]
+    M --> MM[Manage members → PUT /lists/:id/members]
+    M --> AR[Archive / Unarchive]
+    M --> DL[Delete → confirm → DELETE /lists/:id]
+    L --> S[Sort: recent · A–Z · purchased last]
+```
+
+- Manage members, budget, archive and delete are allowed for the **list creator or a family admin**. The members sheet only shows edit controls to them; for others the server refuses with 403 and the app shows the error toast.
+- When the last item is ticked, a completion celebration plays (with optional sound).
+- The open list refreshes about every 5 s while visible (see §10).
+
+### 4.5 Add item
 
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant LD as ListDetailPage
-    participant API as Edge Function
-    U->>LD: types "milk"
-    U->>LD: taps "+"
-    LD->>API: POST /items {list_id, display_name, canonical_name, created_by, created_by_name, quantity, unit, category}
-    API-->>LD: 200 {item}
-    LD->>LD: invalidate itemsProvider + listsProvider
-    Note over LD: New item appears at top of Pending section
+    participant LD as List detail
+    participant API as /api
+    U->>LD: type "2kg rice and 1L milk"
+    LD->>LD: parse into items (Smart Quick Add)
+    U->>LD: confirm
+    LD->>API: POST /items or POST /items/bulk
+    API->>API: check list access from session
+    API-->>LD: saved item(s)
+    LD->>LD: update list + counts
 ```
 
-**Smart Quick Add (web only):** the same input parses "2kg basmati rice and 1L milk" into two items via `unitDetection.parseGroceryInput()`. The parsed preview is shown for confirmation before bulk-adding.
+- Price entered on an item is the **total for the whole quantity**.
+- An empty name is ignored.
 
-### 4.4 Toggle purchased
+### 4.6 Toggle purchased
 
 ```mermaid
 sequenceDiagram
     U->>Row: tap checkbox
-    Row->>State: optimistic update (web only)
-    Row->>API: PUT /items/:id/toggle {is_purchased, purchased_by, purchased_by_name, list_id}
+    Row->>State: optimistic update + purchased count
+    Row->>API: PUT /items/:id/toggle {is_purchased}
     alt success
-        API-->>Row: 200
-        Row->>State: invalidate provider/context
+        API-->>Row: saved item (buyer = session user)
+        Row->>State: apply server copy
     else failure
         API-->>Row: error
-        Row->>State: revert + toast
+        Row->>State: undo + toast
     end
 ```
 
-### 4.5 Receipt scan
+A second tap while the first is still saving is ignored.
+
+### 4.7 Receipt scan
 
 ```mermaid
 flowchart TD
-    A[Receipt tab] --> B[Take photo / Pick image]
-    B --> C[Client resize ≤1600×2400 JPEG]
-    C --> D[POST /receipt/scan {image, language}]
+    A[Scan Receipt tab] --> B[Take photo / upload, 1–8 pages]
+    B --> C[Resize each page; shrink all to fit ~4 MB]
+    C --> D[POST /receipt/scan {images, language, familyGroupId}]
     D --> E{Result}
-    E -- items[] --> F[Editable preview]
-    E -- error: not_a_receipt --> G[Retake screen]
-    E -- error other --> H[Error banner]
-    F --> I[Select target list]
-    I --> J[POST /items/bulk + POST /receipt/history]
-    J --> K[Snackbar: items added]
+    E -- items --> F[Review: edit, select, duplicates flagged]
+    E -- not_a_receipt --> G[Not a receipt → retake]
+    E -- 413 / 429 / 503 / other --> H[Error message + try again]
+    F --> I[Pick target list]
+    I --> J[POST /items/bulk as purchased on receipt date]
+    J --> K[POST /receipt/history]
+    K --> L[Toast: items added as purchased]
 ```
 
-Phases shown to the user: `resizing → uploading → processing → done`. A 1.5 s grace timer switches the indicator to "processing" if the request is still pending.
+- A 9th page is refused ("A receipt can have at most 8 pages"); files over 20 MB are refused.
+- If saving to history fails after the items were added, the user is told the items were added but the receipt wasn't saved.
 
-### 4.6 Voice input (web only)
-
-```mermaid
-sequenceDiagram
-    U->>Mic: tap mic FAB
-    Mic->>SpeechAPI: start(lang=ml-IN)
-    SpeechAPI-->>Mic: interim transcripts
-    Mic->>Sheet: live preview pill
-    SpeechAPI-->>Mic: final transcript
-    Mic->>Parser: parseGroceryInput(text, lang)
-    Parser-->>Sheet: ParsedItem[] preview
-    U->>Sheet: edit / remove items
-    U->>Sheet: confirm
-    Sheet->>API: POST /items/bulk
-```
-
-### 4.7 AI Hub
+### 4.8 Receipt history and re-add
 
 ```mermaid
 flowchart LR
-    A[AI tab] --> B{Sub-tab}
-    B -- Budget --> C[useAiCache.budget]
-    B -- Nutrition --> D[useAiCache.nutrition]
-    B -- Expiry --> E[useAiCache.expiry]
-    C --> F{Cache hit?}
-    F -- yes (≤7 days) --> G[Show cached result]
-    F -- no --> H[POST /ai/budget-advisor]
-    H --> I[Cache + render]
-    G --> J[Refresh button]
-    J --> H
+    A[Receipt history] --> B[Open receipt details]
+    A --> C[Swipe / Delete → DELETE receipt]
+    A --> D[Re-add items]
+    D --> E[Review screen, today's date]
+    E --> F[POST /items/bulk as NOT purchased]
+    F --> G[No spend, no new history entry]
 ```
 
-Each card shows a "data is X hours old" label (web only) and a Refresh button that bypasses the cache.
+### 4.9 Voice input
 
-### 4.8 Analytics
+```mermaid
+sequenceDiagram
+    U->>Mic: tap mic
+    Mic->>SpeechAPI: start(lang = current language, e.g. ml-IN)
+    SpeechAPI-->>Mic: interim transcript
+    SpeechAPI-->>Mic: final transcript
+    Mic->>Parser: parse into items
+    Parser-->>Sheet: preview
+    U->>Sheet: edit / remove / confirm
+    Sheet->>API: POST /items/bulk
+```
+
+Not available in Firefox (no speech recognition).
+
+### 4.10 AI Assistant
+
+```mermaid
+flowchart LR
+    A[AI Assistant tab] --> B{Section}
+    B -- Budget --> C[POST /ai/budget-advisor]
+    B -- Nutrition --> D[POST /ai/nutrition-insights]
+    B -- Expiry --> E[POST /ai/expiry-tracker]
+    C & D & E --> F{Browser cache ≤ 7 days?}
+    F -- yes --> G[Show cached + age]
+    F -- no / Refresh --> H[Server: check membership]
+    H --> I{Server cache hit?}
+    I -- yes --> J[Return cached - no quota used]
+    I -- no --> K{Family under 50 calls today?}
+    K -- no --> L[429: try again tomorrow]
+    K -- yes --> M[Call OpenAI, validate, cache]
+    M -- provider fails --> N[Refund quota, 502/503 message]
+```
+
+- The Shopping Coach (floating chat) uses `POST /ai/coach`; the predicted list card uses `GET /ai/predict-list`. Both follow the same quota and error rules.
+- **Current state:** the OpenAI account has no credit, so the server returns 503 and cards show "AI features are temporarily unavailable. Please try again later."
+
+### 4.11 Analytics
 
 ```mermaid
 flowchart LR
@@ -252,31 +396,54 @@ flowchart LR
     B --> D[Monthly spend chart]
     B --> E[Top items]
     B --> F[Category breakdown]
-    B --> G[Price trends (web)]
+    B --> G[Price history]
+    A --> H[Export budget report as PNG]
 ```
 
-### 4.9 Family management (Settings)
+All amounts are the sum of purchased item prices, shown in the family currency.
+
+### 4.12 Activity
+Activity tab → `GET /activity/:familyId` → timeline of items added, bought and deleted and lists created.
+
+### 4.13 Settings
+Opened from the header avatar (phones/tablets) or the sidebar (desktop). Sections: profile, appearance (theme), language, currency, celebration sound, family, sign out.
 
 ```mermaid
 flowchart TD
-    S[Settings / Family] --> M[Member list]
-    M --> A1[Show admin badge]
-    M --> A2{Current user = admin?}
-    A2 -- yes --> R[Remove member action]
-    A2 -- yes --> T[Transfer admin action]
-    R --> R1[DELETE /family/:id/members/:memberId]
-    T --> T1[PUT /family/:id/transfer-admin]
-    A2 -- no --> X[Read-only]
-    S --> B[Monthly budget goal]
-    B --> B1{Admin?}
-    B1 -- yes --> B2[PUT /family/:id/monthly-budget]
-    B1 -- no --> X
+    S[Settings] --> P[Profile sheet: name, avatar]
+    S --> CU[Currency → PUT /family/:id]
+    S --> F[Family]
+    F --> SW[Switch family → PUT /me/active-family]
+    F --> NJ[Create / join another family]
+    F --> INV[Invite: copy code · copy/share link · QR]
+    F --> MEM[Members]
+    MEM --> A{Admin?}
+    A -- yes --> RM[Remove → DELETE /family/:id/members/:memberId]
+    A -- yes --> TA[Transfer admin → PUT /family/:id/transfer-admin]
+    A -- yes --> BG[Monthly budget → PUT /family/:id/monthly-budget]
+    F --> LV[Leave family → confirm → POST /family/:id/leave]
 ```
 
-### 4.10 Settings profile edit
-1. Open Settings → Profile.
-2. Edit name → `PUT /user/:id { name }` → state updated.
-3. Pick avatar → encode to base64 → `POST /user/:id/avatar { imageBase64 }` → backend stores in private bucket, returns 1-year signed URL, sets `avatar_custom=true`.
+- **Switch family:** the app reloads lists, analytics, budget and currency for the newly active family.
+- Profile edit: name → `PUT /me`; avatar → `POST /me/avatar` (stored as a small image on the profile), remove → `DELETE /me/avatar`.
+
+### 4.14 Leave family
+
+```mermaid
+flowchart TD
+    A[Settings → Leave family] --> B[Confirm dialog]
+    B -- Cancel --> X[Nothing changes]
+    B -- Leave --> C[POST /family/:id/leave]
+    C --> D{Who is left?}
+    D -- nobody --> E[Family and its data deleted]
+    D -- others, no admin --> F[Longest-standing member becomes admin]
+    D -- others with admin --> G[No role change]
+    E & F & G --> H[User recorded as former member; their lists pass to an admin]
+    H --> I[GET /me]
+    I --> J{Other families?}
+    J -- yes --> K[Another family becomes active → /lists]
+    J -- no --> L[/family-setup/]
+```
 
 ---
 
@@ -284,92 +451,103 @@ flowchart TD
 
 | Entity | Create | Read | Update | Delete |
 |---|---|---|---|---|
-| User | `POST /auth/signup` or OAuth → `POST /user/ensure` | `GET /user/:id` | `PUT /user/:id`, `POST /user/:id/avatar` | (not implemented; planned for GDPR/DPDP) |
-| Family | `POST /family` | `GET /family/:id` | `PUT /family/:id/transfer-admin`, member ops | (not implemented; no "dissolve family") |
-| Family member | `POST /family/join` | (returned with `GET /family/:id`) | role transfer | `DELETE /family/:id/members/:memberId` |
-| Family budget | (none — implicit) | `GET /family/:id/monthly-budget` | `PUT /family/:id/monthly-budget` | implicit (amount ≤ 0 stores null) |
+| User | Better Auth sign-up / Google | `GET /me` | `PUT /me`, `PUT /me/active-family`, `POST /me/avatar` | `DELETE /me/avatar` (avatar only; account deletion not implemented) |
+| Family | `POST /family` | `GET /family/:id` | `PUT /family/:id` (name: admin; currency: any member), `PUT /family/:id/transfer-admin` | Automatic when the last member leaves |
+| Family member | `POST /family/join` | with `GET /family/:id` | role transfer | `DELETE /family/:id/members/:memberId`, `POST /family/:id/leave` |
+| Family budget | — | `GET /family/:id/monthly-budget` | `PUT /family/:id/monthly-budget` | amount ≤ 0 = no budget |
 | List | `POST /lists` | `GET /lists/:familyId` | `PUT /lists/:id/members`, `/archive`, `/unarchive`, `/budget` | `DELETE /lists/:id` |
-| Item | `POST /items`, `POST /items/bulk` | `GET /items/:listId` | `PUT /items/:id`, `/toggle`, `/reorder` | `DELETE /items/:id` |
-| Receipt | `POST /receipt/scan` then `POST /receipt/history` | `GET /receipt/history/:familyId` | (not editable post-save) | `DELETE /receipt/history/:familyId/:receiptId` |
-| AI insight | `POST /ai/budget-advisor` etc. (on demand) | client cache (7 days) | refresh = re-POST | implicit (cache TTL) |
+| Item | `POST /items`, `POST /items/bulk` | `GET /items/:listId` | `PUT /items/:id`, `/items/:id/toggle`, `PUT /items/reorder` | `DELETE /items/:id` |
+| Receipt | `POST /receipt/scan` then `POST /receipt/history` | `GET /receipt/history/…` | not editable after saving | `DELETE /receipt/history/…` |
+| AI insight | `POST /ai/…` / `GET /ai/…` on demand | server + browser cache | Refresh | cache expiry |
 
 ---
 
 ## 6. Admin / Member Interactions
 
-### Decision matrix (UI affordances)
+Roles are per family; the server checks them on every request.
 
 | Action | Member | Admin |
 |---|---|---|
-| Create / edit / archive / delete *own* list | ✅ | ✅ |
-| Edit / archive / delete *other member's* list (same family) | ✅ (per current backend; no ownership enforcement on archive/delete) | ✅ |
-| Toggle item purchased on any visible list | ✅ | ✅ |
-| Set/clear *list-level* budget | ✅ (currently no admin check on this endpoint — known gap) | ✅ |
-| Manage list members (which family members see the list) | ✅ if list creator | ✅ for any list |
-| Remove family member | ❌ | ✅ |
+| Create a list | ✅ | ✅ |
+| See a list | ✅ if shared with them or created by them | ✅ all lists |
+| Manage members / budget / archive / delete a list | ✅ own lists only | ✅ any list |
+| Add, edit, tick, delete items on a visible list | ✅ | ✅ |
+| Remove a family member | ❌ | ✅ (not themselves) |
 | Transfer admin role | ❌ | ✅ |
+| Rename family | ❌ | ✅ |
 | Set family monthly budget | ❌ | ✅ |
-| Run AI insights / analytics | ✅ | ✅ |
-| Scan receipts | ✅ | ✅ |
+| Change family currency | ✅ | ✅ |
+| Leave the family | ✅ | ✅ |
+| Analytics, activity, AI, receipts | ✅ | ✅ |
 
 ---
 
 ## 7. Error Handling Flows
 
-### 7.1 Network failure
+### 7.1 API errors
 
 ```mermaid
 flowchart LR
     A[API call] --> B{Response}
     B -- 2xx --> C[State updated]
-    B -- 4xx --> D[Show error banner / toast with message]
-    B -- 5xx --> E[Show generic error + Retry button]
-    B -- timeout / offline --> F[Show "Check your connection" toast]
+    B -- 401 --> D[Clear user → /login]
+    B -- 403 / 404 / 400 --> E[Toast with server message]
+    B -- 429 --> F[Toast: wait / try tomorrow]
+    B -- 5xx --> G[Toast; optimistic changes undone]
+    B -- offline --> H[Toast; refresh when back online]
 ```
 
 ### 7.2 Auth failures
 | Failure | Surface |
 |---|---|
-| `signInWithPassword` returns AuthException | Login form shows the message inside the error banner (web + Flutter). |
-| `/user/ensure` returns non-2xx after auth | Flutter signs out from Supabase (clean state) and shows `Server error (<status>): <body>` on the login page. Web logs the error and keeps the user signed-in-but-profileless (then routes to `/login` again). |
-| Google OAuth redirect fails | Error banner with the raw message. |
-| ES256 JWT rejected by Edge Function | Was happening on Flutter when `useAuth=true`; fixed by always sending the anon key. |
+| Wrong email/password | Toast "Incorrect email or password." |
+| Email already registered (sign-up) | Toast suggesting log in instead |
+| Password < 8 characters | Toast before any request is sent |
+| Rate-limited | Toast "Too many attempts…" |
+| Google cancelled / not linked / failed | Toast on `/login` (see §2.3) |
+| Google not configured | Button hidden |
+| Reset link expired / used | "This link doesn't work" card with "Request a new link" |
+| Session expired mid-use | Back to `/login` |
 
-### 7.3 Receipt OCR failures
+### 7.3 Receipt failures
 | Outcome | UI |
 |---|---|
-| Image isn't a receipt | "We couldn't read a receipt from this image" with a Retake button. |
-| OpenAI key missing (503) | "AI service is not configured" with a Retry-later message. |
-| OpenAI returns unparseable JSON (502) | Generic "Could not process receipt" toast. |
-| File >20 MB | Client-side reject before upload. |
+| Not a receipt | "Not a receipt" state with retake |
+| Too large (413) | "These photos are too large to send. Try fewer pages or retake them a bit further away." |
+| More than 8 pages | Extra photos refused with a toast |
+| Rate limit (429) | Toast asking to wait |
+| AI unavailable (503) | "Temporarily unavailable" message |
+| History save fails after items added | Warning toast; items remain on the list |
 
-### 7.4 AI endpoint failures
+### 7.4 AI failures
 | Outcome | UI |
 |---|---|
-| 503 (no API key) | Card shows "AI not configured". |
-| 502 (parse failure) | "Could not generate insights — try again." |
-| Network error | Retry button. |
+| 503 (not configured / no credit) | "AI features are temporarily unavailable. Please try again later." |
+| 429 (family daily limit) | "Your family has used today's AI requests. Please try again tomorrow." |
+| 429 (provider busy) | "The AI service is busy. Please try again in a minute." |
+| 502 (timeout / bad answer) | "Please try again" message; quota refunded |
 
 ### 7.5 Form validation
-- Login / Signup: empty email / password show inline validators ("Please enter your email").
-- Family create: empty name disables Submit.
-- List create: empty name disables Submit.
-- Item add: empty name silently no-ops.
-- Avatar upload: client-side max-size check (planned; not in code yet).
+- Login / sign-up: empty fields → toast; password < 8 → toast.
+- Reset password: < 8 characters or mismatch → toast; Save disabled until both fields are filled.
+- Family join: button disabled until 6 characters.
+- Family create / list create: empty name disables submit; list name max 80 characters.
+- Item add: empty name ignored.
 
 ---
 
 ## 8. Empty States
 
-| Screen | Empty trigger | UI |
+| Screen | Trigger | UI |
 |---|---|---|
-| Lists home | `lists.length === 0` | "No lists yet. Create one to get started!" with a Create-List CTA + 🛒 emoji. |
-| List detail | `items.length === 0` | "No items in this list. Add some!" message. |
-| Analytics | `totalSpent === 0 && monthlySpend.length === 0` | 📊 emoji + "No spending data yet". |
-| Receipt history | no past receipts | "No receipts yet" + scan-now CTA (web). |
-| Family members | family has only the current user | shows just the user + invite code prominently. |
-| AI Hub before first run | `loading=false, data=null` | "Tap Generate to get insights." (web) / pending placeholder (Flutter). |
-| Recurring suggestions | no items pass the heuristic | hidden (no UI). |
+| Lists home (loading) | lists not loaded yet | Grey placeholder cards |
+| Lists home | no active lists | "No lists yet" with a create button |
+| List detail | no items | "No items in this list" message |
+| Analytics | no spending yet | "No spending data yet" |
+| Receipt history | no receipts | "No receipts yet" |
+| Family members | only the current user | User shown with the invite code / link / QR |
+| AI cards before first run | no data yet | Prompt to generate insights |
+| Buy again | nothing due | Hidden |
 
 ---
 
@@ -377,87 +555,92 @@ flowchart LR
 
 | Case | Handling |
 |---|---|
-| User belongs to family X, signs out, signs in on another device | Session resumes; family data fetched fresh from KV. |
-| Two members add items concurrently | Backend appends both (independent KV rows). On next GET each client sees both. Real-time sync surfaces in <500 ms (web). |
-| Member toggles purchased while another deletes the same item | Last write wins on the KV row that still exists; the deleted row's toggle returns 404 (caught silently in Flutter). |
-| Family admin removes themselves | Blocked by backend (admin cannot self-remove). UI hides the action. |
-| Admin removes a member who created lists | Server transfers ownership of those lists to the requesting admin. |
-| User uploads a custom avatar, then re-OAuths | Server respects `avatar_custom=true` and *does not* overwrite. |
-| OAuth user signs in with email/password later | `/user/ensure` is idempotent; profile is updated in place. |
-| User changes language | Persisted via `PUT /user/:id { language }`. App reloads strings on next render. |
-| Invite code typed in lowercase | Server upper-cases before lookup. |
-| Image too dark / blurred for OCR | Likely returns `not_a_receipt` or partial items — user can edit before saving. |
-| `OPENAI_API_KEY` revoked mid-session | All AI endpoints return 503; cached web results remain visible. |
-| User's session token expires mid-session | Supabase auto-refreshes; if refresh fails, `SIGNED_OUT` fires → redirect to `/login`. |
-| Backend down | API calls fail with 502/503/timeout → toasts. No offline cache. |
-| User deletes a list with custom item ordering | Items are cascaded; `list_order:{listId}` is *not* cleaned up (orphan row, benign). |
+| Two members edit the same list | Each change is saved; others see it on their next poll (≈5 s). |
+| Item deleted while someone ticks it | The toggle returns 404; the tap is undone with a toast. |
+| Admin tries to remove themselves | Not offered in the UI; they use Leave family instead. |
+| Last admin leaves | Longest-standing member becomes admin. |
+| Last member leaves | Family and its data are deleted. |
+| Member who created lists leaves or is removed | Their lists pass to an admin; private lists stay private. |
+| Invite code typed in lowercase | Upper-cased before lookup. |
+| Invite link opened by someone already in that family | Joining again is harmless: their role is kept and that family becomes active. |
+| Too many join attempts | `POST /family/join` is limited to 10 tries per user per 10 minutes. |
+| User switches family | Data for the old family is cleared and the new family is loaded. |
+| Password reset on one device | Other devices' sessions are revoked; their next request gets 401 → login. |
+| List opened by URL without access | Server returns 403/404; the app goes back to `/lists`. |
+| Tab in background | Polling stops; it refreshes as soon as the tab is visible again. |
+| New app version deployed | The service worker updates and the next load uses the new version. |
+| OpenAI unavailable | AI and receipt reading show "temporarily unavailable"; cached AI answers still show. |
 
 ---
 
-## 10. Real-Time Synchronization (web only)
+## 10. Live Updates (polling)
 
 ```mermaid
 sequenceDiagram
-    Browser A->>Supabase Realtime: subscribe(family_group_id)
-    Browser B->>Supabase Realtime: subscribe(family_group_id)
-    Browser A->>Edge Function: POST /items
-    Edge Function->>KV: insert
-    KV-->>Supabase Realtime: replication
-    Supabase Realtime-->>Browser B: change event
-    Browser B->>Browser B: debounced refetch (500ms)
-    Browser B->>Edge Function: GET /items/:listId
-    Edge Function-->>Browser B: full list
+    participant A as Browser A
+    participant API as /api
+    participant B as Browser B (same list open)
+    A->>API: PUT /items/:id/toggle
+    API-->>A: saved item
+    loop every ~5 s while the tab is visible
+        B->>API: GET /items/:listId
+        API-->>B: current items
+    end
+    Note over B: also refreshes on focus, on becoming visible, and when back online
 ```
 
-- Implemented in `src/app/lib/useRealtimeSync.ts`.
-- Subscribes to family-keyed channels, debounces refetches at 500 ms, and falls back to a 120 s poll if no events arrive (safety net for dropped sockets).
-- **Flutter does not have this loop**; the user pulls to refresh or returns to the screen to invalidate the provider.
+| What | Interval |
+|---|---|
+| Open list (items) | ~5 s |
+| Lists overview | 15 s |
+| Family (members, roles) | 60 s |
+
+Implemented in `src/app/lib/useRealtimeSync.ts` (`usePolling`). Polling pauses while the tab is hidden.
 
 ---
 
 ## 11. Theming Flow
 
-1. App boots → `ThemeProvider` reads localStorage `trolleybee-theme` (web) or `SharedPreferences` (Flutter).
-2. Resolved theme = `'light' | 'dark'`, computed from preference + `prefers-color-scheme`.
-3. `<html>` gets `.dark` class (web) or `MaterialApp.themeMode` switches (Flutter).
-4. 300 ms `theme-transition` class applied during toggle (web).
+1. On sign-in the theme comes from the user's profile (`theme_preference`), defaulting to System.
+2. Resolved theme = light or dark from the preference and `prefers-color-scheme`.
+3. `<html>` gets the `.dark` class; a 300 ms transition smooths the switch.
+4. Changing the theme in Settings applies at once and is saved to the profile.
 
 ---
 
-## 12. Onboarding Tutorial (web only)
+## 12. Onboarding Tutorial
 
 ```mermaid
 flowchart LR
-    A[First /lists visit] --> B{localStorage trolleybee-onboarding-complete?}
-    B -- no --> C[Show 5-step carousel]
-    C --> D[Welcome]
-    D --> E[Smart Quick Add]
-    E --> F[Voice]
-    F --> G[Drag/Drop or gestures]
-    G --> H[Family sharing]
-    H --> I[Budget]
-    I --> J[Mark complete]
-    B -- yes --> K[Skip]
+    A[First /lists visit] --> B{Onboarding completed in this browser?}
+    B -- no --> C[5-step carousel]
+    C --> D[Welcome → Quick Add → Voice → Gestures → Family sharing → Budget]
+    D --> E[Mark complete]
+    B -- yes --> F[Skip]
 ```
-
-`useOnboarding()` exposes `{ showOnboarding, completeOnboarding }`.
 
 ---
 
 ## 13. Diagram Index
 
-- §1 — Top-level user journey (flowchart).
-- §2.3 — Google OAuth sequence.
-- §3.1 — Route map (textual tree).
-- §4.1 — Family setup flow.
-- §4.2 — Lists home/detail flow.
-- §4.3 — Add item sequence.
-- §4.4 — Toggle purchased sequence (with revert).
-- §4.5 — Receipt scan flow.
-- §4.6 — Voice input sequence.
-- §4.7 — AI Hub cache flow.
-- §4.8 — Analytics dataflow.
-- §4.9 — Family management decisions.
-- §7.1 — Network failure handler.
-- §10 — Real-time sync sequence.
-- §12 — Onboarding flow.
+- §1 — Top-level user journey.
+- §2.3 — Google sign-in sequence.
+- §2.4 — Forgot / reset password flow.
+- §3.1 — Route map (text tree).
+- §3.3 — Shell layout (phone vs desktop).
+- §4.1 — Family setup.
+- §4.2 — Invite link flow.
+- §4.3 — Lists home.
+- §4.4 — List detail actions.
+- §4.5 — Add item sequence.
+- §4.6 — Toggle purchased (with undo).
+- §4.7 — Receipt scan.
+- §4.8 — Receipt history and re-add.
+- §4.9 — Voice input.
+- §4.10 — AI request with cache and quota.
+- §4.11 — Analytics.
+- §4.13 — Settings and family management.
+- §4.14 — Leave family.
+- §7.1 — API error handling.
+- §10 — Live updates (polling).
+- §12 — Onboarding.
