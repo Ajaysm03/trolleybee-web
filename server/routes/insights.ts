@@ -228,7 +228,7 @@ insightRoutes.get('/analytics/:familyGroupId', async (c) => {
   });
 });
 
-// GET /activity/:familyGroupId → newest 30 entries, normalised for both web and Flutter clients.
+// GET /activity/:familyGroupId → newest 30 entries, normalised for the web client.
 // Entries about private lists the caller cannot see are left out.
 const ACTIONS: Record<string, string> = {
   item_added: 'added',

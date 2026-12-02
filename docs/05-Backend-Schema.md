@@ -1,6 +1,6 @@
 # TrolleyBee — Backend Schema Documentation
 
-**Document version:** 2.0
+**Document version:** 2.1
 **Last updated:** December 2026
 **Source files:**
 - `server/schema.sql` — TrolleyBee tables (Postgres)
@@ -27,7 +27,7 @@
 - The API moved from the Supabase Edge Function to `/api` on Vercel. Every route now takes the user from the session cookie and checks membership. Routes that used to take `userId` / `requesterId` / `createdBy` in the body ignore them. `/user/:userId` and `/user/ensure` are replaced by `/me`; `POST /auth/signup` by Better Auth.
 - New routes: `PUT /me/active-family`, `DELETE /me/avatar`, `PUT /family/:id`, `POST /family/:id/leave`, `GET /activity/:familyId`, `POST /ai/coach`, `POST /ai/translate-item`, `GET /ai/predict-list`, `GET`/`POST /ai/aisle-order`, `GET /config`.
 - `grocery_items.price` is defined as the **line total**. Spend is always `SUM(price)`.
-- The old KV schema survives only for the Flutter app (§10).
+- **v2.1 (2 Dec 2026):** the Flutter app was dropped (web/PWA only), so the legacy key/value schema section was removed. No schema changes.
 
 ---
 
@@ -588,26 +588,11 @@ Process:
 - Prefer a **Neon branch** for development and for trying migrations; `.env.local` currently points at the production database.
 - Backups: Neon point-in-time restore.
 
-Data from the old Supabase KV store was **not** migrated into Neon.
+Data from the pre-v2.0 key/value store was **not** migrated into Neon.
 
 ---
 
-## 10. Legacy KV Schema (Flutter only, deprecated)
-
-The Flutter app still uses the old Supabase backend: Edge Function `make-server-22eacafe` (`https://vficvkicmazigttbwjir.supabase.co/functions/v1/make-server-22eacafe`), Supabase Auth, the private Storage bucket `make-22eacafe-avatars`, and one table:
-
-```sql
-CREATE TABLE kv_store_22eacafe (key TEXT PRIMARY KEY, value JSONB NOT NULL);
-```
-
-Key namespaces: `user:{userId}`, `family:{familyId}`, `invite:{CODE}`, `family_members:{familyId}`, `former_members:{familyId}`, `family_monthly_budget:{familyId}`, `list:{familyId}:{listId}`, `list_order:{listId}`, `item:{listId}:{itemId}`, `receipt:{familyId}:{receiptId}`.
-
-- That backend trusts user ids sent by the client and has none of the authorization checks in §6. It is **deprecated and unmaintained**, and it does not share data with Neon.
-- The Supabase project and this table should be deleted once the Flutter app is migrated to `/api` + Better Auth (see `02-TRD.md` §16), which lists the route and auth changes the Flutter client needs.
-
----
-
-## 11. Environment Variables (server)
+## 10. Environment Variables (server)
 
 | Var | Required | Purpose |
 |---|---|---|
@@ -622,7 +607,7 @@ Key namespaces: `user:{userId}`, `family:{familyId}`, `invite:{CODE}`, `family_m
 
 ---
 
-## 12. Known Gaps
+## 11. Known Gaps
 
 1. Rate limits (`rateLimit`, Better Auth) are in memory per function instance — soft limits only.
 2. `ai_quota` rows are never cleaned up; `GET /ai/predict-list` uses a quota unit although it makes no OpenAI call.

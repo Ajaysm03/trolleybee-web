@@ -20,6 +20,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ReceiptStats } from './ReceiptStats';
 import { ReceiptHistorySection } from './ReceiptHistorySection';
 import { PriceComparison } from './PriceComparison';
+import { ZoomableImageViewer } from './ZoomableImageViewer';
 
 interface ScannedItem {
   name: string;
@@ -137,6 +138,9 @@ export function ReceiptScanner() {
   const { language } = useLanguage();
   const { currency, currencySymbol } = useCurrency();
   const [images, setImages] = useState<string[]>([]);
+  // Page shown in the full-screen zoomable photo viewer (null = closed).
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const closeViewer = useCallback(() => setViewerIndex(null), []);
   const [reviewSource, setReviewSource] = useState<ReviewSource>('scan');
   const [scanPhase, setScanPhase] = useState<ScanPhase>('idle');
   const [scannedItems, setScannedItems] = useState<ScannedItem[]>([]);
@@ -552,6 +556,14 @@ export function ReceiptScanner() {
 
   return (
     <div className="p-4 max-w-lg mx-auto">
+      {viewerIndex !== null && images.length > 0 && (
+        <ZoomableImageViewer
+          images={images}
+          startIndex={Math.min(viewerIndex, images.length - 1)}
+          onClose={closeViewer}
+        />
+      )}
+
       {/* ═══════════════════════════ IDLE STATE ═══════════════════════════ */}
       {scanPhase === 'idle' && scannedItems.length === 0 && (
         <div>
@@ -788,8 +800,10 @@ export function ReceiptScanner() {
           <div className="grid grid-cols-3 gap-2.5">
             {images.map((img, i) => (
               <div key={i} className="relative aspect-[3/4] rounded-xl overflow-hidden border border-border">
-                <img src={img} alt={`Page ${i + 1}`} className="w-full h-full object-cover" loading="lazy" />
-                <span className="absolute bottom-1 left-1 px-1.5 py-0.5 bg-black/60 text-white rounded text-[10px] font-medium">{i + 1}</span>
+                <button type="button" onClick={() => setViewerIndex(i)} aria-label={`View page ${i + 1} full screen`} className="block w-full h-full cursor-zoom-in">
+                  <img src={img} alt={`Page ${i + 1}`} className="w-full h-full object-cover" loading="lazy" />
+                </button>
+                <span className="pointer-events-none absolute bottom-1 left-1 px-1.5 py-0.5 bg-black/60 text-white rounded text-[10px] font-medium">{i + 1}</span>
                 <button onClick={() => removeImage(i)} aria-label={`Remove page ${i + 1}`} className="absolute top-1 right-1 p-1 bg-black/60 rounded-full text-white hover:bg-black/80">
                   <X className="w-3 h-3" />
                 </button>
@@ -918,18 +932,20 @@ export function ReceiptScanner() {
           {images.length > 0 && (
             <div className="relative">
               {images.length === 1 ? (
-                <img src={images[0]} alt="Receipt" className="w-full h-40 object-cover rounded-xl" loading="lazy" />
+                <button type="button" onClick={() => setViewerIndex(0)} aria-label="View receipt full screen" className="block w-full cursor-zoom-in">
+                  <img src={images[0]} alt="Receipt" className="w-full h-40 object-cover rounded-xl" loading="lazy" />
+                </button>
               ) : (
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {images.map((img, i) => (
-                    <div key={i} className="relative flex-shrink-0">
+                    <button type="button" key={i} onClick={() => setViewerIndex(i)} aria-label={`View page ${i + 1} full screen`} className="relative flex-shrink-0 cursor-zoom-in">
                       <img src={img} alt={`Page ${i + 1}`} className="w-28 h-40 object-cover rounded-xl" loading="lazy" />
                       <span className="absolute bottom-1 left-1 px-1.5 py-0.5 bg-black/60 text-white rounded text-[10px] font-medium">{i + 1}</span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
-              <div className="absolute bottom-2 left-2 px-2 py-1 bg-primary/90 text-primary-foreground rounded-lg text-xs font-medium flex items-center gap-1">
+              <div className="pointer-events-none absolute bottom-2 left-2 px-2 py-1 bg-primary/90 text-primary-foreground rounded-lg text-xs font-medium flex items-center gap-1">
                 <Sparkles className="w-3 h-3" />
                 {images.length > 1
                   ? t('receipt.mergedFrom', language).replace('{count}', String(images.length))

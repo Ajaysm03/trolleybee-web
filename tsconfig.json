@@ -17,5 +17,5 @@
     "paths": { "@/*": ["src/*"] }
   },
   "include": ["src", "server", "api", "scripts", "vite.config.ts"],
-  "exclude": ["src/__tests__", "node_modules", "dist", "supabase", "Flutter"]
+  "exclude": ["src/__tests__", "node_modules", "dist"]
 }

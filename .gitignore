@@ -1,10 +1,5 @@
 # Dependencies
 node_modules/
-Flutter/.dart_tool/
-Flutter/.packages
-Flutter/build/
-Flutter/.flutter-plugins
-Flutter/.flutter-plugins-dependencies
 
 # Build output
 dist/
@@ -16,8 +11,6 @@ build/
 .env.*.local
 *.pem
 *.key
-google-services.json
-GoogleService-Info.plist
 
 # OS
 .DS_Store
@@ -33,12 +26,8 @@ Thumbs.db
 npm-debug.log*
 
 # Not part of the web repository (kept locally only)
-Flutter/
-Android app screenshots/
 Documents/
-/~/
 .vercel
 .env*.local
-supabase/.temp/
 .env*
 !.env.example

@@ -11,15 +11,16 @@ TrolleyBee's web app runs entirely on **Vercel**:
 | Emails | Password-reset emails | Resend (optional) |
 | AI | Receipt scanning, coach, insights | OpenAI API, called only from the server |
 
-Nothing uses Supabase any more.
+There is no separate mobile app: on phones and tablets people install this web app as a PWA
+("Add to Home Screen").
 
 ---
 
 ## Part 1 — Put the code on GitHub
 
-The repository is **`trolleybee-web`** (private) under your GitHub account. It holds only
-the web app: the `Flutter/`, `Documents/` and `Android app screenshots/` folders are
-excluded by `.gitignore` and stay on your computer.
+The repository is **`trolleybee-web`** (private) under your GitHub account. The
+`Documents/` folder (Word copies of the docs) is excluded by `.gitignore` and stays on your
+computer.
 
 ### First time (already done for you by Claude)
 
@@ -223,8 +224,3 @@ function logs).
 random string, e.g. `openssl rand -hex 32` (Claude will set it). Vercel Cron sends it
 automatically as `Authorization: Bearer <CRON_SECRET>`; any other caller gets 401. If it is
 not set, the endpoint answers 503 and does nothing. Redeploy after adding it.
-
-## Not done yet
-
-- The **Flutter app** still points at the old Supabase backend and will not work until it
-  is updated to use this API (`/api/...` with Better Auth sign-in).

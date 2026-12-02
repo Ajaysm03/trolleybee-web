@@ -1,10 +1,12 @@
 # TrolleyBee — Project Documentation
 
-This folder documents **TrolleyBee**, a multilingual, family-oriented grocery app: a React web app (installable PWA) with its own API on Vercel, and a Flutter Android app that is pending migration to that API.
+This folder documents **TrolleyBee**, a multilingual, family-oriented grocery app: a React web app with its own API on Vercel. On phones and tablets it is installed as a PWA ("Add to Home Screen"); there is no separate native app.
 
-**Docs version:** 2.0 · **Last updated:** December 2026
+**Docs version:** 2.1 · **Last updated:** December 2026
 
-> **Update status:** all documents in this folder were updated to version 2.0 in December 2026 and describe the Vercel + Neon + Better Auth web app. Mentions of Supabase refer only to the legacy backend the Flutter app still uses until it is migrated.
+> **Update status:** all documents in this folder were updated to version 2.0 in December 2026 and describe the Vercel + Neon + Better Auth web app (v2.0 moved the app from Supabase to Vercel + Neon).
+>
+> **v2.1 (2 Dec 2026):** the Flutter app was dropped; TrolleyBee is web/PWA only. Page zoom is locked on phones and tablets, and receipt photos open in a zoomable full-screen viewer.
 
 ---
 
@@ -35,9 +37,9 @@ This folder documents **TrolleyBee**, a multilingual, family-oriented grocery ap
 | Live updates | Polling while the tab is visible (≈5 s open list, 15 s lists, 60 s family). |
 | AI | OpenAI, called only from the server (`server/lib/openai.ts`); 50 calls per family per day; results cached. |
 | Code & CI | Private GitHub repo; CI runs typecheck, unit tests and build. Push to `main` deploys to production. |
-| Android (Flutter) | Still on the legacy Supabase backend — **pending migration**. |
+| Phones & tablets | The same web app installed as a PWA; responsive layout (phones first, then tablets and desktop). Page zoom is locked except in the receipt photo viewer. |
 
-Known gaps: Flutter not migrated; AI unavailable until OpenAI billing is added; reset emails need Resend configured; nutrition badge blocked by CORS; no push notifications. See PRD §12.3.
+Known gaps: AI unavailable until OpenAI billing is added; reset emails need Resend configured; nutrition badge blocked by CORS; no push notifications. See PRD §12.3.
 
 ---
 
@@ -48,7 +50,6 @@ Known gaps: Flutter not migrated; AI unavailable until OpenAI billing is added; 
 - **Database schema:** `../server/schema.sql`
 - **Environment variables:** `../.env.example`
 - **Setup / deployment:** `../DEPLOYMENT.md`
-- **Flutter app source:** `../Flutter/lib/` (legacy backend)
 
 ## Status legend used across docs
 

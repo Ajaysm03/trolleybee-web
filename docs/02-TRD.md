@@ -1,6 +1,6 @@
 # TrolleyBee — Technical Requirements Document (TRD)
 
-**Document version:** 2.0
+**Document version:** 2.1
 **Last updated:** December 2026
 **Companion to:** `01-PRD.md`, `05-Backend-Schema.md` (database + full API reference), `DEPLOYMENT.md` (repo root, step-by-step setup)
 
@@ -8,24 +8,24 @@
 
 ## What changed in v2.0
 
-Version 1.0 (May 2026) described a web + Flutter app sharing one Supabase project (Deno Edge Function, single JSONB key/value table, Supabase Auth, Storage and Realtime). In December 2026 the **web app moved off Supabase completely**:
+v2.0 (December 2026) moved the app from Supabase (v1.0, May 2026) to Vercel + Neon + Better Auth:
 
-| Area | v1.0 (Supabase) | v2.0 (now, web app) |
+| Area | v1.0 | v2.0 (now) |
 |---|---|---|
 | Hosting | none committed | Vercel project `trolleybee-web` — static Vite build + one Vercel Function |
-| API | Deno Edge Function `make-server-22eacafe` | Hono app in `server/`, served at `/api/*` by `api/index.ts` (Node 22, region `sin1`) |
+| API | Deno edge function `make-server-22eacafe` | Hono app in `server/`, served at `/api/*` by `api/index.ts` (Node 22, region `sin1`) |
 | Database | one KV table `kv_store_22eacafe` | Neon Postgres (Singapore), relational schema in `server/schema.sql` |
-| Auth | Supabase Auth, anon-key bearer, **client-supplied user ids trusted** | Better Auth 1.7, http-only session cookie, identity always taken from the session |
+| Auth | hosted auth, anon-key bearer, **client-supplied user ids trusted** | Better Auth 1.7, http-only session cookie, identity always taken from the session |
 | Authorization | almost none | membership + per-family role checks on every route (`server/lib/access.ts`) |
-| Sync | Supabase Realtime + 120 s poll | "smart polling" (5 s / 15 s / 60 s, only while the tab is visible) |
-| Avatars | Supabase Storage bucket | small data URL in `profiles.avatar` |
+| Sync | realtime sockets + 120 s poll | "smart polling" (5 s / 15 s / 60 s, only while the tab is visible) |
+| Avatars | storage bucket | small data URL in `profiles.avatar` |
 | AI | OpenAI from the Edge Function, no limits | OpenAI from the server with a per-family daily quota, server cache and rate limits |
 | Push | FCM | removed — nothing sends push notifications |
 | CI | none | GitHub Actions: type-check, unit tests, build |
 
 Alongside the migration, a full audit fixed ~60 issues, including the critical ones: anyone could edit any user or make themselves admin; routes had no family-membership checks; "Buy again" suggestions crashed the app; the Shopping Coach sent `Bearer true`; Leave family always failed; password reset never asked for a new password; and receipt prices were double-counted.
 
-**The Flutter app was not migrated.** It still talks to the legacy Supabase backend (see §16).
+**v2.1 (2 Dec 2026):** the separate Flutter app was dropped; TrolleyBee is now web/PWA only, used on phones and tablets as an installed PWA. Page zoom is locked on phones and tablets, with a zoomable receipt photo viewer as the only exception (§12, "Viewport and zoom").
 
 ---
 
@@ -91,8 +91,6 @@ TrolleyBee web is one Vercel project: a static single-page app plus one serverle
 | Analytics | posthog-js (only when `VITE_POSTHOG_KEY` is set) | ^1.244.0 |
 | QR codes | qrcode.react | ^4.2.0 |
 | Image export | html2canvas-pro | ^2.0.2 |
-
-There is no Supabase SDK in the web app any more.
 
 ### Folder layout — web (relevant)
 
@@ -160,7 +158,7 @@ src/
 | **Resend** | Password-reset emails | server | optional (without it the link is only logged) |
 | **PostHog** | Product analytics | browser | optional |
 | **Web Speech API** | Voice input (browser-native) | browser | — |
-| **OpenFoodFacts** | Nutrition badge lookup | browser | currently blocked by CORS (see §17) |
+| **OpenFoodFacts** | Nutrition badge lookup | browser | currently blocked by CORS (see §16) |
 
 No push provider (FCM was removed), no error tracker.
 
@@ -258,7 +256,7 @@ The full rule-by-route table is in `05-Backend-Schema.md` §5–6.
 4. Response JSON updates React state; other family members see it on their next poll.
 
 ### 9.3 Sync — "smart polling" (`src/app/lib/useRealtimeSync.ts`)
-Supabase Realtime was replaced by `usePolling(enabled, refresh, intervalMs)`:
+Live updates use `usePolling(enabled, refresh, intervalMs)`:
 
 | Data | Interval | Where |
 |---|---|---|
@@ -320,6 +318,14 @@ The Vercel Function runs in **`sin1` (Singapore)** and Neon runs in **aws ap-sou
 - Receipt photos are re-encoded in the browser to stay under the ~4 MB request limit (Vercel rejects bodies over 4.5 MB).
 - Optimistic update for check/uncheck (the most frequent action while shopping).
 
+### Viewport and zoom (phones and tablets)
+TrolleyBee is used on phones and tablets as an installed PWA, so it behaves like an app rather than a zoomable web page:
+- `index.html` sets `<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">`. The layout still follows the device width; Android and desktop browsers then do not pinch-zoom the page, and focusing a text field does not zoom it.
+- iPhone/iPad Safari ignores `user-scalable=no`, so `preventPageZoom()` (`src/app/lib/preventPageZoom.ts`) cancels Safari's `gesturestart` / `gesturechange` / `gestureend` events and two-finger `touchmove` events. One-finger scrolling is untouched.
+- `html, body { touch-action: pan-x pan-y; }` in `src/styles/theme.css` stops double-tap zoom (text-size-adjust is fixed at 100%).
+- **Exception:** anything inside an element marked `data-allow-zoom` is left alone. The Receipt Scanner's full-screen photo viewer uses this and handles its own pinch-to-zoom, double-tap zoom and drag-to-pan.
+- Accessibility: users can still enlarge text through the phone's system font size.
+
 ### PWA caching and updates
 - One manifest generated by vite-plugin-pwa (name, theme colour `#327F39`, icons in `public/icons`, shortcuts to Lists and Scan Receipt).
 - Workbox pre-caches built JS/CSS/HTML/fonts/images; Google Fonts are cached CacheFirst. `/api/*` is **never** cached (`navigateFallbackDenylist`).
@@ -338,7 +344,7 @@ The Vercel Function runs in **`sin1` (Singapore)** and Neon runs in **aws ap-sou
 | NFR-3 | Identity and access | Server derives the user from the session; every family/list/item route checks membership and role | Met |
 | NFR-4 | AI cost control | ≤ 50 AI calls per family per day; repeated requests served from cache | Met |
 | NFR-5 | AI graceful failure | AI outages never break core lists; item add works without AI; AI cards show a friendly message | Met |
-| NFR-6 | Mobile-first UI | Usable from 320 px; tap targets ≥ 40–44 px; text ≥ 10–11 px; iPhone safe areas respected | Met (manual checks) |
+| NFR-6 | Mobile-first UI | Usable from 320 px; tap targets ≥ 40–44 px; text ≥ 10–11 px; iPhone safe areas respected; no page zoom on phones/tablets except the receipt photo viewer | Met (manual checks) |
 | NFR-7 | Installable PWA, always current | Installable; new deploys apply on the next load | Met |
 | NFR-8 | Accessibility | Labelled form inputs, `aria-label` on icon buttons, switch roles | Partly met (no formal audit) |
 | NFR-9 | Localisation | 6 languages (en, ml, ta, te, kn, hi) | Partly met (some receipt/AI strings English-only) |
@@ -363,7 +369,7 @@ The Vercel Function runs in **`sin1` (Singapore)** and Neon runs in **aws ap-sou
 
 ### Prerequisites
 - Node.js 22.x + npm.
-- A Neon database (or a Neon branch for development — recommended, see §17).
+- A Neon database (or a Neon branch for development — recommended, see §16).
 - Optional: OpenAI key, Google OAuth client, Resend key.
 
 ### Local development
@@ -397,7 +403,7 @@ See `.env.example` and `DEPLOYMENT.md`.
 ## 15. Build, Deployment and CI
 
 ### Source control
-- Private GitHub repo `Ajaysm03/trolleybee-web` — **web app only** (`Flutter/`, `Documents/` and Android screenshots are excluded by `.gitignore`).
+- Private GitHub repo `Ajaysm03/trolleybee-web` (`Documents/` is excluded by `.gitignore`).
 
 ### CI (`.github/workflows/ci.yml`)
 On every push and PR to `main`: `npm ci` → `npm run typecheck` → `npm test` (vitest) → `npm run build`, on Node 22.
@@ -415,37 +421,7 @@ On every push and PR to `main`: `npm ci` → `npm run typecheck` → `npm test` 
 
 ---
 
-## 16. Flutter Client (legacy — needs migration)
-
-The Android app in `Flutter/` was **not** part of the December 2026 migration.
-
-- It still uses `supabase_flutter` 2.8.4 for auth and calls the **legacy Supabase Edge Function** `…supabase.co/functions/v1/make-server-22eacafe` (`Flutter/lib/core/constants/api_constants.dart`), which stores data in the old KV table.
-- The web app's data now lives in Neon, so the Flutter app **does not see the same data** and should be treated as broken until migrated. The legacy backend is no longer maintained (and lacks the security fixes in §11).
-
-### Stack (unchanged)
-| Layer | Choice | Version |
-|---|---|---|
-| Language / framework | Dart ≥ 3.0 / Flutter | 3.29.3 |
-| State | Riverpod | 2.6.1 |
-| Routing | go_router | 14.8.1 |
-| Auth | supabase_flutter | 2.8.4 |
-| Charts | fl_chart | 0.70.2 |
-| HTTP | http | 1.2.2 |
-| Other | image_picker, qr_flutter, cached_network_image, shared_preferences, shimmer, url_launcher | — |
-
-Build: `cd Flutter && flutter build apk --release` (debug keystore; not Play-Store ready). App id `com.trolleybee.trolleybee`. iOS not configured.
-
-### Migration requirements
-1. Replace Supabase Auth with Better Auth: call `/api/auth/*` (email/password sign-in/sign-up, Google) and keep the session cookie (e.g. a persistent cookie jar), or add Better Auth's bearer/mobile support on the server.
-2. Point `ApiService` at `https://trolleybee-web.vercel.app/api` and switch to the new routes: `/me` instead of `/user/:id` and `/user/ensure`; stop sending `userId` / `requesterId` / `createdBy` in bodies; use `POST /family/:id/leave`; send `familyGroupId` where the new routes expect it.
-3. Treat `price` as the line total.
-4. Handle `{ error }` responses with 401/403/429 statuses.
-5. Replace realtime with the same polling intervals as the web.
-6. Once Flutter is migrated, delete the old Supabase project.
-
----
-
-## 17. Observability and Known Gaps
+## 16. Observability and Known Gaps
 
 ### Observability
 - **Logs:** `console.error` / `console.warn` in the function → Vercel → Project → Logs. AI failures log the OpenAI status and the reason (e.g. out of credit, key rejected).
@@ -457,7 +433,6 @@ Build: `cd Flutter && flutter build apk --release` (debug keystore; not Play-Sto
 
 | Item | Impact | Priority |
 |---|---|---|
-| Flutter app still on legacy Supabase backend | Android app out of sync / broken | **P0** |
 | OpenAI account has no credit (`insufficient_quota`) | All AI features show "temporarily unavailable" until billing is added | **P0 (ops)** |
 | Resend not configured | Password-reset links only appear in Vercel logs | **P1 (ops)** |
 | No E2E tests; smoke test not in CI | Regression risk in flows | P1 |

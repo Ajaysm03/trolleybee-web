@@ -4,14 +4,10 @@
     {
       "name": "TrolleyBee Web (Vite)",
       "runtimeExecutable": "/Users/ajaysm/.nvm/versions/node/v20.19.1/bin/node",
-      "runtimeArgs": ["node_modules/vite/bin/vite.js"],
+      "runtimeArgs": [
+        "node_modules/vite/bin/vite.js"
+      ],
       "port": 5173
-    },
-    {
-      "name": "TrolleyBee Flutter (Web)",
-      "runtimeExecutable": "/bin/bash",
-      "runtimeArgs": ["-c", "cd '/Users/ajaysm/Documents/Claude Applications/TrolleyBee/Flutter' && exec /Users/ajaysm/flutter/bin/flutter run -d web-server --web-port 8091 --web-hostname 127.0.0.1"],
-      "port": 8091
     }
   ]
 }

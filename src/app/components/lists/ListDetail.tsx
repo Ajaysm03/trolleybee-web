@@ -30,8 +30,7 @@ type SortMode = 'recent' | 'az' | 'purchased_last' | 'custom';
 const ITEM_TYPE = 'GROCERY_ITEM';
 
 // Shop Mode: the order aisles are typically encountered walking through a store,
-// used to group pending items for efficient in-store shopping. Mirrors the
-// Flutter "Shop Mode" / aisle-ordering behaviour.
+// used to group pending items for efficient in-store shopping.
 const AISLE_ORDER: ItemCategory[] = [
   'fruits',
   'vegetables',

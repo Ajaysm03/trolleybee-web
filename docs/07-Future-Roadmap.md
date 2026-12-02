@@ -1,6 +1,6 @@
 # TrolleyBee — Future Roadmap
 
-**Document version:** 2.0
+**Document version:** 2.1
 **Last updated:** December 2026
 **Time horizons:**
 - **Short-term** = 0–3 months (next 1–2 release cycles)
@@ -22,7 +22,7 @@ Vercel + Neon Postgres + Better Auth:
 | Authorization audits on every endpoint | ✅ `server/lib/access.ts` checks family/list membership on every route |
 | Schema validation | ⚠️ Manual validation on every route; no shared Zod schemas yet |
 | Rate limiting on scan/AI | ⚠️ Per-family AI quota + in-memory rate limits (durable limits pending) |
-| GitHub Actions CI | ✅ Type-check, unit tests, build (web); Flutter CI removed from the web repo |
+| GitHub Actions CI | ✅ Type-check, unit tests, build |
 | Schema migration off the KV table | ✅ Typed Postgres schema on Neon (app-layer authorization instead of RLS) |
 | Server-side AI cache, per-family OpenAI quota | ✅ |
 | Currency selection per family | ✅ Applied across the web app |
@@ -31,8 +31,11 @@ Vercel + Neon Postgres + Better Auth:
 | Accessibility pass (web) | ✅ Labels, 44 px targets, roles; full screen-reader audit still open |
 | Multiple families per user | ✅ |
 
-New since v1.0: the **Flutter app must be migrated** to the new backend (it still uses Supabase),
-and push notifications were removed with the old server (FCM sending is gone).
+New since v1.0: push notifications were removed with the old server (FCM sending is gone).
+
+**v2.1 (2 Dec 2026):** the Flutter app was dropped; TrolleyBee is web/PWA only, and phones and tablets
+use the installable web app ("Add to Home Screen"). Page zoom is locked on phones and tablets, with a
+zoomable full-screen receipt photo viewer.
 
 ---
 
@@ -47,52 +50,42 @@ and push notifications were removed with the old server (FCM sending is gone).
 - E2E browser tests (Playwright) and the API smoke test in CI.
 - Durable rate limiting (Postgres or Upstash) instead of per-instance memory.
 
-### 1.2 Flutter migration and parity
-- **Migrate Flutter to the Vercel API + Better Auth** (blocking: the Android app doesn't work against production until this ships).
-- Live updates via polling (same timings as web), optimistic toggle/delete.
-- Voice input via `speech_to_text` in 6 locales; Dart port of the NL parser.
-- Invite links (`/join?code=`), leave family, list privacy and budgets, family budget editor, currency setting.
-- Receipt history & stats UI, avatar upload (`POST /api/me/avatar`), onboarding, drag-to-reorder.
-- iOS build prep: `Flutter/ios/`, signing, TestFlight.
+### 1.2 Mobile PWA experience
+- Real-device QA checklist for the installed PWA (iPhone Safari, iPad, Android Chrome), phones first.
+- Test with large system font sizes, since page zoom is locked on phones and tablets.
+- A short in-app hint on how to "Add to Home Screen" for people still using the browser tab.
 
-### 1.3 UX polish (web + Flutter)
+### 1.3 UX polish
 - Nutrition badge: server-side OpenFoodFacts proxy (browser calls are blocked by CORS).
 - Translate the remaining English-only receipt/AI strings; locale-aware number formatting per currency.
 - Drop `@mui/material` / `@mui/icons-material` in favour of shadcn + lucide; remove unused components.
-- Screen-reader walkthrough and contrast audit (web done for basics; Flutter not yet).
-- Real-device QA checklist (iPhone Safari, Android Chrome, installed PWA).
+- Screen-reader walkthrough and contrast audit (basics done).
 
 ---
 
 ## 2. Mid-Term Improvements (3–9 months)
 
 ### 2.1 Notifications
-- **Web push** (service worker already in place) and/or email digests: budget threshold crossed (80% / 100%), item expiring, family activity, weekly AI digest.
-- **FCM** (Android) + **APNs** (iOS) for Flutter, sent from the API.
+- **Web push** to the installed PWA (service worker already in place) and/or email digests: budget threshold crossed (80% / 100%), item expiring, family activity, weekly AI digest.
 - Opt-in per category in Settings.
 
-### 2.2 iOS launch
-- Apple Developer enrollment, provisioning, signing.
-- 6-language App Store listing; TestFlight beta; submission.
-
-### 2.3 Product analytics
+### 2.2 Product analytics
 - PostHog (already initialised on web when `VITE_POSTHOG_KEY` is set) — define core events: signup, family-create/join, list-create, item-add (typed/voice/scan), receipt-scan, AI-refresh, budget-set, language-switch.
 - Funnels: signup → first list → first item → first receipt. Cohorts: voice adoption, AI engagement.
 
-### 2.4 Data & schema
+### 2.3 Data & schema
 - Shared request schemas (Zod) between routes and clients.
 - Optional Postgres Row-Level Security as defence in depth behind the app-layer checks.
 - Account deletion and data export endpoints (DPDP / GDPR).
 
-### 2.5 Web growth
+### 2.4 Web growth
 - Custom domain, landing page and SEO.
 - Lighthouse ≥ 90 across PWA / Performance / Accessibility / SEO.
 - Offline item adding with a sync queue (see §10: offline matters for ~40% of users).
 
-### 2.6 Tests
+### 2.5 Tests
 - API: route-level tests against a Neon branch (table-driven), run in CI.
 - Web: component tests for critical flows (auth, item CRUD, receipt confirm) + Playwright E2E.
-- Flutter: widget tests per feature page + integration tests for auth and add item.
 
 ---
 
@@ -100,7 +93,6 @@ and push notifications were removed with the old server (FCM sending is gone).
 
 ### 3.1 Multi-region
 - Region-specific receipt OCR prompts (GST, VAT, US sales tax line items).
-- Localized App Store / Play Store distribution.
 - Additional languages beyond the current six.
 
 ### 3.2 Large-screen layouts
@@ -149,13 +141,12 @@ and push notifications were removed with the old server (FCM sending is gone).
 
 | Enhancement | Where |
 |---|---|
-| Swipe to purchase (right) / delete (left) on Flutter rows | Flutter list detail |
 | Inline price prompt when ticking an item with no price | Item toggle |
 | Group items by category visually | List detail |
 | Barcode scanner entry path | Quick add |
-| Android home-screen shortcuts / pinned lists | Flutter |
+| Home-screen shortcuts to pinned lists (PWA manifest shortcuts) | Installed PWA |
 | Better empty-state illustrations | Various |
-| Route transitions and haptics | Flutter |
+| Route transitions and haptic feedback where the browser supports it | Web app |
 | Print / share a list for members without smartphones | List detail (see §10) |
 | Family activity highlights on the Lists page ("Spouse bought milk 5 min ago") | Lists home |
 | Profile menu options beyond Settings (switch family, log out) if users ask | Header avatar |
@@ -168,9 +159,6 @@ and push notifications were removed with the old server (FCM sending is gone).
 - Reduce the main bundle (~460 kB): drop MUI, lazy-load `motion` where possible, audit Radix primitives.
 - Conditional polling (skip unchanged lists using `updated_at` / ETags) to cut requests.
 - Image lazy-loading and responsive avatar sizes.
-
-### Frontend (Flutter)
-- `RepaintBoundary` around expensive rows; lazy chart libraries; cached avatars.
 
 ### Backend
 - Keep the API in the same region as the database (today `sin1` + Neon Singapore); revisit if users outside Asia grow.
@@ -222,7 +210,6 @@ and push notifications were removed with the old server (FCM sending is gone).
 | Background jobs (Vercel Cron / Inngest) | Digests, expiry reminders, TTL cleanup, admin succession | Mid-term |
 | Feature flags (PostHog flags) | Safer rollouts | Mid-term |
 | Object storage (Vercel Blob) for receipts/avatars if sizes grow | Keep the database small | Long-term |
-| Retire the Supabase project | After the Flutter migration | Short-term |
 
 ---
 

@@ -1,14 +1,14 @@
 # TrolleyBee — Product Requirements Document (PRD)
 
-**Document version:** 2.0
+**Document version:** 2.1
 **Last updated:** December 2026
-**Status:** Reflects the implemented state of the React/Vite web app (hosted on Vercel, with its own API, a Neon Postgres database and Better Auth sign-in) and the Flutter Android app in `Flutter/`, which still runs against the old Supabase backend until it is migrated.
+**Status:** Reflects the implemented state of the React/Vite web app (hosted on Vercel, with its own API, a Neon Postgres database and Better Auth sign-in). The web app is the only client: on phones and tablets it is used as an installable PWA ("Add to Home Screen").
 
 ---
 
 ## What changed in v2.0
 
-- **New backend for the web app.** Supabase is no longer used by the web app. It now runs on Vercel (static site plus one API function at `/api/*`), with a Neon Postgres database and Better Auth for sign-in. See `DEPLOYMENT.md` at the repo root.
+- **New backend.** The app moved from Supabase to Vercel (static site plus one API function at `/api/*`), with a Neon Postgres database and Better Auth for sign-in. See `DEPLOYMENT.md` at the repo root.
 - **Security fixed.** The server now identifies the caller from their session cookie and checks that they belong to the family (and, where needed, are an admin) on every request. It no longer trusts user ids sent by the browser.
 - **Sign-in.** Email/password (minimum 8 characters) and Google. Password reset now really works: the email link opens a "Choose a new password" page.
 - **Families.** Invite links and QR codes (`/join?code=…`), a working "Leave family", membership in several families with a switcher, and roles held separately for each family.
@@ -18,6 +18,7 @@
 - **AI.** All AI runs on the server, with a daily limit of 50 AI calls per family and a server-side cache.
 - **Receipts.** A receipt can have up to 8 pages (photos). Re-adding items from receipt history creates a shopping reminder and is **not** counted as spend.
 - **Mobile-first layout and accessibility** (tested from 320 to 1280 px wide), and a PWA that updates itself.
+- **Web/PWA only (v2.1, 2 Dec 2026).** The separate Flutter app was dropped; phones and tablets use the installable web app. Page zoom is locked on phones and tablets (no pinch or double-tap zoom, no zoom when a text field is focused), and receipt photos open in a full-screen viewer that supports pinch-to-zoom, double-tap zoom and drag-to-pan (§6.6, §6.13).
 - **Known gaps** are listed in §12.3.
 
 ---
@@ -30,8 +31,7 @@
 |---|---|---|
 | Web app (installable PWA) | React 18 + Vite 6 + Tailwind v4 | ✅ Live at https://trolleybee-web.vercel.app |
 | Web backend | Hono API in one Vercel Function (`/api/*`), Neon Postgres, Better Auth | ✅ Live |
-| Android app | Flutter 3.29 + Riverpod | ⚠️ **Not working with the live backend.** It still points at the legacy Supabase backend and must be migrated to `/api` + Better Auth. |
-| iOS app | — | ❌ Not implemented (planned) |
+| Phones and tablets | The same web app, installed as a PWA ("Add to Home Screen") | ✅ Live. Responsive layout: phones first, then tablets and desktop. |
 
 ---
 
@@ -106,7 +106,7 @@ Rules that apply to everyone:
 
 ## 6. Core Features / Modules
 
-Status legend: ✅ implemented, ⚠️ partial, ❌ not implemented. Status is for the **web app** unless stated; the Flutter app is not usable against the live backend until migrated (§12.3).
+Status legend: ✅ implemented, ⚠️ partial, ❌ not implemented. TrolleyBee has one client, the web app, used in the browser or installed as a PWA.
 
 ### 6.1 Authentication & Onboarding ✅
 - Email/password sign-up and log-in; passwords must be at least 8 characters.
@@ -137,7 +137,7 @@ Status legend: ✅ implemented, ⚠️ partial, ❌ not implemented. Status is f
 - Item and purchased counts computed by the server.
 - "Predicted list" card on the lists page (AI) and a celebration when every item on a list is ticked.
 
-### 6.4 Grocery Items ✅ (Flutter partial)
+### 6.4 Grocery Items ✅
 - Add, edit, delete, mark purchased / not purchased.
 - Quantity, unit, category, brand, notes and **price**.
 - **Price is the line total** for the whole quantity (2 kg rice at ₹120 total → price 120, not 240). Spend everywhere is the sum of these prices.
@@ -149,7 +149,7 @@ Status legend: ✅ implemented, ⚠️ partial, ❌ not implemented. Status is f
 - **Recurring Suggestions ("Buy again"):** items bought at least twice at a regular interval are suggested when due.
 - ⚠️ **Nutrition badge:** designed to show a score from OpenFoodFacts, but the browser request is blocked by CORS, so no badge appears. Needs a server proxy.
 
-### 6.5 Voice Input ✅ Web / ❌ Flutter
+### 6.5 Voice Input ✅
 - Web Speech API in 6 locales (en-US, ml-IN, hi-IN, ta-IN, te-IN, kn-IN), live transcript, and a preview of parsed items before adding.
 - Works in Chrome, Edge and Safari; Firefox has no speech recognition.
 
@@ -160,6 +160,7 @@ Status legend: ✅ implemented, ⚠️ partial, ❌ not implemented. Status is f
 - Receipt history: view past receipts, delete them, or **re-add** their items to a list. Re-added items are added as **not purchased** (a shopping reminder) and do **not** count as spend.
 - Receipt stats and store price comparison.
 - Scanning is limited to 10 scans per user per 10 minutes. A photo that isn't a receipt shows a friendly "not a receipt" message.
+- **Zoomable receipt viewer:** tapping a receipt photo opens it full screen, where it can be pinch-zoomed, double-tap zoomed and dragged to pan. This is the only place in the app where zooming is allowed (see §6.13).
 
 ### 6.7 Analytics ✅
 - Total spent (month to date and overall), items bought, monthly spending chart, top items, category breakdown, price history.
@@ -170,14 +171,14 @@ Status legend: ✅ implemented, ⚠️ partial, ❌ not implemented. Status is f
 - A family timeline of items added, bought and deleted and lists created (newest 200 kept).
 
 ### 6.9 AI Assistant ⚠️ (built, currently unavailable)
-| Feature | Web | Flutter |
-|---|---|---|
-| Budget Advisor (spend-management tips) | ✅ | ⚠️ legacy backend |
-| Nutrition Insights (score, healthier swaps) | ✅ | ⚠️ legacy backend |
-| Expiry Tracker (expiry estimates, urgency, recipe ideas) | ✅ | ⚠️ legacy backend |
-| Shopping Coach (floating chat assistant) | ✅ | ❌ |
-| Predicted shopping list | ✅ | ❌ |
-| Item translation, learned aisle order | ✅ | ❌ |
+| Feature | Status |
+|---|---|
+| Budget Advisor (spend-management tips) | ✅ |
+| Nutrition Insights (score, healthier swaps) | ✅ |
+| Expiry Tracker (expiry estimates, urgency, recipe ideas) | ✅ |
+| Shopping Coach (floating chat assistant) | ✅ |
+| Predicted shopping list | ✅ |
+| Item translation, learned aisle order | ✅ |
 
 - All AI calls go through the server; the browser never holds the OpenAI key.
 - **Daily limit:** 50 AI calls per family per day (UTC). Cached answers do not use up the limit, and a failed call is given back. When the limit is reached, the user is told to try again tomorrow.
@@ -197,13 +198,14 @@ Status legend: ✅ implemented, ⚠️ partial, ❌ not implemented. Status is f
 - Fonts: Inter (Latin) + Noto Sans variants for the five Indic scripts.
 - ⚠️ Some newer receipt and AI messages are English-only. Number grouping uses the Indian style (1,00,000) for every currency.
 
-### 6.12 Live Updates ✅ Web / ❌ Flutter
+### 6.12 Live Updates ✅
 - The web app polls for changes while the tab is visible: about every **5 s** on an open list, **15 s** for the lists overview, **60 s** for family data. It refreshes immediately when the tab becomes visible again, the window regains focus or the device comes back online.
 
 ### 6.13 Responsive Layout & PWA ✅
 - Mobile-first. Phones get a floating bottom bar with 5 tabs (My Lists, Analytics, Scan Receipt, AI Assistant, Activity); desktops (≥ 1280 px) get a left sidebar that also includes Settings.
 - Handles iPhone notches/home indicator and the moving mobile address bar.
-- Installable PWA. New versions are applied automatically on the next load.
+- Installable PWA ("Add to Home Screen"); this is the mobile app on phones and tablets. New versions are applied automatically on the next load.
+- **Zoom lock on phones and tablets:** pinch-zoom and double-tap zoom of the page are disabled, and focusing a text field no longer zooms the page. The layout still adapts to the device width. Users who need larger text can raise the phone's system font size. The receipt photo viewer is the one exception (§6.6).
 
 ### 6.14 Notifications ❌
 - No push notifications. Budget alerts and expiry reminders appear only inside the app / browser.
@@ -286,9 +288,9 @@ Status legend: ✅ implemented, ⚠️ partial, ❌ not implemented. Status is f
 | NFR-5 | Security | Secrets (database URL, auth secret, OpenAI/Google/Resend keys) live only on the server. |
 | NFR-6 | Security | Every non-public endpoint identifies the caller from the session and checks family membership / admin role / list access. ✅ Done in v2.0. |
 | NFR-7 | Accessibility | Tap targets of at least 40–44 px; text no smaller than 10–11 px; form labels linked to inputs; icon buttons have labels; toggles use switch roles; WCAG AA contrast in both themes. |
-| NFR-8 | Responsive | Usable from 320 px to 1280 px+ wide, phones first. Respect iPhone safe areas; dialogs and sheets always sit above the navigation bar. |
+| NFR-8 | Responsive | Usable from 320 px to 1280 px+ wide, phones first. Respect iPhone safe areas; dialogs and sheets always sit above the navigation bar. On phones and tablets the page does not zoom (pinch, double-tap or input focus); only the receipt photo viewer zooms. |
 | NFR-9 | Internationalization | User-facing strings come from the localisation layer. (Gap: some receipt/AI strings are English-only.) |
-| NFR-10 | Compatibility | Web: latest 2 versions of Chrome, Safari, Firefox, Edge. Android: minSdk 21. |
+| NFR-10 | Compatibility | Latest 2 versions of Chrome, Safari, Firefox, Edge, including iPhone/iPad Safari and Android Chrome (installed PWA). |
 | NFR-11 | PWA | Installable; a new version takes effect on the next load without manual cache clearing. |
 | NFR-12 | Data freshness | Counts, analytics and budget alerts are computed by the server on each read. |
 
@@ -406,7 +408,6 @@ Status legend: ✅ implemented, ⚠️ partial, ❌ not implemented. Status is f
 ### 12.3 Known gaps (December 2026)
 | Gap | Impact |
 |---|---|
-| Flutter app still uses the legacy Supabase backend | The Android app does not work with the live data until it is migrated to `/api` + Better Auth. |
 | OpenAI account has no credit | All AI features and receipt reading show "temporarily unavailable" until billing is added. |
 | Password-reset email service (Resend) not configured | Reset links are written to the server logs instead of being emailed. |
 | Nutrition badge blocked by CORS | OpenFoodFacts lookups fail in the browser; needs a server proxy. |

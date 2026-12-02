@@ -1,10 +1,10 @@
 # TrolleyBee — Application Flow Documentation
 
-**Document version:** 2.0
+**Document version:** 2.1
 **Last updated:** December 2026
 **Scope:** Every user-facing flow in the **web app** (https://trolleybee-web.vercel.app), plus error paths and empty states. All API paths are relative to `/api` on the same site. Diagrams use Mermaid; if your viewer doesn't render Mermaid, the text before each diagram is authoritative.
 
-> **Flutter (Android):** the Flutter app still talks to the legacy Supabase backend and does not work with the live data until it is migrated to `/api` + Better Auth. Flows below describe the web app; Flutter-specific notes from v1.0 have been removed.
+> **Phones and tablets:** TrolleyBee has a single client, this web app. On phones and tablets it is installed as a PWA ("Add to Home Screen"), so the flows below apply on every device.
 
 ---
 
@@ -20,6 +20,7 @@
 - **Receipts:** up to 8 pages; re-adding from history does not count as spend.
 - **AI** is server-side with a daily family limit; it is currently unavailable (no OpenAI credit).
 - **Session expiry:** any 401 sends the user back to the login page.
+- **v2.1 (2 Dec 2026):** Flutter app dropped (web/PWA only). Page zoom is locked on phones and tablets; receipt photos open in a zoomable full-screen viewer (§4.7).
 
 ---
 
@@ -328,6 +329,7 @@ flowchart TD
     E -- items --> F[Review: edit, select, duplicates flagged]
     E -- not_a_receipt --> G[Not a receipt → retake]
     E -- 413 / 429 / 503 / other --> H[Error message + try again]
+    B -.-> V[Tap a photo → full-screen viewer:<br/>pinch / double-tap zoom, drag to pan]
     F --> I[Pick target list]
     I --> J[POST /items/bulk as purchased on receipt date]
     J --> K[POST /receipt/history]
@@ -336,6 +338,7 @@ flowchart TD
 
 - A 9th page is refused ("A receipt can have at most 8 pages"); files over 20 MB are refused.
 - If saving to history fails after the items were added, the user is told the items were added but the receipt wasn't saved.
+- **Checking a photo up close:** tapping a receipt photo opens it full screen. There the user can pinch to zoom, double-tap to zoom in or out, and drag to pan; closing the viewer returns to the scanner. This viewer is the only place the app zooms: elsewhere on phones and tablets, pinch-zoom, double-tap zoom and zoom-on-focus of text fields are disabled (see `04-Design-System.md` §14).
 
 ### 4.8 Receipt history and re-add
 
@@ -569,6 +572,8 @@ flowchart LR
 | List opened by URL without access | Server returns 403/404; the app goes back to `/lists`. |
 | Tab in background | Polling stops; it refreshes as soon as the tab is visible again. |
 | New app version deployed | The service worker updates and the next load uses the new version. |
+| User pinches or double-taps the page on a phone/tablet | Nothing happens; the page does not zoom (receipt photo viewer excepted). Larger text comes from the phone's system font size. |
+| User taps into a text field on iPhone | The page does not zoom in. |
 | OpenAI unavailable | AI and receipt reading show "temporarily unavailable"; cached AI answers still show. |
 
 ---

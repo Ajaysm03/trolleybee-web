@@ -143,6 +143,15 @@
     @apply bg-background text-foreground;
   }
 
+  /* No page zoom on phones/tablets: allow scrolling only (blocks pinch and
+     double-tap zoom). The receipt photo viewer handles its own zoom. */
+  html,
+  body {
+    touch-action: pan-x pan-y;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   /* Smooth theme transition */
   html.theme-transition,
   html.theme-transition *,

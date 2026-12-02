@@ -1,6 +1,6 @@
 /**
  * Keeps data in sync with other family members by re-loading it on a timer
- * ("smart polling"). This replaces Supabase Realtime.
+ * ("smart polling").
  *
  * - Polls only while the browser tab is visible (no wasted requests in the background).
  * - Refreshes immediately when the tab becomes visible again, the window
@@ -62,7 +62,7 @@ export function usePolling(
 }
 
 /**
- * Backwards-compatible wrapper for code written for Supabase Realtime.
+ * Convenience wrapper around usePolling for screens that sync one record.
  * `key` null disables syncing; `_prefix` is no longer used.
  * Default: refresh every 5 seconds while visible.
  */
