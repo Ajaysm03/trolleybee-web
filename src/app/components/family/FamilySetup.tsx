@@ -47,7 +47,7 @@ export function FamilySetup() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#EDF0E7] via-[#E5EBD8] to-[#DCE4CB] dark:from-[#171D1D] dark:via-[#171D1D] dark:to-[#1A2222] p-4">
+    <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#EDF0E7] via-[#E5EBD8] to-[#DCE4CB] dark:from-[#171D1D] dark:via-[#171D1D] dark:to-[#1A2222] p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-20 h-20 object-contain mx-auto mb-4" />

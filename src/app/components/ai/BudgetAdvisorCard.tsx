@@ -172,15 +172,15 @@ export function BudgetAdvisorCard({ familyGroupId, language }: Props) {
         {/* Spending Stats — 1-col stacked on very small, 3-col otherwise */}
         <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
           <div className="bg-muted/30 rounded-xl p-2 sm:p-2.5 text-center">
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight">{t('ai.this_month', language)}</p>
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground leading-tight break-words">{t('ai.this_month', language)}</p>
             <p className="text-xs sm:text-sm font-bold text-foreground mt-0.5">{formatCurrency(currentMonth, currency)}</p>
           </div>
           <div className="bg-muted/30 rounded-xl p-2 sm:p-2.5 text-center">
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight">{t('ai.last_month', language)}</p>
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground leading-tight break-words">{t('ai.last_month', language)}</p>
             <p className="text-xs sm:text-sm font-bold text-foreground mt-0.5">{formatCurrency(lastMonth, currency)}</p>
           </div>
           <div className="bg-muted/30 rounded-xl p-2 sm:p-2.5 text-center">
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight">{t('ai.budget_goal', language)}</p>
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground leading-tight break-words">{t('ai.budget_goal', language)}</p>
             <p className="text-xs sm:text-sm font-bold text-foreground mt-0.5">
               {budgetGoal ? formatCurrency(budgetGoal, currency) : '—'}
             </p>
@@ -208,7 +208,7 @@ export function BudgetAdvisorCard({ familyGroupId, language }: Props) {
                   <div className="flex items-center gap-2 mb-0.5 flex-wrap">
                     <p className="text-sm font-semibold text-foreground">{tip?.title ?? ''}</p>
                     {tip?.priority === 'high' && (
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 font-medium">!</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 font-medium">!</span>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">{tip?.description ?? ''}</p>

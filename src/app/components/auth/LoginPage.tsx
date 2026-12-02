@@ -54,7 +54,7 @@ export function LoginPage() {
   const isAnyLoading = submitting || loading || googleLoading;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#EDF0E7] via-[#E5EBD8] to-[#DCE4CB] dark:from-[#171D1D] dark:via-[#171D1D] dark:to-[#1A2222] p-4">
+    <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#EDF0E7] via-[#E5EBD8] to-[#DCE4CB] dark:from-[#171D1D] dark:via-[#171D1D] dark:to-[#1A2222] p-4">
       <div className="w-full max-w-md">
         {/* Logo */}
         {/* Card — brand header sits inside, above the form title */}

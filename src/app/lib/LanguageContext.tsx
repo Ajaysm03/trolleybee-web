@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import type { SupportedLanguage } from './types';
 
 interface LanguageContextType {
@@ -17,6 +17,17 @@ interface LanguageProviderProps {
   children: React.ReactNode;
 }
 
+// BCP-47 tag for each supported app language, used for <html lang="...">
+// so screen readers pronounce text with the right voice.
+const HTML_LANG: Record<SupportedLanguage, string> = {
+  en: 'en',
+  ml: 'ml',
+  hi: 'hi',
+  ta: 'ta',
+  te: 'te',
+  kn: 'kn',
+};
+
 export function LanguageProvider({ initialLanguage, onLanguageChange, children }: LanguageProviderProps) {
   const [language, setLanguageState] = useState<SupportedLanguage>(initialLanguage);
 
@@ -24,6 +35,15 @@ export function LanguageProvider({ initialLanguage, onLanguageChange, children }
     setLanguageState(lang);
     onLanguageChange?.(lang);
   }, [onLanguageChange]);
+
+  // Keep the page language in sync (runs on first load and on every change).
+  // When the provider unmounts (e.g. logout), fall back to English to match index.html.
+  useEffect(() => {
+    document.documentElement.lang = HTML_LANG[language] ?? 'en';
+  }, [language]);
+  useEffect(() => () => {
+    document.documentElement.lang = 'en';
+  }, []);
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage }}>

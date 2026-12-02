@@ -61,7 +61,7 @@ export function JoinInvitePage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#EDF0E7] via-[#E5EBD8] to-[#DCE4CB] dark:from-[#171D1D] dark:via-[#171D1D] dark:to-[#1A2222] p-4">
+    <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#EDF0E7] via-[#E5EBD8] to-[#DCE4CB] dark:from-[#171D1D] dark:via-[#171D1D] dark:to-[#1A2222] p-4">
       <div className="w-full max-w-md bg-card rounded-2xl shadow-xl dark:shadow-black/30 p-8 border border-border text-center">
         <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-16 h-16 object-contain mx-auto mb-4" />
         <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">

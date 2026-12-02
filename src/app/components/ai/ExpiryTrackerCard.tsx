@@ -351,7 +351,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
               }
             </p>
             {lastNotifyCheck && notifyEnabled && (
-              <p className="text-[9px] sm:text-[10px] text-muted-foreground/60 mt-0.5">
+              <p className="text-[10px] sm:text-[11px] text-muted-foreground/70 mt-0.5">
                 {t('ai.notify_last_checked', language).replace('{time}', lastNotifyCheck)}
               </p>
             )}
@@ -404,7 +404,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
           ].map((stat, idx) => (
             <div key={idx} className={`${stat.bg} rounded-xl p-2 sm:p-2.5 text-center`}>
               <p className={`text-lg sm:text-xl font-bold ${stat.color}`}>{stat.count}</p>
-              <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight">{stat.label}</p>
+              <p className="text-[10px] sm:text-[11px] text-muted-foreground leading-tight break-words">{stat.label}</p>
             </div>
           ))}
         </div>
@@ -437,7 +437,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 sm:gap-2 mb-0.5 flex-wrap">
                           <p className="text-sm font-semibold text-foreground truncate">{item.name ?? ''}</p>
-                          <span className={`text-[9px] px-1.5 py-0.5 rounded-full text-white font-medium flex-shrink-0 ${config.badge}`}>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full text-white font-medium flex-shrink-0 ${config.badge}`}>
                             {config.badgeText}
                           </span>
                         </div>

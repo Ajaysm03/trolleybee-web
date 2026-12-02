@@ -126,9 +126,10 @@ async function startFamilyAiRequest(c: any) {
 //            summary: { health_score, trend, headline },
 //            spending: { currentMonth, lastMonth, budget, categories } }
 aiRoutes.post('/ai/budget-advisor', async (c) => {
-  const { familyId, language } = await startFamilyAiRequest(c);
+  const { userId, role, familyId, language } = await startFamilyAiRequest(c);
 
-  const cacheKey = `budget_advisor:${familyId}:${monthKey()}:${language}`;
+  // Spending only covers lists the caller can see, so the cache key includes the user.
+  const cacheKey = `budget_advisor:${familyId}:${userId}:${monthKey()}:${language}`;
   const cached = await getCached(cacheKey);
   if (cached) return c.json(cached);
 
@@ -142,31 +143,40 @@ aiRoutes.post('/ai/budget-advisor', async (c) => {
   const nextMonthStart = new Date(Date.UTC(y, m, 1));
 
   // Spend = SUM(price) of purchased items. price is already the line total
-  // (quantity × unit price), so it is NOT multiplied by quantity. All of the
-  // family's lists are included, archived ones too.
+  // (quantity × unit price), so it is NOT multiplied by quantity. Only lists the
+  // caller can see are included (private lists of other members are skipped),
+  // archived ones too. The family budget goal itself stays family-wide.
   const spend = await queryOne<{ current_month: number; last_month: number }>(
-    `SELECT COALESCE(SUM(i.price) FILTER (WHERE i.purchased_at >= $2 AND i.purchased_at < $3), 0)::float8 AS current_month,
-            COALESCE(SUM(i.price) FILTER (WHERE i.purchased_at >= $4 AND i.purchased_at < $2), 0)::float8 AS last_month
+    `SELECT COALESCE(SUM(i.price) FILTER (WHERE i.purchased_at >= $4 AND i.purchased_at < $5), 0)::float8 AS current_month,
+            COALESCE(SUM(i.price) FILTER (WHERE i.purchased_at >= $6 AND i.purchased_at < $4), 0)::float8 AS last_month
        FROM grocery_items i JOIN grocery_lists l ON l.id = i.list_id
-      WHERE l.family_group_id = $1 AND i.is_purchased AND i.price IS NOT NULL`,
-    [familyId, thisMonthStart, nextMonthStart, lastMonthStart],
+      WHERE l.family_group_id = $1 AND i.is_purchased AND i.price IS NOT NULL
+        AND ${visibleListSql('l', 2, 3)}`,
+    [familyId, userId, role, thisMonthStart, nextMonthStart, lastMonthStart],
   );
   const categoryRows = await query<{ category: string; amount: number }>(
     `SELECT COALESCE(NULLIF(i.category, ''), 'other') AS category, SUM(i.price)::float8 AS amount
        FROM grocery_items i JOIN grocery_lists l ON l.id = i.list_id
       WHERE l.family_group_id = $1 AND i.is_purchased AND i.price IS NOT NULL
+        AND ${visibleListSql('l', 2, 3)}
       GROUP BY 1 ORDER BY 2 DESC`,
-    [familyId],
+    [familyId, userId, role],
   );
+  // Receipts: those not tied to a list, the caller's own, or tied to a list they can see.
+  const visibleReceiptSql = `(r.list_id IS NULL OR r.user_id = $2 OR ${visibleListSql('l', 2, 3)})`;
   const storeRows = await query<{ store_name: string; amount: number }>(
-    `SELECT store_name, COALESCE(SUM(total), 0)::float8 AS amount FROM receipts
-      WHERE family_group_id = $1 GROUP BY store_name ORDER BY 2 DESC LIMIT 5`,
-    [familyId],
+    `SELECT r.store_name, COALESCE(SUM(r.total), 0)::float8 AS amount
+       FROM receipts r LEFT JOIN grocery_lists l ON l.id = r.list_id
+      WHERE r.family_group_id = $1 AND ${visibleReceiptSql}
+      GROUP BY r.store_name ORDER BY 2 DESC LIMIT 5`,
+    [familyId, userId, role],
   );
   const counts = await queryOne<{ receipts: number; active_lists: number }>(
-    `SELECT (SELECT count(*)::int FROM receipts WHERE family_group_id = $1) AS receipts,
-            (SELECT count(*)::int FROM grocery_lists WHERE family_group_id = $1 AND NOT is_archived) AS active_lists`,
-    [familyId],
+    `SELECT (SELECT count(*)::int FROM receipts r LEFT JOIN grocery_lists l ON l.id = r.list_id
+              WHERE r.family_group_id = $1 AND ${visibleReceiptSql}) AS receipts,
+            (SELECT count(*)::int FROM grocery_lists l
+              WHERE l.family_group_id = $1 AND NOT l.is_archived AND ${visibleListSql('l', 2, 3)}) AS active_lists`,
+    [familyId, userId, role],
   );
   const fam = await familyContext(familyId);
 

@@ -105,7 +105,7 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
                 <span className="text-base">{icon}</span>
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-foreground truncate max-w-[90px]">{displayName}</p>
-                  <p className={`text-[9px] flex items-center gap-0.5 ${
+                  <p className={`text-[11px] whitespace-nowrap flex items-center gap-0.5 ${
                     isOverdue ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'
                   }`}>
                     {isOverdue ? (

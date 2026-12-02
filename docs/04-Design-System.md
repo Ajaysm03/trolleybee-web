@@ -316,7 +316,7 @@ Many feature screens build sheets directly with `vaul` (`Drawer.Root` / `Drawer.
 | `SmartSuggestions` | components/lists/SmartSuggestions.tsx | Autocomplete dropdown. |
 | `RecurringSuggestions` | components/lists/RecurringSuggestions.tsx | Horizontal scroll of recurring items. |
 | `BudgetTracker` / `BudgetIndicator` | components/lists/BudgetTracker.tsx | Progress bar + pill widgets; budget edit bottom sheet. |
-| `FullEditSheet` / `InlineEditSheet` | components/lists/ | Item edit bottom sheets (40 px round −/+ quantity steppers). |
+| `FullEditSheet` / `InlineEditSheet` | components/lists/ | Item edit bottom sheets. Full edit layout: Name → one row with **Unit** (native select, left) and **Quantity** (40 px −/+ steppers around a 56 px decimal input, right) → **Category** (native select with emoji + label, 44 px) → Price → Notes → Save; fits 320 px, Save visible without scrolling on a 375×812 phone. |
 | `CompletionCelebration` | components/lists/CompletionCelebration.tsx | Confetti overlay when list is 100% checked. |
 | `ShoppingCoach` | components/ai/ShoppingCoach.tsx | AI floating button + chat panel. |
 | `BudgetAlertProvider` | components/analytics/BudgetAlertProvider.tsx | Alert bell FAB + alerts bottom sheet. |

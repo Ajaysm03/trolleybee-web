@@ -12,12 +12,12 @@ import { ensureProfile } from '../auth.js';
 import { isUuid, requireFamilyAdmin, requireFamilyMember } from '../lib/access.js';
 import { HttpError, rateLimit, readJson, type AppEnv } from '../lib/http.js';
 import { buildUserPayload } from '../lib/users.js';
+import { anonymizeExpiredFormerMembers, FORMER_MEMBER_TTL_DAYS, type Tx } from '../lib/maintenance.js';
 
 export const familyRoutes = new Hono<AppEnv>();
 
 const CURRENCIES = ['INR', 'USD', 'EUR', 'AED', 'SGD'];
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const FORMER_MEMBER_TTL_DAYS = 180;
 const MAX_BUDGET = 9_999_999_999; // fits numeric(12,2)
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -104,8 +104,6 @@ async function loadFormerMembers(familyId: string) {
   return out;
 }
 
-type Tx = Parameters<Parameters<typeof transaction>[0]>[0];
-
 /**
  * Removes a user from a family (used by both "remove member" and "leave").
  * Records them as a former member, takes them off private lists and hands
@@ -150,35 +148,6 @@ async function detachMember(tx: Tx, familyId: string, memberId: string, newOwner
   await tx.query(
     `UPDATE profiles SET active_family_id = NULL WHERE user_id = $1 AND active_family_id = $2`,
     [memberId, familyId],
-  );
-}
-
-/** Anonymises former members who left more than 180 days ago (a few cheap UPDATEs). */
-async function anonymizeExpiredFormerMembers(tx: Tx, familyId: string) {
-  const expired = await tx.query<{ user_id: string }>(
-    `UPDATE former_members
-        SET name = 'Former member', email = NULL, avatar = NULL, anonymized = true
-      WHERE family_id = $1 AND NOT anonymized AND left_at < now() - make_interval(days => $2)
-      RETURNING user_id`,
-    [familyId, FORMER_MEMBER_TTL_DAYS],
-  );
-  if (expired.length === 0) return;
-  const ids = expired.map((r) => r.user_id);
-  await tx.query(
-    `UPDATE grocery_items i SET created_by_name = 'Former member'
-       FROM grocery_lists l
-      WHERE l.id = i.list_id AND l.family_group_id = $1 AND i.created_by = ANY($2::text[])`,
-    [familyId, ids],
-  );
-  await tx.query(
-    `UPDATE grocery_items i SET purchased_by_name = 'Former member'
-       FROM grocery_lists l
-      WHERE l.id = i.list_id AND l.family_group_id = $1 AND i.purchased_by = ANY($2::text[])`,
-    [familyId, ids],
-  );
-  await tx.query(
-    `UPDATE activity SET user_name = 'Former member' WHERE family_group_id = $1 AND user_id = ANY($2::text[])`,
-    [familyId, ids],
   );
 }
 

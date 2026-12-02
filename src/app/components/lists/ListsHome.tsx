@@ -167,7 +167,7 @@ export function ListsHome() {
 
       {/* Active Lists — placeholders until the first load finishes, so "No lists yet" never flashes */}
       {!listsLoaded ? (
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2" aria-busy="true" aria-label={t('common.loading', language)}>
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2" role="status" aria-live="polite" aria-busy="true" aria-label={t('common.loading', language)}>
           {[0, 1, 2].map(i => (
             <div key={i} className="h-[88px] rounded-2xl bg-card border border-border animate-pulse" />
           ))}
@@ -377,7 +377,7 @@ export function ListsHome() {
                                 {member.avatar ? (
                                   <img src={member.avatar} alt="" className="w-full h-full object-cover" loading="lazy" />
                                 ) : (
-                                  <div className="w-full h-full bg-primary/30 flex items-center justify-center text-primary text-[9px] font-bold">
+                                  <div className="w-full h-full bg-primary/30 flex items-center justify-center text-primary text-[10px] leading-none font-bold">
                                     {member.name?.charAt(0)?.toUpperCase()}
                                   </div>
                                 )}

@@ -180,7 +180,7 @@ export function NutritionInsightsCard({ familyGroupId, language }: Props) {
                   style={{ width: `${Math.max(0, Math.min(Number(cat?.percentage) || 0, 100))}%` }}
                 />
               </div>
-              <span className={`text-[9px] sm:text-[10px] font-medium px-1.5 py-0.5 rounded-full flex-shrink-0 ${statusBadgeStyle(cat?.status)}`}>
+              <span className={`text-[10px] sm:text-[11px] font-medium px-1.5 py-0.5 rounded-full flex-shrink-0 ${statusBadgeStyle(cat?.status)}`}>
                 {Number(cat?.percentage) || 0}%
               </span>
             </motion.div>

@@ -16,6 +16,7 @@ import { itemRoutes } from './routes/items.js';
 import { insightRoutes } from './routes/insights.js';
 import { receiptRoutes } from './routes/receipts.js';
 import { aiRoutes } from './routes/ai.js';
+import { cronRoutes } from './routes/cron.js';
 
 export const app = new Hono<AppEnv>().basePath('/api');
 
@@ -33,6 +34,9 @@ app.get('/config', (c) => c.json({ googleEnabled: isGoogleConfigured }));
 
 // Better Auth handles sign-up, sign-in, Google, sign-out and password reset.
 app.on(['GET', 'POST'], '/auth/*', (c) => auth.handler(c.req.raw));
+
+// Daily Vercel Cron job — protected by CRON_SECRET, not a user session.
+app.route('/', cronRoutes);
 
 // ── Everything below needs a signed-in user ─────────────────────────────────
 app.use('*', async (c, next) => {

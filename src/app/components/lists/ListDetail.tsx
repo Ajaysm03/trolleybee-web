@@ -141,6 +141,10 @@ function DraggableItem({ item, index, language, moveItem, onDragEnd, isDragMode 
 export function ListDetail({ list, language, onBack }: ListDetailProps) {
   const { items, loadItems, archiveList, unarchiveList, deleteList, reorderItems } = useData();
   const { user } = useAuth();
+  // Same rule as the server (requireListManager in server/routes/lists.ts):
+  // only the list's creator or an admin of the active family may change
+  // members, archive/unarchive, delete, or set the budget.
+  const canManage = !!user && (list.created_by === user.id || user.role === 'admin');
   const { currency } = useCurrency();
   const [showListMenu, setShowListMenu] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
@@ -336,6 +340,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
 
   const handleArchive = async () => {
     setShowListMenu(false);
+    if (!canManage) return;
     try {
       if (list.is_archived) {
         await unarchiveList(list.id);
@@ -349,6 +354,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
 
   const handleDelete = async () => {
     setShowListMenu(false);
+    if (!canManage) return;
     if (!window.confirm(t('lists.delete_confirm', language))) return;
     try {
       await deleteList(list.id);
@@ -511,6 +517,8 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                 )}
               </div>
 
+              {/* Everyone can view who the list is shared with; only the creator or a family admin
+                  can change members, archive or delete (the server enforces the same rule). */}
               <div className="relative">
               <button
                 onClick={() => { setShowListMenu(!showListMenu); setShowShareMenu(false); }}
@@ -530,8 +538,9 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                       onClick={() => { setShowMembersSheet(true); setShowListMenu(false); }}
                       className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
                     >
-                      <Users className="w-4 h-4" /> {t('lists.manage_members', language)}
+                      <Users className="w-4 h-4" /> {t(canManage ? 'lists.manage_members' : 'lists.view_members', language)}
                     </button>
+                    {canManage && (<>
                     <button
                       onClick={handleArchive}
                       className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
@@ -548,6 +557,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                     >
                       <Trash2 className="w-4 h-4" /> {t('lists.delete', language)}
                     </button>
+                    </>)}
                   </div>
                 </>
               )}

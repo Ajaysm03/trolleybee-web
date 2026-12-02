@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Wallet, Pencil, AlertTriangle, Check } from 'lucide-react';
 import { Drawer } from 'vaul';
 import { useData } from '../../lib/DataContext';
+import { useAuth } from '../../lib/AuthContext';
 import { motion, AnimatePresence } from 'motion/react';
 import type { GroceryList, SupportedLanguage } from '../../lib/types';
 import { useCurrency } from '../../lib/currencyContext';
@@ -19,6 +20,10 @@ interface BudgetTrackerProps {
 
 export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: BudgetTrackerProps) {
   const { setListBudget } = useData();
+  const { user } = useAuth();
+  // Same rule as the server: only the list's creator or a family admin may change
+  // the budget. Everyone else still sees it, just without the edit controls.
+  const canManage = !!user && (list.created_by === user.id || user.role === 'admin');
   const { currency, currencySymbol } = useCurrency();
   const [showBudgetSheet, setShowBudgetSheet] = useState(false);
   const [budgetInput, setBudgetInput] = useState('');
@@ -49,6 +54,7 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
       : 'from-green-400 to-emerald-500';
 
   const handleOpenSheet = () => {
+    if (!canManage) return;
     setBudgetInput(budget ? String(budget) : '');
     setShowBudgetSheet(true);
   };
@@ -84,15 +90,23 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
       {hasBudget ? (
         <div className="mt-2">
           <div className="flex items-center justify-between mb-1">
-            <button
-              onClick={handleOpenSheet}
-              // py-2/-my-2 enlarges the tap area without changing the layout
-              className="flex items-center gap-1 py-2 -my-2 pr-3 text-xs text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <Wallet className="w-3 h-3" />
-              <span className="font-medium">{t('budget.label', language)}</span>
-              <Pencil className="w-2.5 h-2.5 ml-0.5 opacity-50" />
-            </button>
+            {canManage ? (
+              <button
+                onClick={handleOpenSheet}
+                // py-2/-my-2 enlarges the tap area without changing the layout
+                className="flex items-center gap-1 py-2 -my-2 pr-3 text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <Wallet className="w-3 h-3" />
+                <span className="font-medium">{t('budget.label', language)}</span>
+                <Pencil className="w-2.5 h-2.5 ml-0.5 opacity-50" />
+              </button>
+            ) : (
+              // Read-only label for people who can't change the budget
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Wallet className="w-3 h-3" />
+                <span className="font-medium">{t('budget.label', language)}</span>
+              </span>
+            )}
             <span className={`text-xs font-semibold ${budgetColor}`}>
               {isOverBudget ? (
                 <span className="flex items-center gap-1">
@@ -123,7 +137,7 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
             </span>
           </div>
         </div>
-      ) : (
+      ) : canManage ? (
         <button
           onClick={handleOpenSheet}
           className="mt-0.5 flex items-center gap-1.5 py-2 pr-3 text-xs text-primary hover:text-primary-hover font-medium transition-colors"
@@ -131,7 +145,7 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
           <Wallet className="w-3 h-3" />
           {t('budget.set', language)}
         </button>
-      )}
+      ) : null}
 
       {/* Over-budget warning banner */}
       <AnimatePresence>
@@ -153,7 +167,7 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
       </AnimatePresence>
 
       {/* Budget edit sheet */}
-      <Drawer.Root open={showBudgetSheet} onOpenChange={setShowBudgetSheet}>
+      <Drawer.Root open={canManage && showBudgetSheet} onOpenChange={setShowBudgetSheet}>
         <Drawer.Portal>
           <Drawer.Overlay className="fixed inset-0 bg-black/30 z-50" />
           <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>

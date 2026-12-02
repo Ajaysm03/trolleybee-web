@@ -202,6 +202,28 @@ npm run build       # production build into dist/
 - App updates: the service worker activates new versions immediately and the page reloads once
   (`registerSW` in `src/main.tsx`, `skipWaiting`/`clientsClaim` in `vite.config.ts`).
 
+## Daily maintenance job (Vercel Cron)
+
+`vercel.json` has a `crons` entry that calls `GET /api/cron/daily` once a day at 21:00 UTC
+(about 02:30 IST; the Hobby plan allows one run per day). The code is in
+`server/routes/cron.ts` and `server/lib/maintenance.ts`. It:
+
+- **Promotes a new admin when a family's admins have gone quiet.** If every admin of a family
+  has not opened the app for 240 days (`profiles.last_active_at`), and at least one member
+  has, the active member who joined the family first is made an admin as well. The inactive
+  admins keep their role. Families where nobody is active are left alone.
+- **Anonymises former members** who left more than 180 days ago (their name on old items and
+  activity becomes "Former member"), across all families. This also happens whenever someone
+  leaves or is removed; the job just makes sure it happens even when nobody does.
+
+It returns `{ "promoted": n, "anonymized": n }` and logs a one-line summary (see the Vercel
+function logs).
+
+**`CRON_SECRET` must be set** in Vercel → Settings → Environment Variables (Production) — a long
+random string, e.g. `openssl rand -hex 32` (Claude will set it). Vercel Cron sends it
+automatically as `Authorization: Bearer <CRON_SECRET>`; any other caller gets 401. If it is
+not set, the endpoint answers 503 and does nothing. Redeploy after adding it.
+
 ## Not done yet
 
 - The **Flutter app** still points at the old Supabase backend and will not work until it

@@ -51,14 +51,16 @@ export function ResetPasswordPage() {
   const invalid = !token || !!linkError;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#EDF0E7] via-[#E5EBD8] to-[#DCE4CB] dark:from-[#171D1D] dark:via-[#171D1D] dark:to-[#1A2222] p-4">
+    <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#EDF0E7] via-[#E5EBD8] to-[#DCE4CB] dark:from-[#171D1D] dark:via-[#171D1D] dark:to-[#1A2222] p-4">
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-20 h-20 object-contain mx-auto mb-4" />
-          <h1 className="text-3xl font-bold text-foreground">TrolleyBee</h1>
-        </div>
+        {/* Card — brand header sits inside (same as Login), shown in every state below */}
+        <div className="bg-card rounded-2xl shadow-xl dark:shadow-black/30 p-6 sm:p-8 border border-border">
+          <div className="text-center mb-6 pb-6 border-b border-border">
+            <img src={trolleyBeeLogo} alt="" className="w-16 h-16 object-contain mx-auto mb-3" />
+            <h1 className="text-2xl font-bold text-foreground">TrolleyBee</h1>
+            <p className="text-sm text-muted-foreground mt-1">{t('app.tagline')}</p>
+          </div>
 
-        <div className="bg-card rounded-2xl shadow-xl dark:shadow-black/30 p-8 border border-border">
           {done ? (
             <div className="text-center py-4">
               <div className="w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mx-auto mb-4">

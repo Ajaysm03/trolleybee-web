@@ -80,6 +80,7 @@ until Phase 1 is complete.
 | PWA install + auto-update | n/a | ✅ | n/a |
 | Push notifications | ❌ (FCM removed in migration) | ❌ | ❌ |
 | Rate limiting | ⚠️ in-memory, per instance | n/a | n/a |
+| Daily maintenance job (admin succession after 240 days inactive, former-member anonymisation) | ✅ Vercel Cron `/api/cron/daily` | n/a | n/a |
 | CI (type-check, tests, build) | ✅ | ✅ | ❌ (old workflow removed) |
 | Automated tests | ⚠️ API smoke script (manual run) | ⚠️ 38 unit tests | ⚠️ few |
 | E2E browser tests | ❌ | ❌ | ❌ |
@@ -158,10 +159,10 @@ invite links (`/join?code=`), leave family, currency setting.
 5. **Notifications** — web push and/or email digests for budget alerts and expiry (replaces removed FCM); FCM/APNs for Flutter later.
 6. **i18n gaps** — add the English-only receipt/AI strings to all six languages; locale-aware number formatting per currency.
 7. **Cleanup** — remove unused components (`PriceTrendSection`, `PriceComparisonCard`, `ImageWithFallback`, `ItemEditDialog`) and the unused `@mui/*` dependencies, remove the unused centre-button code in `TabLayout`, review bundle size.
-8. **Account deletion & data export** (DPDP/GDPR readiness). Also make the Budget Advisor respect private lists (today it uses family-wide totals).
+8. **Account deletion & data export** (DPDP/GDPR readiness). ~~Budget Advisor private lists~~ — ✅ done (Dec 2026).
 9. **Structured logging** and a simple status/uptime check on `/api/health`.
-10. **Hide actions people can't use** — Manage members / Archive / Delete in the list menu are shown to every member; the server correctly returns 403 for non-creators/non-admins, so show them only to the list creator and family admins.
-11. **Remaining accessibility gaps** — raise the ~12 remaining 9 px labels (AI cards, analytics budget labels, recurring suggestions) to ≥10 px; update `<html lang>` when the language changes; add `aria-live` regions for toasts/status; translate the few English-only aria-labels; use `dvh` on the auth pages.
+10. ✅ **Hide actions people can't use** — done (Dec 2026): Archive/Delete/Manage members and budget editing only for the list creator or a family admin; other members get a read-only "View Members" entry.
+11. ✅ **Remaining accessibility gaps** — done (Dec 2026): no text below 10 px, `<html lang>` follows the app language, list-loading status announced, `dvh` on auth pages. Still open: translating the few English-only aria-labels and the 15 category names.
 
 ---
 

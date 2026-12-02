@@ -83,7 +83,6 @@ and push notifications were removed with the old server (FCM sending is gone).
 - Shared request schemas (Zod) between routes and clients.
 - Optional Postgres Row-Level Security as defence in depth behind the app-layer checks.
 - Account deletion and data export endpoints (DPDP / GDPR).
-- Admin succession after long inactivity (see §10, decision: 240 days) — not implemented in the new backend yet.
 
 ### 2.5 Web growth
 - Custom domain, landing page and SEO.
@@ -266,8 +265,8 @@ Pricing experiments:
 | 2 | Geographic focus | India first | ✅ ₹ default, 6 Indian languages, Singapore hosting |
 | 3 | Handwritten lists / receipts? | Printed only for now | ✅ Scanner prompt targets printed receipts |
 | 4 | Brand names in code-mixed voice input | Treat brand names as English in the parser | ⚠️ Parser keeps English words; no explicit brand dictionary yet |
-| 5 | TTL for former members' data | Yes, have a TTL | ⚠️ 180-day anonymisation during leave/remove; needs a scheduled job |
-| 6 | Admin succession on disuse | Auto-promote after 240 days of inactivity | ❌ Not in the new backend (succession only when the admin leaves) — add as a scheduled job |
+| 5 | TTL for former members' data | Yes, have a TTL | ✅ Former members anonymised after 180 days (daily job + on leave/remove) |
+| 6 | Admin succession on disuse | Auto-promote after 240 days of inactivity | ✅ Daily job promotes the longest-standing active member when all admins have been inactive for 240 days |
 | 7 | Family-of-one flow | Always nudge toward inviting a member | ✅ Invite banner on Lists + invite links/QR |
 | 8 | Print / share lists | Worth building (~20% of users) | ⚠️ Share as text exists; printable view not built |
 | 9 | Inventory / pantry tracking | Yes — smart expiry | ⚠️ Expiry tracker exists (AI); pantry model not built |

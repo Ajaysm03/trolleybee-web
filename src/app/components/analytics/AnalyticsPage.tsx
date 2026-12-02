@@ -412,11 +412,11 @@ export function AnalyticsPage() {
                         style={{ width: `${Math.min(list.percentage, 100)}%` }}
                       />
                     </div>
-                    <div className="flex justify-between mt-0.5">
-                      <span className={`text-[9px] ${list.isOver ? 'text-red-500 font-semibold' : 'text-muted-foreground'}`}>
+                    <div className="flex justify-between gap-2 mt-0.5">
+                      <span className={`text-[11px] min-w-0 break-words ${list.isOver ? 'text-red-500 font-semibold' : 'text-muted-foreground'}`}>
                         {money(list.spent)}{list.isOver ? ` · over by ${money(list.spent - list.budget)}` : ''}
                       </span>
-                      <span className="text-[9px] text-muted-foreground">{money(list.budget)}</span>
+                      <span className="text-[11px] text-muted-foreground flex-shrink-0">{money(list.budget)}</span>
                     </div>
                   </div>
                 </div>
