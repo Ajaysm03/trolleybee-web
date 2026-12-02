@@ -1,0 +1,552 @@
+import React, { useEffect, useMemo, useRef } from 'react';
+import {
+  TrendingUp, ShoppingBag, List, IndianRupee, Target, PieChart as PieChartIcon,
+} from 'lucide-react';
+import { useData } from '../../lib/DataContext';
+import { useLanguage } from '../../lib/LanguageContext';
+import { t } from '../../lib/i18n';
+import type { GroceryItem, ItemCategory } from '../../lib/types';
+import { CATEGORY_ICONS } from '../../lib/types';
+import { getLocalizedItemName } from '../../lib/i18n';
+import { motion } from 'motion/react';
+import {
+  LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList,
+} from 'recharts';
+import { FamilyBudgetGoal } from '../settings/FamilyBudgetGoal';
+import { BudgetReportExport } from './BudgetReportExport';
+
+const tooltipStyle = {
+  borderRadius: '12px', border: '1px solid var(--border)',
+  backgroundColor: 'var(--card)', color: 'var(--foreground)', fontSize: '12px',
+};
+
+const CATEGORY_COLORS: Record<string, string> = {
+  dairy: '#3b82f6',
+  grains: '#f59e0b',
+  vegetables: '#22c55e',
+  fruits: '#ef4444',
+  meat: '#b91c1c',
+  seafood: '#06b6d4',
+  beverages: '#8b5cf6',
+  snacks: '#f97316',
+  spices: '#ec4899',
+  bakery: '#a16207',
+  frozen: '#0ea5e9',
+  household: '#6366f1',
+  personal_care: '#d946ef',
+  baby: '#fb923c',
+  other: '#94a3b8',
+};
+
+/**
+ * Custom Y-axis tick for the Top Items chart.
+ * Renders a single line: rank/medal + category emoji + name (truncated with …),
+ * right-aligned against the bars so long grocery names never wrap or overlap.
+ */
+function TopItemTick({ x, y, payload, data }: any) {
+  const idx: number = payload?.index ?? 0;
+  const item = (data && data[idx]) || {};
+  const medal = ['🥇', '🥈', '🥉'][idx] ?? `${idx + 1}.`;
+  const emoji: string = item.icon ?? '';
+  const name: string = payload?.value ?? '';
+  const MAX = 15;
+  const shown = name.length > MAX ? name.slice(0, MAX - 1).trimEnd() + '…' : name;
+  return (
+    <text x={x} y={y} dy={4} textAnchor="end" style={{ fontSize: 12 }}>
+      <tspan style={{ fill: 'var(--muted-foreground)' }}>{medal} </tspan>
+      <tspan style={{ fill: 'var(--foreground)' }}>{emoji} {shown}</tspan>
+    </text>
+  );
+}
+
+export function AnalyticsPage() {
+  const { lists, items, loadItems, family } = useData();
+  const { language } = useLanguage();
+  const loadedRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    lists.forEach(list => {
+      if (!items[list.id] && !loadedRef.current.has(list.id)) {
+        loadedRef.current.add(list.id);
+        loadItems(list.id);
+      }
+    });
+  }, [lists, items, loadItems]);
+
+  const analytics = useMemo(() => {
+    const allItems: GroceryItem[] = [];
+    for (const listItems of Object.values(items)) allItems.push(...listItems);
+
+    const purchasedItems = allItems.filter(i => i.is_purchased);
+    const totalSpent = purchasedItems.reduce((sum, i) => sum + ((i.price || 0) * (i.quantity || 1)), 0);
+
+    // Monthly spending aggregation
+    const monthlyMap: Record<string, number> = {};
+    for (const item of purchasedItems) {
+      if (item.purchased_at && item.price) {
+        const month = item.purchased_at.substring(0, 7);
+        monthlyMap[month] = (monthlyMap[month] || 0) + (item.price * item.quantity);
+      }
+    }
+    const monthlySpend = Object.entries(monthlyMap)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, amount]) => ({
+        month: new Date(month + '-01').toLocaleDateString('en', { month: 'short', year: '2-digit' }),
+        amount: Math.round(amount * 100) / 100,
+      }));
+
+    // Most purchased items (track category for an emoji + the raw name for tooltips)
+    const freq: Record<string, number> = {};
+    const catByName: Record<string, ItemCategory> = {};
+    for (const item of purchasedItems) {
+      const name = item.canonical_name || item.display_name;
+      freq[name] = (freq[name] || 0) + 1;
+      if (!catByName[name]) catByName[name] = item.category;
+    }
+    const topItems = Object.entries(freq)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 10)
+      .map(([name, count]) => ({
+        name: getLocalizedItemName(name, language),
+        count,
+        icon: CATEGORY_ICONS[catByName[name]] ?? CATEGORY_ICONS.other,
+      }));
+
+    // Average spend per item
+    const avgSpend = purchasedItems.length > 0
+      ? Math.round((totalSpent / purchasedItems.length) * 100) / 100
+      : 0;
+
+    // ── Budget tracking ────────────────────────────────
+    // Per-list budget data
+    const listsWithBudget = lists.filter(l => l.budget && l.budget > 0);
+    const totalBudget = listsWithBudget.reduce((s, l) => s + (l.budget || 0), 0);
+    let overBudgetCount = 0;
+    let totalSavings = 0;
+
+    const listBudgetData = listsWithBudget.map(list => {
+      const listItems = items[list.id] || [];
+      const purchased = listItems.filter(i => i.is_purchased);
+      const spent = purchased.reduce((sum, i) => sum + ((i.price || 0) * (i.quantity || 1)), 0);
+      const remaining = (list.budget || 0) - spent;
+      const percentage = list.budget! > 0 ? Math.round((spent / list.budget!) * 100) : 0;
+      const isOver = spent > (list.budget || 0);
+      if (isOver) overBudgetCount++;
+      if (remaining > 0) totalSavings += remaining;
+      return {
+        id: list.id,
+        name: list.name,
+        icon: list.icon,
+        budget: list.budget || 0,
+        spent: Math.round(spent * 100) / 100,
+        remaining: Math.round(remaining * 100) / 100,
+        percentage,
+        isOver,
+      };
+    });
+
+    const overallBudgetPercentage = totalBudget > 0
+      ? Math.round((listBudgetData.reduce((s, l) => s + l.spent, 0) / totalBudget) * 100)
+      : 0;
+
+    // ── Category breakdown ────────────────────────────
+    const categoryMap: Record<string, number> = {};
+    for (const item of purchasedItems) {
+      const cat = item.category || 'other';
+      categoryMap[cat] = (categoryMap[cat] || 0) + ((item.price || 0) * (item.quantity || 1));
+    }
+    const categoryBreakdown = Object.entries(categoryMap)
+      .filter(([, v]) => v > 0)
+      .sort(([, a], [, b]) => b - a)
+      .map(([cat, amount]) => ({
+        name: cat,
+        displayName: `${CATEGORY_ICONS[cat as ItemCategory] || '📦'} ${cat.charAt(0).toUpperCase() + cat.slice(1).replace('_', ' ')}`,
+        value: Math.round(amount * 100) / 100,
+        color: CATEGORY_COLORS[cat] || '#94a3b8',
+      }));
+
+    // ── This month spending (for family budget goal) ─
+    const currentMonth = new Date().toISOString().substring(0, 7);
+    const thisMonthSpent = purchasedItems.reduce((sum, item) => {
+      if (item.purchased_at && item.purchased_at.startsWith(currentMonth) && item.price) {
+        return sum + (item.price * item.quantity);
+      }
+      return sum;
+    }, 0);
+
+    // ── Budget vs Actual bar chart data ──
+    const budgetVsActual = listBudgetData.slice(0, 8).map(l => ({
+      name: l.name.length > 10 ? l.name.substring(0, 10) + '...' : l.name,
+      budget: l.budget,
+      spent: l.spent,
+    }));
+
+    return {
+      totalSpent,
+      totalBought: purchasedItems.length,
+      totalLists: lists.length,
+      archivedLists: lists.filter(l => l.is_archived).length,
+      activeLists: lists.filter(l => !l.is_archived).length,
+      monthlySpend,
+      topItems,
+      avgSpend,
+      // Budget
+      totalBudget,
+      overBudgetCount,
+      totalSavings: Math.round(totalSavings * 100) / 100,
+      overallBudgetPercentage,
+      listBudgetData,
+      budgetVsActual,
+      // Category
+      categoryBreakdown,
+      // This month
+      thisMonthSpent: Math.round(thisMonthSpent * 100) / 100,
+      purchasedItems,
+    };
+  }, [items, lists, language]);
+
+  const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+
+  const StatCard = ({ icon, label, value, color, sub }: {
+    icon: React.ReactNode; label: string; value: string; color: string; sub?: React.ReactNode;
+  }) => (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+      className="bg-card rounded-2xl p-4 shadow-sm border border-border"
+    >
+      <div className="flex items-center gap-3">
+        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${color}`}>{icon}</div>
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground truncate">{label}</p>
+          <p className="text-lg font-bold text-foreground">{value}</p>
+          {sub}
+        </div>
+      </div>
+    </motion.div>
+  );
+
+  const CustomPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }: any) => {
+    if (percent < 0.05) return null;
+    const RADIAN = Math.PI / 180;
+    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+    const x = cx + radius * Math.cos(-midAngle * RADIAN);
+    const y = cy + radius * Math.sin(-midAngle * RADIAN);
+    return (
+      <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central" fontSize={11} fontWeight={600}>
+        {`${(percent * 100).toFixed(0)}%`}
+      </text>
+    );
+  };
+
+  return (
+    <div className="p-4 max-w-3xl mx-auto">
+      <h1 className="text-2xl font-bold text-foreground mb-6">{t('analytics.title', language)}</h1>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-2 gap-3 mb-8">
+        <StatCard
+          icon={<IndianRupee className="w-5 h-5 text-green-600 dark:text-green-400" />}
+          label={t('analytics.total_spent', language)}
+          value={analytics.totalSpent > 0 ? `₹ ${fmt(analytics.totalSpent)}` : '₹ 0'}
+          color="bg-green-50 dark:bg-green-500/10"
+        />
+        <StatCard
+          icon={<ShoppingBag className="w-5 h-5 text-primary" />}
+          label={t('analytics.items_bought', language)}
+          value={String(analytics.totalBought)}
+          color="bg-primary/10"
+        />
+        <StatCard
+          icon={<List className="w-5 h-5 text-blue-600 dark:text-blue-400" />}
+          label={t('analytics.lists_completed', language)}
+          value={String(analytics.archivedLists)}
+          color="bg-blue-50 dark:bg-blue-500/10"
+        />
+        <StatCard
+          icon={<TrendingUp className="w-5 h-5 text-purple-600 dark:text-purple-400" />}
+          label={t('analytics.active_lists', language)}
+          value={String(analytics.activeLists)}
+          color="bg-purple-50 dark:bg-purple-500/10"
+        />
+      </div>
+
+      {/* ═══════ Family Monthly Budget Goal ═══════ */}
+      <FamilyBudgetGoal thisMonthSpent={analytics.thisMonthSpent} />
+
+      {/* ═══════ Budget vs Actual ═══════ */}
+      {analytics.budgetVsActual.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.1 }}
+          className="bg-card rounded-2xl p-4 shadow-sm border border-border mb-6"
+        >
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Target className="w-4 h-4 text-amber-500" />
+              <h3 className="font-semibold text-foreground">{t('analytics.budget_vs_actual', language)}</h3>
+            </div>
+            {analytics.listBudgetData.length > 0 && (
+              <BudgetReportExport
+                language={language}
+                familyName={family?.name || 'Family'}
+                totalBudget={analytics.totalBudget}
+                totalSpent={analytics.listBudgetData.reduce((s, l) => s + l.spent, 0)}
+                overallPercentage={analytics.overallBudgetPercentage}
+                overBudgetCount={analytics.overBudgetCount}
+                totalSavings={analytics.totalSavings}
+                listBreakdowns={analytics.listBudgetData}
+                thisMonthSpent={analytics.thisMonthSpent}
+              />
+            )}
+          </div>
+
+          {/* Overall budget bar */}
+          <div className="mb-4">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs text-muted-foreground">{t('analytics.budget_used', language)}</span>
+              <span className={`text-xs font-bold ${
+                analytics.overallBudgetPercentage > 100 ? 'text-red-500'
+                  : analytics.overallBudgetPercentage > 80 ? 'text-amber-500'
+                    : 'text-green-600 dark:text-green-400'
+              }`}>
+                {analytics.overallBudgetPercentage}%
+              </span>
+            </div>
+            <div className="h-2.5 bg-muted rounded-full overflow-hidden">
+              <motion.div
+                className={`h-full rounded-full ${
+                  analytics.overallBudgetPercentage > 100 ? 'bg-red-500'
+                    : analytics.overallBudgetPercentage > 80 ? 'bg-amber-500'
+                      : 'bg-green-500'
+                }`}
+                initial={{ width: 0 }}
+                animate={{ width: `${Math.min(analytics.overallBudgetPercentage, 100)}%` }}
+                transition={{ duration: 0.8, ease: 'easeOut' }}
+              />
+            </div>
+            <div className="flex justify-between mt-1">
+              <span className="text-[10px] text-muted-foreground">
+                ₹ {fmt(analytics.listBudgetData.reduce((s, l) => s + l.spent, 0))} {t('analytics.spent', language).toLowerCase()}
+              </span>
+              <span className="text-[10px] text-muted-foreground">
+                ₹ {fmt(analytics.totalBudget)} {t('analytics.budget', language).toLowerCase()}
+              </span>
+            </div>
+          </div>
+
+          {/* Bar chart */}
+          <div className="h-52">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={analytics.budgetVsActual} barGap={2}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="name" tick={{ fontSize: 10 }} stroke="var(--muted-foreground)" />
+                <YAxis tick={{ fontSize: 10 }} stroke="var(--muted-foreground)" tickFormatter={v => `₹${v}`} />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  formatter={(value: number, name: string) => [
+                    `₹ ${value.toLocaleString('en-IN')}`,
+                    name === 'budget' ? t('analytics.budget', language) : t('analytics.spent', language),
+                  ]}
+                />
+                <Legend
+                  formatter={(value: string) =>
+                    value === 'budget' ? t('analytics.budget', language) : t('analytics.spent', language)
+                  }
+                />
+                <Bar dataKey="budget" fill="var(--muted-foreground)" opacity={0.3} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="spent" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* Per-list breakdown */}
+          {analytics.listBudgetData.length > 0 && (
+            <div className="mt-4 space-y-2.5">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                {t('analytics.budget_utilization', language)}
+              </h4>
+              {analytics.listBudgetData.map((list) => (
+                <div key={list.id} className="flex items-center gap-3">
+                  <span className="text-sm flex-shrink-0">{list.icon}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between mb-0.5">
+                      <span className="text-xs font-medium text-foreground truncate max-w-[60%]">
+                        {list.name}
+                      </span>
+                      <span className={`text-[10px] font-bold ${
+                        list.isOver ? 'text-red-500' : list.percentage >= 80 ? 'text-amber-500' : 'text-green-600 dark:text-green-400'
+                      }`}>
+                        {list.percentage}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          list.isOver ? 'bg-red-500' : list.percentage >= 80 ? 'bg-amber-500' : 'bg-green-500'
+                        }`}
+                        style={{ width: `${Math.min(list.percentage, 100)}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between mt-0.5">
+                      <span className="text-[9px] text-muted-foreground">₹{fmt(list.spent)}</span>
+                      <span className="text-[9px] text-muted-foreground">₹{fmt(list.budget)}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </motion.div>
+      )}
+
+      {/* ═══════ Category Breakdown ═══════ */}
+      {analytics.categoryBreakdown.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.15 }}
+          className="bg-card rounded-2xl p-4 shadow-sm border border-border mb-6"
+        >
+          <div className="flex items-center gap-2 mb-4">
+            <PieChartIcon className="w-4 h-4 text-primary" />
+            <h3 className="font-semibold text-foreground">{t('analytics.category_breakdown', language)}</h3>
+          </div>
+          <div className="h-56">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={analytics.categoryBreakdown}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={45}
+                  outerRadius={85}
+                  paddingAngle={2}
+                  dataKey="value"
+                  labelLine={false}
+                  label={CustomPieLabel}
+                >
+                  {analytics.categoryBreakdown.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
+                  ))}
+                </Pie>
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  formatter={(value: number) => [`₹ ${value.toLocaleString('en-IN')}`, t('analytics.spent', language)]}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          {/* Legend */}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-2">
+            {analytics.categoryBreakdown.map((cat) => (
+              <div key={cat.name} className="flex items-center gap-2 text-xs">
+                <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: cat.color }} />
+                <span className="truncate text-muted-foreground">{cat.displayName}</span>
+                <span className="ml-auto font-medium text-foreground">₹{fmt(cat.value)}</span>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      )}
+
+      {/* ═══════ Monthly Spending Chart ═══════ */}
+      {analytics.monthlySpend.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.2 }}
+          className="bg-card rounded-2xl p-4 shadow-sm border border-border mb-6"
+        >
+          <h3 className="font-semibold text-foreground mb-4">{t('analytics.monthly_spend', language)}</h3>
+          <div className="h-48">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={analytics.monthlySpend}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" />
+                <YAxis tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" tickFormatter={v => `₹${v}`} />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  formatter={(value: number) => [`₹ ${value.toLocaleString('en-IN')}`, t('analytics.spent', language)]}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="amount"
+                  stroke="var(--primary)"
+                  strokeWidth={2.5}
+                  dot={{ fill: 'var(--primary)', strokeWidth: 2, r: 4 }}
+                  activeDot={{ r: 6, strokeWidth: 2 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </motion.div>
+      )}
+
+      {/* ═══════ Top Items Chart ═══════ */}
+      {analytics.topItems.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.25 }}
+          className="bg-card rounded-2xl p-4 shadow-sm border border-border mb-6"
+        >
+          <h3 className="font-semibold text-foreground mb-4">{t('analytics.top_items', language)}</h3>
+          <div style={{ height: Math.max(300, analytics.topItems.length * 38) }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={analytics.topItems}
+                layout="vertical"
+                margin={{ top: 4, right: 34, bottom: 4, left: 8 }}
+                barCategoryGap="22%"
+              >
+                <XAxis type="number" hide />
+                <YAxis
+                  dataKey="name"
+                  type="category"
+                  width={168}
+                  interval={0}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={(props) => <TopItemTick {...props} data={analytics.topItems} />}
+                />
+                <Tooltip
+                  cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
+                  contentStyle={tooltipStyle}
+                  formatter={(value: number, _n, entry: any) => [
+                    `${value}× ${t('analytics.times_bought', language)}`,
+                    entry?.payload?.name,
+                  ]}
+                />
+                <Bar dataKey="count" fill="var(--primary)" radius={[0, 6, 6, 0]} barSize={16}>
+                  <LabelList
+                    dataKey="count"
+                    position="right"
+                    offset={8}
+                    style={{ fontSize: 12, fontWeight: 600, fill: 'var(--foreground)' }}
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Empty state */}
+      {analytics.totalBought === 0 && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="text-center py-16 text-muted-foreground"
+        >
+          <div className="text-5xl mb-4">📊</div>
+          <p className="text-lg font-medium">{t('analytics.no_data', language)}</p>
+          <p className="text-sm">{t('analytics.no_data_desc', language)}</p>
+        </motion.div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,52 @@
+{
+  "name": "TrolleyBee",
+  "short_name": "TrolleyBee",
+  "description": "Smart Family Grocery Management in 6 Indian languages",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EDF0E7",
+  "theme_color": "#327F39",
+  "categories": ["shopping", "food", "productivity"],
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/lists.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "label": "Grocery Lists"
+    },
+    {
+      "src": "/screenshots/analytics.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "label": "Spending Analytics"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "My Lists",
+      "url": "/lists",
+      "description": "Open grocery lists"
+    },
+    {
+      "name": "Scan Receipt",
+      "url": "/receipt",
+      "description": "Scan a grocery receipt"
+    }
+  ]
+}

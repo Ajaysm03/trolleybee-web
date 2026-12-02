@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+Flutter/.dart_tool/
+Flutter/.packages
+Flutter/build/
+Flutter/.flutter-plugins
+Flutter/.flutter-plugins-dependencies
+
+# Build output
+dist/
+build/
+
+# Environment & secrets — NEVER commit these
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+google-services.json
+GoogleService-Info.plist
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+npm-debug.log*
+
+# Not part of the web repository (kept locally only)
+Flutter/
+Android app screenshots/
+Documents/
+/~/
+.vercel
+.env*.local
+supabase/.temp/
