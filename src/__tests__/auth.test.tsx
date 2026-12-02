@@ -2,19 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-// Mock Supabase before importing components
-vi.mock('../app/lib/supabase', () => ({
-  supabase: {
-    auth: {
-      signInWithPassword: vi.fn(),
-      signUp: vi.fn(),
-      signOut: vi.fn(),
-      getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
-      onAuthStateChange: vi.fn().mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } }),
-    },
-  },
-}));
-
 // These are integration-level tests that verify form validation logic
 describe('Login form validation', () => {
   it('requires email and password to be non-empty', () => {
@@ -32,9 +19,9 @@ describe('Login form validation', () => {
     expect(emailRegex.test(invalidEmail)).toBe(false);
   });
 
-  it('enforces minimum password length of 6', () => {
-    expect('abc'.length >= 6).toBe(false);
-    expect('abcdef'.length >= 6).toBe(true);
+  it('enforces minimum password length of 8', () => {
+    expect('abcdefg'.length >= 8).toBe(false);
+    expect('abcdefgh'.length >= 8).toBe(true);
   });
 });
 

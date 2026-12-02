@@ -6,6 +6,7 @@ import { ThemeProvider } from '../../lib/ThemeContext';
 import type { ThemePreference } from '../../lib/ThemeContext';
 import { FamilySetup } from '../family/FamilySetup';
 import { Loader2 } from 'lucide-react';
+import { getPendingInvite } from '../../lib/pendingInvite';
 import trolleyBeeLogo from 'figma:asset/b6430b3fab5e6241c0b16cd1d758c1cb8ef14200.png';
 
 /** Shared full-screen loading spinner */
@@ -32,6 +33,9 @@ export function AuthGuard() {
 
   if (user) {
     if (user.family_group_id) {
+      // Signed in from an invite link while already in a family → offer to join it.
+      const pending = getPendingInvite();
+      if (pending) return <Navigate to={`/join?code=${encodeURIComponent(pending)}`} replace />;
       return <Navigate to="/lists" replace />;
     }
     return <Navigate to="/family-setup" replace />;
@@ -68,7 +72,7 @@ export function FamilySetupLayout() {
 
   const handleThemeChange = useCallback((pref: ThemePreference) => {
     if (user) {
-      updateUserProfile({ theme_preference: pref } as any);
+      updateUserProfile({ theme_preference: pref }).catch(() => { /* theme still applies locally */ });
     }
   }, [user, updateUserProfile]);
 

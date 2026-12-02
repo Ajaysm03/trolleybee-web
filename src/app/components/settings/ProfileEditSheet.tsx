@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Drawer } from 'vaul';
 import { Camera, Image as ImageIcon, Lock, Loader2, X } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
-import { apiFetch } from '../../lib/supabase';
+import { apiFetch } from '../../lib/api';
+import type { User } from '../../lib/types';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 
@@ -42,12 +43,13 @@ function compressImage(file: File, maxSize = 256, quality = 0.8): Promise<string
 }
 
 export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) {
-  const { user, updateUserProfile, refreshUser } = useAuth();
+  const { user, updateUserProfile, setUser } = useAuth();
   const [name, setName] = useState(user?.name || '');
   const [avatarPreview, setAvatarPreview] = useState<string | null>(user?.avatar || null);
   const [pendingImageBase64, setPendingImageBase64] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [removingPhoto, setRemovingPhoto] = useState(false);
   const [showSourcePicker, setShowSourcePicker] = useState(false);
   const [avatarLoaded, setAvatarLoaded] = useState(!!user?.avatar);
 
@@ -70,7 +72,9 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
     setUploading(true);
     setAvatarLoaded(false);
     try {
-      const compressed = await compressImage(file, 256, 0.8);
+      // Resize to 256 px JPEG — small enough for the server's ~300 KB limit
+      let compressed = await compressImage(file, 256, 0.8);
+      if (compressed.length > 280 * 1024) compressed = await compressImage(file, 256, 0.6);
       setAvatarPreview(compressed);
       setPendingImageBase64(compressed);
       // Small delay so the image has time to render before removing shimmer
@@ -97,33 +101,60 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
     setSaving(true);
 
     try {
-      // Step 1: If there's a pending image, upload it
+      // Step 1: If there's a pending image, upload it. The server returns the
+      // full updated user, which we put straight into the auth state.
       if (pendingImageBase64) {
-        // Optimistic: avatar preview is already set from compressed local data
-        const updatedUser = await apiFetch(`/user/${user.id}/avatar`, {
+        const updatedUser = await apiFetch<User>('/me/avatar', {
           method: 'POST',
           body: JSON.stringify({ imageBase64: pendingImageBase64 }),
         });
-
-        if (updatedUser?.avatar) {
-          // Update local state with the server-signed URL
-          await updateUserProfile({ avatar: updatedUser.avatar });
-          setAvatarPreview(updatedUser.avatar);
+        if (updatedUser && typeof updatedUser === 'object') {
+          setUser(updatedUser);
+          setAvatarPreview(updatedUser.avatar || null);
         }
+        setPendingImageBase64(null);
       }
 
-      // Step 2: Save name if changed
+      // Step 2: Save name if changed (rejects on failure)
       if (name.trim() && name.trim() !== user.name) {
         await updateUserProfile({ name: name.trim() });
       }
 
+      // Only reached when every step above succeeded
       toast.success('Profile updated');
       onOpenChange(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Profile save error:', err);
-      toast.error('Failed to save profile');
+      const message = err instanceof Error && err.message ? err.message : 'Failed to save profile';
+      toast.error(message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    if (!user) return;
+    // Photo picked but not saved yet → just discard it
+    if (pendingImageBase64) {
+      setPendingImageBase64(null);
+      setAvatarPreview(user.avatar || null);
+      return;
+    }
+    setRemovingPhoto(true);
+    try {
+      const updatedUser = await apiFetch<User>('/me/avatar', { method: 'DELETE' });
+      if (updatedUser && typeof updatedUser === 'object') {
+        setUser(updatedUser);
+        setAvatarPreview(updatedUser.avatar || null);
+      } else {
+        setAvatarPreview(null);
+      }
+      toast.success('Photo removed');
+    } catch (err: unknown) {
+      console.error('Remove avatar error:', err);
+      toast.error(err instanceof Error && err.message ? err.message : 'Failed to remove photo');
+    } finally {
+      setRemovingPhoto(false);
     }
   };
 
@@ -205,6 +236,15 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
                 >
                   Change Photo
                 </button>
+                {(pendingImageBase64 || user?.avatar) && (
+                  <button
+                    onClick={handleRemovePhoto}
+                    disabled={uploading || removingPhoto || saving}
+                    className="mt-1 text-xs font-medium text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
+                  >
+                    {removingPhoto ? 'Removing…' : pendingImageBase64 ? 'Undo photo change' : 'Remove photo'}
+                  </button>
+                )}
 
                 {/* Source picker modal */}
                 <AnimatePresence>
@@ -232,6 +272,7 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
                       </button>
                       <button
                         onClick={() => setShowSourcePicker(false)}
+                        aria-label="Cancel photo change"
                         className="p-2 hover:bg-muted rounded-lg text-muted-foreground transition-colors"
                       >
                         <X className="w-4 h-4" />
@@ -246,6 +287,7 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
                   type="file"
                   accept="image/*"
                   capture="user"
+                  aria-label="Take a profile photo"
                   onChange={handleInputChange}
                   className="hidden"
                 />
@@ -253,6 +295,7 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
                   ref={galleryInputRef}
                   type="file"
                   accept="image/*"
+                  aria-label="Choose a profile photo"
                   onChange={handleInputChange}
                   className="hidden"
                 />
@@ -260,9 +303,11 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
 
               {/* Name field */}
               <div className="mb-4">
-                <label className="block text-sm font-medium text-foreground/80 mb-1.5">Name</label>
+                <label htmlFor="profile-name" className="block text-sm font-medium text-foreground/80 mb-1.5">Name</label>
                 <input
+                  id="profile-name"
                   type="text"
+                  autoComplete="name"
                   value={name}
                   onChange={e => setName(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 dark:focus:ring-primary/20 outline-none text-sm font-medium transition-all"
@@ -272,9 +317,10 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
 
               {/* Email field (read-only) */}
               <div className="mb-6">
-                <label className="block text-sm font-medium text-foreground/80 mb-1.5">Email</label>
+                <label htmlFor="profile-email" className="block text-sm font-medium text-foreground/80 mb-1.5">Email</label>
                 <div className="relative">
                   <input
+                    id="profile-email"
                     type="email"
                     value={user?.email || ''}
                     readOnly

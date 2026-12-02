@@ -12,7 +12,9 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
 import { parseGroceryInput } from '../../lib/unitDetection';
 import { getLocalizedItemName } from '../../lib/i18n';
-import { apiFetch } from '../../lib/supabase';
+import { apiFetch, ApiError } from '../../lib/api';
+import { useCurrency } from '../../lib/currencyContext';
+import { formatCurrency } from '../../lib/formatCurrency';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { ReceiptStats } from './ReceiptStats';
@@ -52,11 +54,90 @@ interface ReceiptHistoryRecord {
 
 type ScanPhase = 'idle' | 'review_images' | 'resizing' | 'uploading' | 'processing' | 'done' | 'error' | 'not_receipt';
 
+/**
+ * Where the items on the review screen came from:
+ *  - 'scan':  a freshly scanned receipt → added as PURCHASED on the receipt date
+ *             and saved to receipt history (counts as spend).
+ *  - 'readd': copied from an old receipt in history → added as NOT purchased
+ *             (a shopping reminder); no new receipt, no spend.
+ */
+type ReviewSource = 'scan' | 'readd';
+
+/** The server accepts at most 8 pages per receipt. */
+const MAX_PAGES = 8;
+/** Keep the whole scan request comfortably under the server's ~4 MB limit. */
+const MAX_TOTAL_IMAGE_CHARS = 3.4 * 1024 * 1024;
+
+/** Today's date (or the given date) as YYYY-MM-DD in the user's LOCAL time zone. */
+function localDateString(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/** Re-encode a data URL as a JPEG no larger than maxSide px on its longest side. */
+function reencodeImage(dataUrl: string, maxSide: number, quality: number): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      const ratio = Math.min(1, maxSide / Math.max(width, height));
+      width = Math.max(1, Math.round(width * ratio));
+      height = Math.max(1, Math.round(height * ratio));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { resolve(dataUrl); return; }
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+/**
+ * Shrink the pages until all of them together fit in MAX_TOTAL_IMAGE_CHARS.
+ * Each page gets an equal share; oversized pages are re-encoded at lower
+ * quality / resolution step by step.
+ */
+async function fitImagesToBudget(imgs: string[]): Promise<string[]> {
+  const total = imgs.reduce((sum, img) => sum + img.length, 0);
+  if (total <= MAX_TOTAL_IMAGE_CHARS) return imgs;
+  const perImage = MAX_TOTAL_IMAGE_CHARS / imgs.length;
+  const steps: Array<[number, number]> = [
+    [1600, 0.75], [1400, 0.7], [1200, 0.65], [1000, 0.6], [900, 0.55], [800, 0.5],
+  ];
+  return Promise.all(imgs.map(async (img) => {
+    if (img.length <= perImage) return img;
+    let best = img;
+    for (const [side, quality] of steps) {
+      best = await reencodeImage(img, side, quality);
+      if (best.length <= perImage) break;
+    }
+    return best;
+  }));
+}
+
+/** Turn a scan failure into a short, friendly sentence. */
+function scanErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 413) return 'These photos are too large to send. Try fewer pages or retake them a bit further away.';
+    if (err.status === 429) return "Your family has used today's AI allowance. Please try again tomorrow.";
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return 'Something went wrong while scanning. Please try again.';
+}
+
 export function ReceiptScanner() {
   const { addItems, lists, items, loadItems } = useData();
   const { user } = useAuth();
   const { language } = useLanguage();
+  const { currency, currencySymbol } = useCurrency();
   const [images, setImages] = useState<string[]>([]);
+  const [reviewSource, setReviewSource] = useState<ReviewSource>('scan');
   const [scanPhase, setScanPhase] = useState<ScanPhase>('idle');
   const [scannedItems, setScannedItems] = useState<ScannedItem[]>([]);
   const [storeName, setStoreName] = useState('');
@@ -70,6 +151,25 @@ export function ReceiptScanner() {
   const [matchedItems, setMatchedItems] = useState<MatchedListItem[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  // Timer that switches the spinner text from "uploading" to "processing"
+  const processingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+
+  const clearProcessingTimer = useCallback(() => {
+    if (processingTimerRef.current) {
+      clearTimeout(processingTimerRef.current);
+      processingTimerRef.current = null;
+    }
+  }, []);
+
+  // Stop timers when leaving the page
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearProcessingTimer();
+    };
+  }, [clearProcessingTimer]);
 
   // Receipt history
   const [receiptHistory, setReceiptHistory] = useState<ReceiptHistoryRecord[]>([]);
@@ -163,10 +263,8 @@ export function ReceiptScanner() {
       .catch(() => {});
   }, [user?.family_group_id]);
 
-  // Accurate 2-decimal money formatting (₹1,234.50)
-  const fmtMoney = useCallback((n: number) =>
-    n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-  []);
+  // Accurate 2-decimal money formatting in the family's currency
+  const fmtMoney = useCallback((n: number) => formatCurrency(n, currency), [currency]);
 
   // Resize image to reduce payload size before sending to server
   const resizeImage = useCallback((dataUrl: string, maxWidth = 1600, maxHeight = 2400): Promise<string> => {
@@ -195,39 +293,55 @@ export function ReceiptScanner() {
   // Scan ALL collected pages as one receipt
   const performScanAll = useCallback(async (imgs: string[]) => {
     if (imgs.length === 0) return;
-    setScanPhase('uploading');
+    if (!user?.family_group_id) {
+      setErrorMessage('Join or create a family first to scan receipts.');
+      setScanPhase('error');
+      return;
+    }
+    setReviewSource('scan');
+    setScanPhase('resizing');
     setErrorMessage('');
+    clearProcessingTimer();
     try {
+      // Make sure the request stays under the server's size limit
+      const pages = await fitImagesToBudget(imgs.slice(0, MAX_PAGES));
+      if (!mountedRef.current) return;
+      setScanPhase('uploading');
       const fetchPromise = apiFetch('/receipt/scan', {
         method: 'POST',
-        body: JSON.stringify({ images: imgs, language }),
+        body: JSON.stringify({ images: pages, language, familyGroupId: user.family_group_id }),
       });
-      const processingTimer = setTimeout(() => setScanPhase('processing'), 1500);
+      processingTimerRef.current = setTimeout(() => {
+        processingTimerRef.current = null;
+        if (mountedRef.current) setScanPhase('processing');
+      }, 1500);
       const result = await fetchPromise;
-      clearTimeout(processingTimer);
+      clearProcessingTimer();
+      if (!mountedRef.current) return;
 
       if (result.error === 'not_a_receipt') { setScanPhase('not_receipt'); return; }
       if (result.error) throw new Error(result.error);
       if (!result.items || result.items.length === 0) { setScanPhase('not_receipt'); return; }
 
       const parsedItems: ScannedItem[] = result.items.map((item: any) => ({
-        name: item.name,
-        local_name: item.local_name,
-        quantity: item.quantity || 1,
-        unit: item.unit || 'pieces',
-        price: item.price || 0,
+        name: String(item?.name ?? ''),
+        local_name: item?.local_name ?? null,
+        quantity: Number(item?.quantity) || 1,
+        unit: item?.unit || 'pieces',
+        // price is the LINE TOTAL for the whole quantity, as printed on the receipt
+        price: Number(item?.price) || 0,
         selected: true,
-        isDuplicate: existingItemNames.has((item.name || '').toLowerCase().trim()),
-        lowConfidence: Boolean(item.low_confidence),
+        isDuplicate: existingItemNames.has(String(item?.name ?? '').toLowerCase().trim()),
+        lowConfidence: Boolean(item?.low_confidence),
       }));
 
       setScannedItems(parsedItems);
       setStoreName(result.store_name || '');
-      setReceiptDate(result.date || new Date().toISOString().split('T')[0]);
+      setReceiptDate(result.date || localDateString());
       setReceiptTotal(result.total ?? null);
       setReceiptSubtotal(result.subtotal ?? null);
       setReceiptTax(result.tax ?? null);
-      setMatchedItems(result.matched_list_items ?? []);
+      setMatchedItems(Array.isArray(result.matched_list_items) ? result.matched_list_items : []);
       setScanPhase('done');
 
       const dupCount = parsedItems.filter(i => i.isDuplicate).length;
@@ -236,14 +350,16 @@ export function ReceiptScanner() {
       } else {
         toast.success(t('receipt.itemsFound', language).replace('{count}', String(parsedItems.length)));
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Receipt scan error:', err);
-      let message = err.message || 'Unknown error';
-      try { const parsed = JSON.parse(message); if (parsed.error) message = parsed.error; } catch {}
-      setErrorMessage(message);
+      if (!mountedRef.current) return;
+      setErrorMessage(scanErrorMessage(err));
       setScanPhase('error');
+    } finally {
+      // Never leave the "processing" timer running (it would bring the spinner back)
+      clearProcessingTimer();
     }
-  }, [language, existingItemNames]);
+  }, [language, existingItemNames, user?.family_group_id, clearProcessingTimer]);
 
   // Collect one or more selected files: resize each, append to the page list,
   // and move to the review state so the user can add more or scan.
@@ -259,6 +375,17 @@ export function ReceiptScanner() {
     });
     if (valid.length === 0) return;
 
+    // Only up to MAX_PAGES pages per receipt
+    const remaining = MAX_PAGES - images.length;
+    if (remaining <= 0) {
+      toast.error(`A receipt can have at most ${MAX_PAGES} pages`);
+      return;
+    }
+    const accepted = valid.slice(0, remaining);
+    if (accepted.length < valid.length) {
+      toast.warning(`Only ${MAX_PAGES} pages per receipt — extra photos were skipped`);
+    }
+
     setScanPhase('review_images');
     const readAsDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
@@ -269,9 +396,9 @@ export function ReceiptScanner() {
 
     try {
       const resizedList = await Promise.all(
-        valid.map(async f => resizeImage(await readAsDataUrl(f))),
+        accepted.map(async f => resizeImage(await readAsDataUrl(f))),
       );
-      setImages(prev => [...prev, ...resizedList]);
+      setImages(prev => [...prev, ...resizedList].slice(0, MAX_PAGES));
     } catch {
       toast.error('Failed to read one or more images');
     }
@@ -302,49 +429,83 @@ export function ReceiptScanner() {
     setScannedItems(prev => prev.filter((_, i) => i !== index));
   };
   const handleReset = () => {
+    clearProcessingTimer();
     setImages([]); setScannedItems([]); setStoreName(''); setReceiptDate('');
     setReceiptTotal(null); setReceiptSubtotal(null); setReceiptTax(null);
     setScanPhase('idle'); setErrorMessage(''); setMatchedItems([]);
+    setReviewSource('scan');
   };
+
+  // Try the same pages again after an error
+  const handleRetry = () => {
+    if (images.length > 0) performScanAll(images);
+    else handleReset();
+  };
+
+  const atPageLimit = images.length >= MAX_PAGES;
 
   const handleAddItems = async () => {
     if (!selectedListId) { toast.error('Please select a list'); return; }
     const selectedItems = scannedItems.filter(i => i.selected && i.name.trim());
     if (selectedItems.length === 0) { toast.error('No items selected'); return; }
+    const isReAdd = reviewSource === 'readd';
     setAdding(true);
     try {
+      // Receipt date is a local calendar day; noon local time avoids any day shift.
       const purchasedAt = receiptDate ? new Date(receiptDate + 'T12:00:00').toISOString() : new Date().toISOString();
       const itemsToAdd = selectedItems.map(item => {
         const parsed = parseGroceryInput(item.name);
         const p = parsed[0];
-        return {
+        const base = {
           canonical_name: p?.canonical_name || item.name.toLowerCase(),
           display_name: getLocalizedItemName(p?.canonical_name || item.name.toLowerCase(), language) || item.name,
           quantity: item.quantity, unit: item.unit, category: p?.category || 'other',
-          price: item.price, is_purchased: true, purchased_by: user?.id,
+          // price = line total for the whole quantity (never multiplied by quantity)
+          price: item.price,
+        };
+        if (isReAdd) {
+          // Re-adding from history = a shopping reminder: NOT purchased, no spend.
+          return { ...base, is_purchased: false };
+        }
+        return {
+          ...base,
+          is_purchased: true, purchased_by: user?.id,
           purchased_by_name: user?.name, purchased_at: purchasedAt,
         };
       });
+      // DataContext shows its own error toast and rejects on failure.
       await addItems(selectedListId, itemsToAdd);
-      const selectedList = lists.find(l => l.id === selectedListId);
-      try {
-        await apiFetch('/receipt/history', {
-          method: 'POST',
-          body: JSON.stringify({
-            familyGroupId: user?.family_group_id, userId: user?.id, userName: user?.name,
-            storeName: storeName || 'Unknown Store',
-            receiptDate: receiptDate || new Date().toISOString().split('T')[0],
-            items: selectedItems.map(i => ({ name: i.name, quantity: i.quantity, unit: i.unit, price: i.price })),
-            total: selectedTotal, listId: selectedListId,
-            listName: selectedList ? `${selectedList.icon} ${selectedList.name}` : null,
-          }),
-        });
-        loadReceiptHistory();
-      } catch (histErr) { console.error('Failed to save receipt history:', histErr); }
-      toast.success(`Added ${itemsToAdd.length} items from receipt as purchased`);
+
+      if (!isReAdd) {
+        const selectedList = lists.find(l => l.id === selectedListId);
+        try {
+          await apiFetch('/receipt/history', {
+            method: 'POST',
+            body: JSON.stringify({
+              familyGroupId: user?.family_group_id, userId: user?.id, userName: user?.name,
+              storeName: storeName || 'Unknown Store',
+              receiptDate: receiptDate || localDateString(),
+              items: selectedItems.map(i => ({ name: i.name, quantity: i.quantity, unit: i.unit, price: i.price })),
+              total: selectedTotal, listId: selectedListId,
+              listName: selectedList ? `${selectedList.icon} ${selectedList.name}` : null,
+            }),
+          });
+          loadReceiptHistory();
+        } catch (histErr) {
+          console.error('Failed to save receipt history:', histErr);
+          toast.warning('Items were added, but the receipt could not be saved to history.');
+        }
+        toast.success(`Added ${itemsToAdd.length} items from receipt as purchased`);
+      } else {
+        toast.success(`Added ${itemsToAdd.length} items to your list`);
+      }
       handleReset();
-    } catch (err) { toast.error('Failed to add items'); }
-    finally { setAdding(false); }
+    } catch (err) {
+      // The error toast was already shown by DataContext
+      console.error('Add receipt items failed:', err);
+    } finally {
+      setAdding(false);
+    }
   };
 
   // Re-add from history
@@ -353,12 +514,14 @@ export function ReceiptScanner() {
       name: item.name, quantity: item.quantity, unit: item.unit, price: item.price,
       selected: true, isDuplicate: existingItemNames.has(item.name.toLowerCase().trim()),
     }));
+    setReviewSource('readd');
     setScannedItems(reItems);
     setStoreName(receipt.store_name || '');
-    setReceiptDate(new Date().toISOString().split('T')[0]);
+    setReceiptDate(localDateString());
     setReceiptTotal(receipt.total || null);
     setReceiptSubtotal(null);
     setReceiptTax(null);
+    setMatchedItems([]);
     setScanPhase('done');
     setImages([]);
     const dupCount = reItems.filter(i => i.isDuplicate).length;
@@ -627,23 +790,28 @@ export function ReceiptScanner() {
               <div key={i} className="relative aspect-[3/4] rounded-xl overflow-hidden border border-border">
                 <img src={img} alt={`Page ${i + 1}`} className="w-full h-full object-cover" loading="lazy" />
                 <span className="absolute bottom-1 left-1 px-1.5 py-0.5 bg-black/60 text-white rounded text-[10px] font-medium">{i + 1}</span>
-                <button onClick={() => removeImage(i)} className="absolute top-1 right-1 p-1 bg-black/60 rounded-full text-white hover:bg-black/80">
+                <button onClick={() => removeImage(i)} aria-label={`Remove page ${i + 1}`} className="absolute top-1 right-1 p-1 bg-black/60 rounded-full text-white hover:bg-black/80">
                   <X className="w-3 h-3" />
                 </button>
               </div>
             ))}
-            {/* Add more tile */}
+            {/* Add more tile (hidden at the page limit) */}
             <button onClick={() => fileInputRef.current?.click()}
-              className="aspect-[3/4] rounded-xl border-2 border-dashed border-primary/50 flex flex-col items-center justify-center gap-1 text-primary hover:bg-primary/5 transition-colors">
+              disabled={atPageLimit}
+              aria-disabled={atPageLimit}
+              className="aspect-[3/4] rounded-xl border-2 border-dashed border-primary/50 flex flex-col items-center justify-center gap-1 text-primary hover:bg-primary/5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent">
               <Plus className="w-6 h-6" />
-              <span className="text-[10px] font-medium">{t('receipt.addPage', language)}</span>
+              <span className="text-[10px] font-medium">
+                {atPageLimit ? `Max ${MAX_PAGES} pages` : t('receipt.addPage', language)}
+              </span>
             </button>
           </div>
 
           {/* Camera + Scan */}
           <div className="flex gap-3">
             <button onClick={() => cameraInputRef.current?.click()}
-              className="flex-1 py-3 rounded-2xl font-semibold flex items-center justify-center gap-2 border border-border text-foreground hover:bg-muted transition-colors">
+              disabled={atPageLimit}
+              className="flex-1 py-3 rounded-2xl font-semibold flex items-center justify-center gap-2 border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
               <Camera className="w-4 h-4" />
               {t('receipt.camera', language)}
             </button>
@@ -725,10 +893,18 @@ export function ReceiptScanner() {
           <AlertTriangle className="w-12 h-12 text-destructive mx-auto mb-4" />
           <p className="font-medium text-foreground mb-2">{t('receipt.error', language)}</p>
           <p className="text-sm text-muted-foreground mb-4 max-w-xs mx-auto">{errorMessage}</p>
-          <button onClick={handleReset} className="px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary-hover flex items-center gap-2 mx-auto">
-            <RotateCcw className="w-4 h-4" />
-            {t('receipt.retake', language)}
-          </button>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
+            {images.length > 0 && (
+              <button onClick={handleRetry} className="px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary-hover flex items-center gap-2">
+                <RefreshCw className="w-4 h-4" />
+                Retry
+              </button>
+            )}
+            <button onClick={handleReset} className="px-6 py-2.5 border border-border text-foreground rounded-xl font-medium hover:bg-muted flex items-center gap-2">
+              <RotateCcw className="w-4 h-4" />
+              {t('receipt.retake', language)}
+            </button>
+          </div>
         </div>
       )}
 
@@ -766,25 +942,34 @@ export function ReceiptScanner() {
           <div className="bg-card rounded-xl p-4 border border-border">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <span className="text-xs text-muted-foreground">{t('receipt.store', language)}</span>
-                <input value={storeName} onChange={e => setStoreName(e.target.value)} placeholder="Store name"
+                <label htmlFor="receipt-store-name" className="text-xs text-muted-foreground">{t('receipt.store', language)}</label>
+                <input id="receipt-store-name" value={storeName} onChange={e => setStoreName(e.target.value)} placeholder="Store name"
                   className="block font-medium text-sm text-foreground w-full bg-transparent outline-none mt-0.5" />
               </div>
               <div>
-                <span className="text-xs text-muted-foreground">{t('receipt.date', language)}</span>
-                <input type="date" value={receiptDate} onChange={e => setReceiptDate(e.target.value)}
+                <label htmlFor="receipt-date" className="text-xs text-muted-foreground">{t('receipt.date', language)}</label>
+                <input id="receipt-date" type="date" value={receiptDate} onChange={e => setReceiptDate(e.target.value)}
                   className="block font-medium text-sm text-foreground w-full bg-transparent outline-none mt-0.5" />
               </div>
             </div>
           </div>
 
-          {/* Purchased badge */}
-          <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-500/10 rounded-xl border border-green-100 dark:border-green-500/20">
-            <Check className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0" />
-            <span className="text-xs text-green-700 dark:text-green-400 font-medium">
-              {t('receipt.autoPurchased', language)}
-            </span>
-          </div>
+          {/* Purchased badge (scans) / reminder note (re-adding from history) */}
+          {reviewSource === 'scan' ? (
+            <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-500/10 rounded-xl border border-green-100 dark:border-green-500/20">
+              <Check className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0" />
+              <span className="text-xs text-green-700 dark:text-green-400 font-medium">
+                {t('receipt.autoPurchased', language)}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-500/10 rounded-xl border border-blue-100 dark:border-blue-500/20">
+              <ShoppingBag className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+              <span className="text-xs text-blue-700 dark:text-blue-400 font-medium">
+                These items will be added to your list to buy again. They won't count as spending until you buy them.
+              </span>
+            </div>
+          )}
 
           {/* Duplicate warning */}
           {duplicateCount > 0 && (
@@ -799,8 +984,8 @@ export function ReceiptScanner() {
 
           {/* Select list */}
           <div>
-            <label className="block text-sm font-medium text-foreground/80 mb-1">Add to list</label>
-            <select value={selectedListId} onChange={e => setSelectedListId(e.target.value)}
+            <label htmlFor="receipt-target-list" className="block text-sm font-medium text-foreground/80 mb-1">Add to list</label>
+            <select id="receipt-target-list" value={selectedListId} onChange={e => setSelectedListId(e.target.value)}
               className="w-full px-3 py-2.5 rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary outline-none">
               {activeLists.map(list => (
                 <option key={list.id} value={list.id}>{list.icon} {list.name}</option>
@@ -832,6 +1017,9 @@ export function ReceiptScanner() {
                       : 'bg-muted/50 border-border/50 opacity-50'
                   }`}>
                   <button onClick={() => toggleItem(i)}
+                    role="checkbox"
+                    aria-checked={item.selected}
+                    aria-label={`Include ${item.name || 'item'}`}
                     className={`w-6 h-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${
                       item.selected ? 'bg-primary border-primary' : 'border-gray-300 dark:border-gray-600'
                     }`}>
@@ -840,7 +1028,7 @@ export function ReceiptScanner() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
                       <input value={item.name} onChange={e => updateScannedItem(i, 'name', e.target.value)}
-                        placeholder="Item name" className="font-medium text-sm w-full bg-transparent outline-none text-foreground" />
+                        placeholder="Item name" aria-label="Item name" className="font-medium text-sm w-full bg-transparent outline-none text-foreground" />
                       {item.isDuplicate && (
                         <span className="flex-shrink-0 px-1.5 py-0.5 text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 rounded">
                           {t('receipt.duplicate', language)}
@@ -857,8 +1045,10 @@ export function ReceiptScanner() {
                     <div className="flex items-center gap-2 mt-1">
                       <input type="number" value={item.quantity}
                         onChange={e => updateScannedItem(i, 'quantity', parseFloat(e.target.value) || 0)}
+                        aria-label={`Quantity of ${item.name || 'item'}`}
                         className="w-14 text-xs px-2 py-1 rounded-md bg-muted outline-none text-foreground" step="0.1" min="0" />
                       <select value={item.unit} onChange={e => updateScannedItem(i, 'unit', e.target.value)}
+                        aria-label={`Unit of ${item.name || 'item'}`}
                         className="text-xs px-2 py-1 rounded-md bg-muted outline-none text-foreground">
                         <option value="pieces">pieces</option>
                         <option value="kg">kg</option>
@@ -874,14 +1064,16 @@ export function ReceiptScanner() {
                   <div className="text-right flex-shrink-0 flex items-start gap-1">
                     <div>
                       <div className="flex items-center gap-1">
-                        <span className="text-xs text-muted-foreground">{'\u20B9'}</span>
+                        <span className="text-xs text-muted-foreground">{currencySymbol}</span>
                         <input type="number" value={item.price}
                           onChange={e => updateScannedItem(i, 'price', parseFloat(e.target.value) || 0)}
+                          aria-label={`Total price of ${item.name || 'item'}`}
+                          title="Line total for the whole quantity"
                           className="w-16 text-sm font-medium text-right px-1 py-1 rounded-md bg-muted outline-none text-foreground"
                           step="0.01" min="0" />
                       </div>
                     </div>
-                    <button onClick={() => removeItem(i)} className="p-1 text-muted-foreground hover:text-destructive transition-colors mt-0.5">
+                    <button onClick={() => removeItem(i)} aria-label={`Remove ${item.name || 'item'}`} className="p-1 text-muted-foreground hover:text-destructive transition-colors mt-0.5">
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -893,18 +1085,18 @@ export function ReceiptScanner() {
           {/* Auto-matched to active lists */}
           {matchedItems.length > 0 && (
             <div className="mt-4 rounded-xl bg-green-500/10 border border-green-500/20 p-4">
-              <p className="text-sm font-medium text-green-400 mb-2">
-                ✓ {matchedItems.length} item{matchedItems.length > 1 ? 's' : ''} matched to your active list
+              <p className="text-sm font-medium text-green-700 dark:text-green-400 mb-2">
+                ✓ {matchedItems.length} item{matchedItems.length > 1 ? 's' : ''} found on your list
               </p>
-              {matchedItems.map(m => (
-                <div key={m.itemId} className="flex items-center gap-2 text-sm text-white/70 py-1">
-                  <span className="text-green-400">✓</span>
-                  <span>{m.itemName}</span>
-                  <span className="text-white/40">→ {m.listName}</span>
-                  <span className="ml-auto text-xs text-white/30">{Math.round(m.confidence * 100)}% match</span>
+              {matchedItems.map((m, idx) => (
+                <div key={m?.itemId ?? idx} className="flex items-center gap-2 text-sm text-foreground/80 py-1">
+                  <span className="text-green-600 dark:text-green-400">✓</span>
+                  <span>{m?.itemName}</span>
+                  <span className="text-muted-foreground">→ {m?.listName}</span>
+                  <span className="ml-auto text-xs text-muted-foreground/70">{Math.round((Number(m?.confidence) || 0) * 100)}% match</span>
                 </div>
               ))}
-              <p className="text-xs text-white/40 mt-2">These items have been marked as purchased in your list.</p>
+              <p className="text-xs text-muted-foreground mt-2">These receipt items look like things already on your list.</p>
             </div>
           )}
 
@@ -921,26 +1113,26 @@ export function ReceiptScanner() {
               {receiptSubtotal != null && (
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">{t('receipt.subtotal', language)}</span>
-                  <span className="text-foreground">{'\u20B9'} {fmtMoney(receiptSubtotal)}</span>
+                  <span className="text-foreground">{fmtMoney(receiptSubtotal)}</span>
                 </div>
               )}
               {receiptTax != null && (
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">{t('receipt.tax', language)}</span>
-                  <span className="text-foreground">{'\u20B9'} {fmtMoney(receiptTax)}</span>
+                  <span className="text-foreground">{fmtMoney(receiptTax)}</span>
                 </div>
               )}
               {receiptTotal != null && (
                 <div className="flex items-center justify-between text-sm font-semibold border-t border-border/60 pt-1.5">
                   <span className="text-foreground">{t('receipt.receiptTotal', language)}</span>
-                  <span className="text-foreground">{'\u20B9'} {fmtMoney(receiptTotal)}</span>
+                  <span className="text-foreground">{fmtMoney(receiptTotal)}</span>
                 </div>
               )}
             </div>
           )}
 
           {/* Budget impact preview */}
-          {monthlyBudget != null && monthlyBudget > 0 && (() => {
+          {reviewSource === 'scan' && monthlyBudget != null && monthlyBudget > 0 && (() => {
             const amount = receiptTotal ?? selectedTotal;
             const pct = (amount / monthlyBudget) * 100;
             const over = amount > monthlyBudget;
@@ -952,9 +1144,9 @@ export function ReceiptScanner() {
                 <Wallet className="w-4 h-4 flex-shrink-0" />
                 <span className="text-xs font-medium">
                   {t('receipt.budgetImpact', language)
-                    .replace('{amount}', `${'\u20B9'}${fmtMoney(amount)}`)
+                    .replace('{amount}', fmtMoney(amount))
                     .replace('{pct}', pct.toFixed(0))
-                    .replace('{budget}', `${'\u20B9'}${fmtMoney(monthlyBudget)}`)}
+                    .replace('{budget}', fmtMoney(monthlyBudget))}
                 </span>
               </div>
             );
@@ -965,7 +1157,7 @@ export function ReceiptScanner() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-sm text-muted-foreground">{t('receipt.itemsTotal', language)} ({selectedCount})</span>
-                <p className="text-xl font-bold text-foreground">{'\u20B9'} {fmtMoney(selectedTotal)}</p>
+                <p className="text-xl font-bold text-foreground">{fmtMoney(selectedTotal)}</p>
                 {receiptTotal != null && Math.abs(receiptTotal - selectedTotal) > 1 && (
                   <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">{t('receipt.totalMismatch', language)}</p>
                 )}

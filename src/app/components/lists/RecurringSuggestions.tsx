@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { RefreshCw, Plus, Clock, AlertCircle, ChevronRight, X } from 'lucide-react';
 import { useData, type RecurringSuggestion } from '../../lib/DataContext';
-import { getLocalizedItemName } from '../../lib/i18n';
+import { getLocalizedItemName, t } from '../../lib/i18n';
 import { getItemIcon } from '../../lib/unitDetection';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
@@ -20,10 +20,6 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
 
   const visibleSuggestions = recurringSuggestions.filter(s => !dismissed.has(s.canonicalName));
 
-  if (visibleSuggestions.length === 0) return null;
-
-  const displaySuggestions = expanded ? visibleSuggestions : visibleSuggestions.slice(0, 5);
-
   const handleAdd = useCallback(async (suggestion: RecurringSuggestion) => {
     setAdding(suggestion.canonicalName);
     try {
@@ -35,7 +31,7 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
         category: suggestion.category as ItemCategory,
       });
       setDismissed(prev => new Set(prev).add(suggestion.canonicalName));
-      toast.success(`Added ${getLocalizedItemName(suggestion.canonicalName, language)}`);
+      toast.success(t('items.added_name', language).replace('{name}', getLocalizedItemName(suggestion.canonicalName, language)));
     } catch {
       // Error handled in context
     } finally {
@@ -47,15 +43,17 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
     setDismissed(prev => new Set(prev).add(name));
   }, []);
 
+  // All hooks must run before this early return (Rules of Hooks).
+  if (visibleSuggestions.length === 0) return null;
+
+  const displaySuggestions = expanded ? visibleSuggestions : visibleSuggestions.slice(0, 5);
+
   const formatInterval = (days: number) => {
-    if (days === 1) return 'daily';
-    if (days <= 6) return `every ${days} days`;
-    if (days === 7) return 'weekly';
-    if (days <= 13) return `every ${days} days`;
-    if (days === 14) return 'every 2 weeks';
-    if (days <= 29) return `every ${days} days`;
-    if (days === 30) return 'monthly';
-    return `every ${days} days`;
+    if (days === 1) return t('recurring.daily', language);
+    if (days === 7) return t('recurring.weekly', language);
+    if (days === 14) return t('recurring.every_2_weeks', language);
+    if (days === 30) return t('recurring.monthly', language);
+    return t('recurring.every_n_days', language).replace('{days}', String(days));
   };
 
   return (
@@ -64,7 +62,7 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-1.5">
           <RefreshCw className="w-3.5 h-3.5 text-amber-500" />
-          <span className="text-xs font-semibold text-foreground uppercase tracking-wide">Buy Again</span>
+          <span className="text-xs font-semibold text-foreground uppercase tracking-wide">{t('recurring.buy_again', language)}</span>
           <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">
             {visibleSuggestions.length}
           </span>
@@ -74,7 +72,9 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
             onClick={() => setExpanded(!expanded)}
             className="text-[10px] text-primary font-medium flex items-center gap-0.5 hover:text-primary-hover transition-colors"
           >
-            {expanded ? 'Show less' : `+${visibleSuggestions.length - 5} more`}
+            {expanded
+              ? t('recurring.show_less', language)
+              : t('recurring.more', language).replace('{count}', String(visibleSuggestions.length - 5))}
             <ChevronRight className={`w-3 h-3 transition-transform ${expanded ? 'rotate-90' : ''}`} />
           </button>
         )}
@@ -111,7 +111,7 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
                     {isOverdue ? (
                       <>
                         <AlertCircle className="w-2.5 h-2.5" />
-                        {suggestion.overdueDays}d overdue
+                        {t('recurring.overdue', language).replace('{days}', String(suggestion.overdueDays))}
                       </>
                     ) : (
                       <>
@@ -126,6 +126,7 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
                 <button
                   onClick={() => handleAdd(suggestion)}
                   disabled={isAdding}
+                  aria-label={t('recurring.add_aria', language).replace('{name}', displayName)}
                   className="w-6 h-6 rounded-lg bg-primary/10 dark:bg-primary/15 hover:bg-primary/20 flex items-center justify-center text-primary transition-colors flex-shrink-0 active:scale-90"
                 >
                   {isAdding ? (
@@ -138,6 +139,7 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
                 {/* Dismiss */}
                 <button
                   onClick={() => handleDismiss(suggestion.canonicalName)}
+                  aria-label={t('recurring.dismiss_aria', language).replace('{name}', displayName)}
                   className="w-5 h-5 rounded-md hover:bg-muted flex items-center justify-center text-muted-foreground/50 hover:text-muted-foreground transition-colors flex-shrink-0"
                 >
                   <X className="w-3 h-3" />

@@ -3,7 +3,7 @@ import { Drawer } from 'vaul';
 import { Check, Minus, Plus } from 'lucide-react';
 import { useData } from '../../lib/DataContext';
 import { getDictionaryEntry, getAllUnits } from '../../lib/unitDetection';
-import { getLocalizedUnit } from '../../lib/i18n';
+import { getLocalizedUnit, t } from '../../lib/i18n';
 import type { GroceryItem, SupportedLanguage } from '../../lib/types';
 import { toast } from 'sonner';
 
@@ -25,16 +25,16 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
   const dictEntry = getDictionaryEntry(item.canonical_name);
   const allowedUnits = dictEntry?.allowed_units || getAllUnits();
 
+  // Reset the form only when the sheet opens (or a different item is shown),
+  // so a realtime refresh of the item doesn't wipe what the user is typing.
   useEffect(() => {
+    if (!open) return;
     setQuantity(item.quantity);
     setUnit(item.unit);
-  }, [item.quantity, item.unit, open]);
-
-  useEffect(() => {
-    if (open) {
-      setTimeout(() => inputRef.current?.select(), 200);
-    }
-  }, [open]);
+    const timer = setTimeout(() => inputRef.current?.select(), 200);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, item.id]);
 
   const handleSave = async () => {
     if (quantity === item.quantity && unit === item.unit) {
@@ -44,10 +44,10 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
     setSaving(true);
     try {
       await updateItem(item.id, item.list_id, { quantity, unit });
-      toast.success('Updated');
+      toast.success(t('items.updated', language));
       onOpenChange(false);
     } catch {
-      toast.error('Failed to update');
+      // DataContext already showed an error toast; keep the sheet open so the user can retry.
     } finally {
       setSaving(false);
     }
@@ -67,13 +67,13 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
               <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
             </div>
 
-            <Drawer.Title className="sr-only">Edit Quantity and Unit</Drawer.Title>
+            <Drawer.Title className="sr-only">{t('items.edit_quantity', language)}</Drawer.Title>
 
             <div className="px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
               {/* Title */}
               <div className="flex items-center justify-between mb-5">
                 <h3 className="text-base font-semibold text-foreground">
-                  Edit Quantity
+                  {t('items.edit_quantity', language)}
                 </h3>
                 <span className="text-sm text-muted-foreground">{item.display_name}</span>
               </div>
@@ -82,6 +82,7 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
               <div className="flex items-center justify-center gap-4 mb-5">
                 <button
                   onClick={decrementQty}
+                  aria-label={t('items.decrease_quantity', language)}
                   className="w-11 h-11 rounded-full bg-muted hover:bg-muted/80 flex items-center justify-center transition-colors active:scale-95"
                 >
                   <Minus className="w-5 h-5 text-foreground" />
@@ -93,10 +94,12 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
                   onChange={e => setQuantity(Math.max(0.1, parseFloat(e.target.value) || 0.1))}
                   min="0.1"
                   step="0.1"
+                  aria-label={t('items.quantity', language)}
                   className="w-24 text-center text-2xl font-bold text-foreground border-b-2 border-primary outline-none bg-transparent py-1"
                 />
                 <button
                   onClick={incrementQty}
+                  aria-label={t('items.increase_quantity', language)}
                   className="w-11 h-11 rounded-full bg-muted hover:bg-muted/80 flex items-center justify-center transition-colors active:scale-95"
                 >
                   <Plus className="w-5 h-5 text-foreground" />
@@ -105,7 +108,7 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
 
               {/* Unit selector */}
               <div className="mb-5">
-                <label className="block text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">Unit</label>
+                <label className="block text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">{t('items.unit', language)}</label>
                 <div className="flex flex-wrap gap-2">
                   {allowedUnits.map(u => (
                     <button
@@ -130,7 +133,7 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
                 className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary-hover disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg shadow-primary/20 dark:shadow-primary/20 transition-all active:scale-[0.98]"
               >
                 <Check className="w-4 h-4" />
-                {saving ? 'Saving...' : 'Save Changes'}
+                {saving ? t('items.saving', language) : t('items.save_changes', language)}
               </button>
             </div>
           </div>

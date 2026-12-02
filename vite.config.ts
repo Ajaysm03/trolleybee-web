@@ -1,4 +1,5 @@
-import { defineConfig, Plugin } from 'vite'
+import { defineConfig, loadEnv, Plugin } from 'vite'
+import devServer from '@hono/vite-dev-server'
 import path from 'path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -16,9 +17,24 @@ function figmaAssetPlugin(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // Make server-side secrets from .env.local (DATABASE_URL, BETTER_AUTH_SECRET, …)
+  // available to the API while running `npm run dev`. On Vercel they come from
+  // the project's Environment Variables instead.
+  const env = loadEnv(mode, process.cwd(), '')
+  for (const [key, value] of Object.entries(env)) {
+    if (!key.startsWith('VITE_') && process.env[key] === undefined) process.env[key] = value
+  }
+
+  return {
   plugins: [
     figmaAssetPlugin(),
+    // Serve the API (server/app.ts) at /api/* during local development.
+    devServer({
+      entry: './server/dev-entry.ts',
+      injectClientScript: false,
+      exclude: [/^(?!\/api(\/|\?|$)).*/],
+    }),
     // The React and Tailwind plugins are both required for Make, even if
     // Tailwind is not being actively used – do not remove them
     react(),
@@ -29,7 +45,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff,woff2,ttf,svg,png,ico}'],
         // Don't cache API calls
-        navigateFallbackDenylist: [/^\/make-server-/],
+        navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
             // Cache Google Fonts
@@ -42,13 +58,21 @@ export default defineConfig({
       manifest: {
         name: 'TrolleyBee',
         short_name: 'TrolleyBee',
-        description: 'Smart family grocery lists',
-        theme_color: '#2D6A4F',
-        background_color: '#ffffff',
+        description: 'Smart family grocery lists in 6 Indian languages',
+        theme_color: '#327F39',
+        background_color: '#EDF0E7',
         display: 'standalone',
+        orientation: 'portrait',
         start_url: '/',
+        categories: ['shopping', 'food', 'productivity'],
         icons: [
-          { src: '/favicon.ico', sizes: '64x64', type: 'image/x-icon' },
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+        shortcuts: [
+          { name: 'My Lists', url: '/lists', description: 'Open grocery lists' },
+          { name: 'Scan Receipt', url: '/receipt', description: 'Scan a grocery receipt' },
         ],
       },
     }),
@@ -106,4 +130,5 @@ export default defineConfig({
       },
     },
   },
+}
 })

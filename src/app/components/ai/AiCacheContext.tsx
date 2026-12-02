@@ -1,23 +1,43 @@
-import React, { createContext, useContext, useCallback, useRef, useState, useEffect } from 'react';
-import { apiFetch } from '../../lib/supabase';
+import React, { createContext, useContext, useCallback, useRef, useState } from 'react';
+import { apiFetch, ApiError } from '../../lib/api';
+import { useAuth } from '../../lib/AuthContext';
+import { useLanguage } from '../../lib/LanguageContext';
 import type { SupportedLanguage } from '../../lib/types';
+
+/**
+ * Caches the AI Hub results (budget advisor, nutrition, expiry tracker).
+ *
+ * Every cached result is tied to a "scope": the signed-in user + the family
+ * + the language it was generated for. A result is only ever shown when its
+ * scope matches the current one, so switching family, language or account
+ * never shows somebody else's analysis.
+ */
 
 // Cache TTL: 7 days
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// How many scopes to remember per AI feature (e.g. a couple of families × languages)
+const MAX_ENTRIES_PER_TYPE = 6;
 
 const STORAGE_KEY = 'trolleybee_ai_cache';
+const STORAGE_VERSION = 2;
+
+type AiType = 'budget' | 'nutrition' | 'expiry';
 
 interface CacheEntry<T> {
   data: T;
   timestamp: number;
-  language: SupportedLanguage;
+  userId: string;
   familyGroupId: string;
+  language: SupportedLanguage;
 }
 
+type CacheBucket = Record<string, CacheEntry<any>>; // keyed by scope key
+
 interface AiCacheState {
-  budget: CacheEntry<any> | null;
-  nutrition: CacheEntry<any> | null;
-  expiry: CacheEntry<any> | null;
+  version: number;
+  budget: CacheBucket;
+  nutrition: CacheBucket;
+  expiry: CacheBucket;
 }
 
 interface AiCacheContextType {
@@ -36,33 +56,68 @@ interface AiCacheContextType {
   expiryLoading: boolean;
   expiryError: string | null;
   fetchExpiry: (familyGroupId: string, language: SupportedLanguage, force?: boolean) => Promise<any>;
-  // Cache status
-  getCacheAge: (type: 'budget' | 'nutrition' | 'expiry') => number | null;
-  isStale: (type: 'budget' | 'nutrition' | 'expiry') => boolean;
+  // Cache status (for the current user/family/language)
+  getCacheAge: (type: AiType) => number | null;
+  isStale: (type: AiType) => boolean;
 }
 
 const CACHE_CTX_KEY = '__trolleybee_ai_cache_ctx__';
 const AiCacheContext: React.Context<AiCacheContextType | null> =
   (globalThis as any)[CACHE_CTX_KEY] ??= createContext<AiCacheContextType | null>(null);
 
+const ENDPOINTS: Record<AiType, { path: string; failMessage: string }> = {
+  budget: { path: '/ai/budget-advisor', failMessage: 'Budget analysis failed' },
+  nutrition: { path: '/ai/nutrition-insights', failMessage: 'Nutrition analysis failed' },
+  expiry: { path: '/ai/expiry-tracker', failMessage: 'Expiry tracking failed' },
+};
+
+export const AI_QUOTA_MESSAGE = "Your family has used today's AI allowance. Please try again tomorrow.";
+
+function scopeKey(userId: string | undefined, familyGroupId: string | undefined, language: SupportedLanguage): string {
+  return `${userId ?? ''}|${familyGroupId ?? ''}|${language}`;
+}
+
 // ── localStorage helpers ──
+
+function emptyState(): AiCacheState {
+  return { version: STORAGE_VERSION, budget: {}, nutrition: {}, expiry: {} };
+}
+
+function pruneBucket(bucket: unknown): CacheBucket {
+  if (!bucket || typeof bucket !== 'object') return {};
+  const now = Date.now();
+  const out: CacheBucket = {};
+  for (const [key, entry] of Object.entries(bucket as Record<string, any>)) {
+    if (
+      entry &&
+      typeof entry.timestamp === 'number' &&
+      typeof entry.userId === 'string' &&
+      typeof entry.familyGroupId === 'string' &&
+      now - entry.timestamp < CACHE_TTL_MS &&
+      // The key must match the entry's own scope, otherwise ignore it.
+      key === scopeKey(entry.userId, entry.familyGroupId, entry.language)
+    ) {
+      out[key] = entry;
+    }
+  }
+  return out;
+}
 
 function loadFromStorage(): AiCacheState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { budget: null, nutrition: null, expiry: null };
-    const parsed = JSON.parse(raw) as AiCacheState;
-    // Prune entries older than TTL
-    const now = Date.now();
-    const prune = (entry: CacheEntry<any> | null) =>
-      entry && (now - entry.timestamp) < CACHE_TTL_MS ? entry : null;
+    if (!raw) return emptyState();
+    const parsed = JSON.parse(raw);
+    // Older cache formats were not scoped per user — throw them away.
+    if (!parsed || parsed.version !== STORAGE_VERSION) return emptyState();
     return {
-      budget: prune(parsed.budget),
-      nutrition: prune(parsed.nutrition),
-      expiry: prune(parsed.expiry),
+      version: STORAGE_VERSION,
+      budget: pruneBucket(parsed.budget),
+      nutrition: pruneBucket(parsed.nutrition),
+      expiry: pruneBucket(parsed.expiry),
     };
   } catch {
-    return { budget: null, nutrition: null, expiry: null };
+    return emptyState();
   }
 }
 
@@ -74,158 +129,142 @@ function saveToStorage(state: AiCacheState) {
   }
 }
 
+/** Keep only the newest MAX_ENTRIES_PER_TYPE entries in a bucket. */
+function trimBucket(bucket: CacheBucket): CacheBucket {
+  const entries = Object.entries(bucket).sort((a, b) => b[1].timestamp - a[1].timestamp);
+  return Object.fromEntries(entries.slice(0, MAX_ENTRIES_PER_TYPE));
+}
+
+function friendlyError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && err.status === 429) return AI_QUOTA_MESSAGE;
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
+/** A value that belongs to one scope; shown only while that scope is current. */
+interface Scoped<T> {
+  key: string;
+  value: T;
+}
+
 export function AiCacheProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const { language } = useLanguage();
+  const userId = user?.id;
+  const currentKey = scopeKey(userId, user?.family_group_id, language);
+
   // Restore persisted cache on mount
   const cacheRef = useRef<AiCacheState>(loadFromStorage());
+  // Latest request id per type, so late responses can't overwrite newer state.
+  const requestIdRef = useRef<Record<AiType, number>>({ budget: 0, nutrition: 0, expiry: 0 });
 
-  const [budgetData, setBudgetData] = useState<any | null>(cacheRef.current.budget?.data ?? null);
-  const [budgetLoading, setBudgetLoading] = useState(false);
-  const [budgetError, setBudgetError] = useState<string | null>(null);
+  const [data, setData] = useState<Record<AiType, Scoped<any> | null>>({ budget: null, nutrition: null, expiry: null });
+  const [loading, setLoading] = useState<Record<AiType, Scoped<boolean> | null>>({ budget: null, nutrition: null, expiry: null });
+  const [errors, setErrors] = useState<Record<AiType, Scoped<string> | null>>({ budget: null, nutrition: null, expiry: null });
 
-  const [nutritionData, setNutritionData] = useState<any | null>(cacheRef.current.nutrition?.data ?? null);
-  const [nutritionLoading, setNutritionLoading] = useState(false);
-  const [nutritionError, setNutritionError] = useState<string | null>(null);
-
-  const [expiryData, setExpiryData] = useState<any | null>(cacheRef.current.expiry?.data ?? null);
-  const [expiryLoading, setExpiryLoading] = useState(false);
-  const [expiryError, setExpiryError] = useState<string | null>(null);
-
-  const isCacheValid = useCallback((entry: CacheEntry<any> | null, familyGroupId: string, language: SupportedLanguage): boolean => {
-    if (!entry) return false;
-    if (entry.familyGroupId !== familyGroupId) return false;
-    if (entry.language !== language) return false;
-    return (Date.now() - entry.timestamp) < CACHE_TTL_MS;
+  const getCacheEntry = useCallback((type: AiType, key: string): CacheEntry<any> | null => {
+    const entry = cacheRef.current[type][key];
+    if (!entry) return null;
+    if (Date.now() - entry.timestamp >= CACHE_TTL_MS) return null;
+    return entry;
   }, []);
 
-  const getCacheAge = useCallback((type: 'budget' | 'nutrition' | 'expiry'): number | null => {
-    const entry = cacheRef.current[type];
+  const getCacheAge = useCallback((type: AiType): number | null => {
+    const entry = cacheRef.current[type][currentKey];
     if (!entry) return null;
     return Date.now() - entry.timestamp;
-  }, []);
+  }, [currentKey]);
 
-  const isStale = useCallback((type: 'budget' | 'nutrition' | 'expiry'): boolean => {
+  const isStale = useCallback((type: AiType): boolean => {
     const age = getCacheAge(type);
     if (age === null) return true;
     return age >= CACHE_TTL_MS;
   }, [getCacheAge]);
 
-  // Helper to persist after updating cache
-  const persistCache = useCallback(() => {
-    saveToStorage(cacheRef.current);
-  }, []);
+  const fetchType = useCallback(async (
+    type: AiType,
+    familyGroupId: string,
+    lang: SupportedLanguage,
+    force: boolean,
+  ) => {
+    if (!userId) throw new Error('Please sign in first');
+    const key = scopeKey(userId, familyGroupId, lang);
 
-  const fetchBudget = useCallback(async (familyGroupId: string, language: SupportedLanguage, force = false) => {
-    if (!force && isCacheValid(cacheRef.current.budget, familyGroupId, language)) {
-      const cached = cacheRef.current.budget!.data;
-      setBudgetData(cached);
-      setBudgetError(null);
-      return cached;
+    if (!force) {
+      const cached = getCacheEntry(type, key);
+      if (cached) {
+        setData(prev => ({ ...prev, [type]: { key, value: cached.data } }));
+        setErrors(prev => ({ ...prev, [type]: null }));
+        return cached.data;
+      }
     }
 
-    setBudgetLoading(true);
-    setBudgetError(null);
-    try {
-      const result = await apiFetch('/ai/budget-advisor', {
-        method: 'POST',
-        body: JSON.stringify({ familyGroupId, language }),
-      });
-      if (result.error) throw new Error(result.error);
+    const requestId = ++requestIdRef.current[type];
+    const isLatest = () => requestIdRef.current[type] === requestId;
 
-      cacheRef.current.budget = {
-        data: result,
-        timestamp: Date.now(),
-        language,
-        familyGroupId,
-      };
-      persistCache();
-      setBudgetData(result);
+    setLoading(prev => ({ ...prev, [type]: { key, value: true } }));
+    setErrors(prev => ({ ...prev, [type]: null }));
+    try {
+      const result = await apiFetch(ENDPOINTS[type].path, {
+        method: 'POST',
+        body: JSON.stringify({ familyGroupId, language: lang }),
+      });
+      if (!result || typeof result !== 'object') throw new Error(ENDPOINTS[type].failMessage);
+      if ((result as any).error) throw new Error(String((result as any).error));
+
+      // Always cache under the scope the request was made for.
+      cacheRef.current[type] = trimBucket({
+        ...cacheRef.current[type],
+        [key]: { data: result, timestamp: Date.now(), userId, familyGroupId, language: lang },
+      });
+      saveToStorage(cacheRef.current);
+
+      if (isLatest()) setData(prev => ({ ...prev, [type]: { key, value: result } }));
       return result;
-    } catch (err: any) {
-      const msg = err.message || 'Budget analysis failed';
-      setBudgetError(msg);
+    } catch (err) {
+      if (isLatest()) {
+        setErrors(prev => ({ ...prev, [type]: { key, value: friendlyError(err, ENDPOINTS[type].failMessage) } }));
+      }
       throw err;
     } finally {
-      setBudgetLoading(false);
+      if (isLatest()) setLoading(prev => ({ ...prev, [type]: null }));
     }
-  }, [isCacheValid, persistCache]);
+  }, [userId, getCacheEntry]);
 
-  const fetchNutrition = useCallback(async (familyGroupId: string, language: SupportedLanguage, force = false) => {
-    if (!force && isCacheValid(cacheRef.current.nutrition, familyGroupId, language)) {
-      const cached = cacheRef.current.nutrition!.data;
-      setNutritionData(cached);
-      setNutritionError(null);
-      return cached;
-    }
+  const fetchBudget = useCallback(
+    (familyGroupId: string, lang: SupportedLanguage, force = false) => fetchType('budget', familyGroupId, lang, force),
+    [fetchType],
+  );
+  const fetchNutrition = useCallback(
+    (familyGroupId: string, lang: SupportedLanguage, force = false) => fetchType('nutrition', familyGroupId, lang, force),
+    [fetchType],
+  );
+  const fetchExpiry = useCallback(
+    (familyGroupId: string, lang: SupportedLanguage, force = false) => fetchType('expiry', familyGroupId, lang, force),
+    [fetchType],
+  );
 
-    setNutritionLoading(true);
-    setNutritionError(null);
-    try {
-      const result = await apiFetch('/ai/nutrition-insights', {
-        method: 'POST',
-        body: JSON.stringify({ familyGroupId, language }),
-      });
-      if (result.error) throw new Error(result.error);
-
-      cacheRef.current.nutrition = {
-        data: result,
-        timestamp: Date.now(),
-        language,
-        familyGroupId,
-      };
-      persistCache();
-      setNutritionData(result);
-      return result;
-    } catch (err: any) {
-      const msg = err.message || 'Nutrition analysis failed';
-      setNutritionError(msg);
-      throw err;
-    } finally {
-      setNutritionLoading(false);
-    }
-  }, [isCacheValid, persistCache]);
-
-  const fetchExpiry = useCallback(async (familyGroupId: string, language: SupportedLanguage, force = false) => {
-    if (!force && isCacheValid(cacheRef.current.expiry, familyGroupId, language)) {
-      const cached = cacheRef.current.expiry!.data;
-      setExpiryData(cached);
-      setExpiryError(null);
-      return cached;
-    }
-
-    setExpiryLoading(true);
-    setExpiryError(null);
-    try {
-      const result = await apiFetch('/ai/expiry-tracker', {
-        method: 'POST',
-        body: JSON.stringify({ familyGroupId, language }),
-      });
-      if (result.error) throw new Error(result.error);
-
-      cacheRef.current.expiry = {
-        data: result,
-        timestamp: Date.now(),
-        language,
-        familyGroupId,
-      };
-      persistCache();
-      setExpiryData(result);
-      return result;
-    } catch (err: any) {
-      const msg = err.message || 'Expiry tracking failed';
-      setExpiryError(msg);
-      throw err;
-    } finally {
-      setExpiryLoading(false);
-    }
-  }, [isCacheValid, persistCache]);
+  // Only expose values that belong to the current user + family + language.
+  const pick = <T,>(scoped: Scoped<T> | null): T | null =>
+    scoped && scoped.key === currentKey ? scoped.value : null;
 
   return (
     <AiCacheContext.Provider
       value={{
-        budgetData, budgetLoading, budgetError, fetchBudget,
-        nutritionData, nutritionLoading, nutritionError, fetchNutrition,
-        expiryData, expiryLoading, expiryError, fetchExpiry,
-        getCacheAge, isStale,
+        budgetData: pick(data.budget),
+        budgetLoading: pick(loading.budget) ?? false,
+        budgetError: pick(errors.budget),
+        fetchBudget,
+        nutritionData: pick(data.nutrition),
+        nutritionLoading: pick(loading.nutrition) ?? false,
+        nutritionError: pick(errors.nutrition),
+        fetchNutrition,
+        expiryData: pick(data.expiry),
+        expiryLoading: pick(loading.expiry) ?? false,
+        expiryError: pick(errors.expiry),
+        fetchExpiry,
+        getCacheAge,
+        isStale,
       }}
     >
       {children}

@@ -4,6 +4,8 @@ import { t } from '../../lib/i18n';
 import type { SupportedLanguage } from '../../lib/types';
 import { motion } from 'motion/react';
 import { useAiCache } from './AiCacheContext';
+import { useCurrency } from '../../lib/currencyContext';
+import { formatCurrency } from '../../lib/formatCurrency';
 
 interface Props {
   familyGroupId?: string;
@@ -30,12 +32,15 @@ export function BudgetAdvisorCard({ familyGroupId, language }: Props) {
     getCacheAge,
   } = useAiCache();
 
-  // Auto-load cached data or fetch on mount
+  const { currency } = useCurrency();
+
+  // Load (from cache when possible) whenever the family or language changes.
+  // fetchBudget returns the cached result instantly if it is still fresh.
   useEffect(() => {
-    if (familyGroupId && !data && !loading) {
+    if (familyGroupId) {
       fetchBudget(familyGroupId, language).catch(() => {});
     }
-  }, [familyGroupId]);
+  }, [familyGroupId, language, fetchBudget]);
 
   const analyze = () => familyGroupId && fetchBudget(familyGroupId, language, true).catch(() => {});
 
@@ -113,6 +118,14 @@ export function BudgetAdvisorCard({ familyGroupId, language }: Props) {
 
   const cacheAge = getCacheAge('budget');
 
+  // AI output can be incomplete — fall back to safe defaults for every field.
+  const healthScore = Math.max(0, Math.min(100, Number(data?.summary?.health_score) || 0));
+  const headline: string = typeof data?.summary?.headline === 'string' ? data.summary.headline : '';
+  const currentMonth = Number(data?.spending?.currentMonth) || 0;
+  const lastMonth = Number(data?.spending?.lastMonth) || 0;
+  const budgetGoal = Number(data?.spending?.budget) || 0;
+  const tips: any[] = Array.isArray(data?.tips) ? data.tips : [];
+
   return (
     <div className="mt-3 space-y-4">
       {/* Cache Status */}
@@ -137,18 +150,18 @@ export function BudgetAdvisorCard({ familyGroupId, language }: Props) {
               <circle cx="18" cy="18" r="15.5" fill="none" stroke="currentColor" strokeWidth="3" className="text-muted/30" />
               <circle
                 cx="18" cy="18" r="15.5" fill="none" strokeWidth="3"
-                strokeDasharray={`${(data.summary.health_score / 100) * 97.4} 97.4`}
+                strokeDasharray={`${(healthScore / 100) * 97.4} 97.4`}
                 strokeLinecap="round"
-                style={{ stroke: data.summary.health_score >= 75 ? '#22c55e' : data.summary.health_score >= 50 ? '#f59e0b' : '#ef4444' }}
+                style={{ stroke: healthScore >= 75 ? '#22c55e' : healthScore >= 50 ? '#f59e0b' : '#ef4444' }}
               />
             </svg>
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className={`text-base sm:text-lg md:text-xl font-bold ${scoreColor(data.summary.health_score)}`}>{data.summary.health_score}</span>
+              <span className={`text-base sm:text-lg md:text-xl font-bold ${scoreColor(healthScore)}`}>{healthScore}</span>
             </div>
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-[11px] sm:text-xs text-muted-foreground mb-0.5">{t('ai.budget_score', language)}</p>
-            <p className="text-sm sm:text-base font-medium text-foreground leading-snug">{data.summary.headline}</p>
+            <p className="text-sm sm:text-base font-medium text-foreground leading-snug">{headline}</p>
             <div className={`flex items-center gap-1 mt-1 ${trendColor}`}>
               <TrendIcon className="w-3.5 h-3.5" />
               <span className="text-xs font-medium">{trendLabel}</span>
@@ -160,16 +173,16 @@ export function BudgetAdvisorCard({ familyGroupId, language }: Props) {
         <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
           <div className="bg-muted/30 rounded-xl p-2 sm:p-2.5 text-center">
             <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight">{t('ai.this_month', language)}</p>
-            <p className="text-xs sm:text-sm font-bold text-foreground mt-0.5">₹{data.spending.currentMonth.toLocaleString()}</p>
+            <p className="text-xs sm:text-sm font-bold text-foreground mt-0.5">{formatCurrency(currentMonth, currency)}</p>
           </div>
           <div className="bg-muted/30 rounded-xl p-2 sm:p-2.5 text-center">
             <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight">{t('ai.last_month', language)}</p>
-            <p className="text-xs sm:text-sm font-bold text-foreground mt-0.5">₹{data.spending.lastMonth.toLocaleString()}</p>
+            <p className="text-xs sm:text-sm font-bold text-foreground mt-0.5">{formatCurrency(lastMonth, currency)}</p>
           </div>
           <div className="bg-muted/30 rounded-xl p-2 sm:p-2.5 text-center">
             <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight">{t('ai.budget_goal', language)}</p>
             <p className="text-xs sm:text-sm font-bold text-foreground mt-0.5">
-              {data.spending.budget ? `₹${data.spending.budget.toLocaleString()}` : '—'}
+              {budgetGoal ? formatCurrency(budgetGoal, currency) : '—'}
             </p>
           </div>
         </div>
@@ -179,8 +192,9 @@ export function BudgetAdvisorCard({ familyGroupId, language }: Props) {
       <div>
         <h3 className="text-sm sm:text-base font-semibold text-foreground mb-2 px-1">{t('ai.tips', language)}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-          {data.tips.map((tip: any, idx: number) => {
-            const style = tipTypeStyles[tip.type] || tipTypeStyles.tip;
+          {tips.map((tip: any, idx: number) => {
+            if (!tip || typeof tip !== 'object') return null;
+            const style = tipTypeStyles[tip?.type] || tipTypeStyles.tip;
             return (
               <motion.div
                 key={idx}
@@ -189,15 +203,15 @@ export function BudgetAdvisorCard({ familyGroupId, language }: Props) {
                 transition={{ delay: idx * 0.08 }}
                 className={`${style.bg} border ${style.border} rounded-xl p-3 sm:p-3.5 flex gap-3`}
               >
-                <span className="text-xl flex-shrink-0 mt-0.5">{tip.icon}</span>
+                <span className="text-xl flex-shrink-0 mt-0.5">{tip?.icon ?? '💡'}</span>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-                    <p className="text-sm font-semibold text-foreground">{tip.title}</p>
-                    {tip.priority === 'high' && (
+                    <p className="text-sm font-semibold text-foreground">{tip?.title ?? ''}</p>
+                    {tip?.priority === 'high' && (
                       <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 font-medium">!</span>
                     )}
                   </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{tip.description}</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{tip?.description ?? ''}</p>
                 </div>
               </motion.div>
             );

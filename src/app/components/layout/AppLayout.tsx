@@ -7,6 +7,14 @@ import { LanguageProvider } from '../../lib/LanguageContext';
 import { BudgetAlertProvider } from '../analytics/BudgetAlertProvider';
 import { AiCacheProvider } from '../ai/AiCacheContext';
 import type { ThemePreference } from '../../lib/ThemeContext';
+import type { SupportedLanguage } from '../../lib/types';
+import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
+
+/** Keyboard shortcuts for every signed-in page (including the full-screen list view). */
+function GlobalShortcuts() {
+  useKeyboardShortcuts();
+  return null;
+}
 
 /**
  * Root layout for the authenticated app.
@@ -17,13 +25,14 @@ export function AppLayout() {
 
   const handleThemeChange = useCallback((pref: ThemePreference) => {
     if (user) {
-      updateUserProfile({ theme_preference: pref } as any);
+      // The theme is applied immediately; saving it to the profile is best-effort.
+      updateUserProfile({ theme_preference: pref }).catch(() => {});
     }
   }, [user, updateUserProfile]);
 
-  const handleLanguageChange = useCallback((lang: any) => {
+  const handleLanguageChange = useCallback((lang: SupportedLanguage) => {
     if (user) {
-      updateUserProfile({ language: lang });
+      updateUserProfile({ language: lang }).catch(() => {});
     }
   }, [user, updateUserProfile]);
 
@@ -39,6 +48,7 @@ export function AppLayout() {
         >
           <BudgetAlertProvider>
             <AiCacheProvider>
+              <GlobalShortcuts />
               <Outlet />
             </AiCacheProvider>
           </BudgetAlertProvider>

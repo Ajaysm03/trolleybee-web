@@ -189,6 +189,8 @@ export function OnboardingTutorial({ open, onComplete }: OnboardingTutorialProps
                   setDirection(i > step ? 1 : -1);
                   setStep(i);
                 }}
+                aria-label={`Go to step ${i + 1} of ${STEPS.length}`}
+                aria-current={i === step ? 'step' : undefined}
                 className={`h-1.5 rounded-full transition-all duration-300 ${
                   i === step
                     ? 'w-6 bg-primary'

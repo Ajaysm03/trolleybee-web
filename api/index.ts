@@ -1,0 +1,15 @@
+/**
+ * Vercel Function entry point. vercel.json sends every /api/* request here and
+ * the Hono app in server/app.ts routes it.
+ */
+import { handle } from 'hono/vercel';
+import { app } from '../server/app';
+
+const handler = handle(app);
+
+export const GET = handler;
+export const POST = handler;
+export const PUT = handler;
+export const PATCH = handler;
+export const DELETE = handler;
+export const OPTIONS = handler;

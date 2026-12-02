@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { Mic, MicOff, Loader2, Plus, RotateCcw, X, Check, Pencil, ChevronDown } from 'lucide-react';
 import { parseGroceryInput } from '../../lib/unitDetection';
 import { getLocalizedItemName, t, getLocalizedUnit } from '../../lib/i18n';
@@ -38,6 +38,9 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
   const [editedTranscript, setEditedTranscript] = useState('');
   const [removedIndices, setRemovedIndices] = useState<Set<number>>(new Set());
   const recognitionRef = useRef<any>(null);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const dismissTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const mountedRef = useRef(true);
   const editInputRef = useRef<HTMLInputElement>(null);
   const { addItems } = useData();
 
@@ -46,6 +49,27 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
   const backdropOpacity = useTransform(sheetY, [0, 300], [1, 0.2]);
   const dragStartYRef = useRef<number | null>(null);
   const isDraggingRef = useRef(false);
+
+  // On unmount: stop any recognition in progress and cancel pending timers, so
+  // late callbacks don't set state on an unmounted component or keep the mic on.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimeout(retryTimerRef.current);
+      clearTimeout(dismissTimerRef.current);
+      const recognition = recognitionRef.current;
+      recognitionRef.current = null;
+      if (recognition) {
+        // Detach handlers first so abort() doesn't trigger onerror/onend callbacks.
+        recognition.onstart = null;
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        try { recognition.abort(); } catch { /* already stopped */ }
+      }
+    };
+  }, []);
 
   const isSupported = typeof window !== 'undefined' &&
     ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
@@ -86,8 +110,8 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
       setParsedItems([]);
       setRemovedIndices(new Set());
     } catch (err) {
+      // DataContext already showed an error toast; keep the preview open to retry.
       console.error('Voice processing error:', err);
-      toast.error(t('voice.error', language));
     } finally {
       setIsProcessing(false);
     }
@@ -148,7 +172,8 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
     if (currentY > SWIPE_DISMISS_THRESHOLD) {
       // Animate out then dismiss
       animate(sheetY, 600, { duration: 0.2 });
-      setTimeout(dismissPreview, 200);
+      clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = setTimeout(dismissPreview, 200);
     } else {
       // Snap back
       animate(sheetY, 0, { type: 'spring', stiffness: 400, damping: 30 });
@@ -223,7 +248,10 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
 
   const retryListening = useCallback(() => {
     dismissPreview();
-    setTimeout(() => startListening(), 200);
+    clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = setTimeout(() => {
+      if (mountedRef.current) startListening();
+    }, 200);
   }, [dismissPreview, startListening]);
 
   const handleClick = () => {
@@ -245,7 +273,7 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
       <motion.button
         onClick={handleClick}
         disabled={isProcessing || !isSupported}
-        aria-label={isListening ? 'Stop voice input' : isProcessing ? 'Processing voice input' : 'Start voice input'}
+        aria-label={isListening ? t('voice.stop_aria', language) : isProcessing ? t('voice.processing', language) : t('voice.start_aria', language)}
         aria-pressed={isListening}
         className={`relative flex items-center justify-center rounded-full shadow-lg transition-all ${
           isListening
@@ -357,6 +385,7 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
                 </div>
                 <button
                   onClick={dismissPreview}
+                  aria-label={t('voice.close_aria', language)}
                   className="p-1.5 rounded-full hover:bg-muted transition-colors"
                 >
                   <X className="w-4 h-4 text-muted-foreground" />
@@ -377,10 +406,12 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
                         if (e.key === 'Escape') setEditingTranscript(false);
                       }}
                       autoFocus
+                      aria-label={t('voice.edit', language)}
                       className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                     />
                     <button
                       onClick={applyEditedTranscript}
+                      aria-label={t('voice.apply_aria', language)}
                       className="p-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover transition-colors"
                     >
                       <Check className="w-4 h-4" />
@@ -401,6 +432,7 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
                       }}
                       className="p-2 rounded-xl hover:bg-muted transition-colors flex-shrink-0 mt-0.5"
                       title={t('voice.edit', language)}
+                      aria-label={t('voice.edit', language)}
                     >
                       <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
                     </button>
@@ -449,6 +481,7 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
                             </div>
                             <button
                               onClick={() => toggleRemoveItem(index)}
+                              aria-label={(isRemoved ? t('voice.restore_aria', language) : t('voice.remove_aria', language)).replace('{name}', localizedName)}
                               className={`p-1.5 rounded-lg transition-colors flex-shrink-0 ${
                                 isRemoved
                                   ? 'hover:bg-green-50 dark:hover:bg-green-500/10 text-green-600 dark:text-green-400'

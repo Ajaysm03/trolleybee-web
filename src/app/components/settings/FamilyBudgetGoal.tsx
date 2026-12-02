@@ -4,11 +4,13 @@ import { Drawer } from 'vaul';
 import { useData } from '../../lib/DataContext';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
-import { apiFetch } from '../../lib/supabase';
+import { apiFetch } from '../../lib/api';
 import { t } from '../../lib/i18n';
 import { toast } from 'sonner';
 import { motion } from 'motion/react';
 import type { SupportedLanguage } from '../../lib/types';
+import { useCurrency } from '../../lib/currencyContext';
+import { useBudgetGoal } from '../analytics/BudgetAlertProvider';
 
 interface FamilyBudgetGoalProps {
   compact?: boolean;
@@ -19,6 +21,8 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
   const { user } = useAuth();
   const { family } = useData();
   const { language } = useLanguage();
+  const { currency, currencySymbol } = useCurrency();
+  const { setFamilyBudget: shareFamilyBudget } = useBudgetGoal();
   const [monthlyBudget, setMonthlyBudget] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [showSheet, setShowSheet] = useState(false);
@@ -27,21 +31,22 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
 
   const isAdmin = user?.role === 'admin';
 
-  const loadBudget = useCallback(async () => {
-    if (!family?.id) return;
-    try {
-      const data = await apiFetch(`/family/${family.id}/monthly-budget`);
-      setMonthlyBudget(data?.amount || null);
-    } catch (err) {
-      console.error('Load family monthly budget error:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [family?.id]);
-
   useEffect(() => {
-    loadBudget();
-  }, [loadBudget]);
+    const familyId = family?.id;
+    setMonthlyBudget(null);
+    if (!familyId) { setLoading(false); return; }
+    let cancelled = false; // ignore a late answer after switching family
+    setLoading(true);
+    apiFetch(`/family/${familyId}/monthly-budget`)
+      .then((data) => {
+        if (cancelled) return;
+        const amount = Number(data?.amount);
+        setMonthlyBudget(amount > 0 ? amount : null);
+      })
+      .catch((err) => console.error('Load family monthly budget error:', err))
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [family?.id]);
 
   const handleOpenSheet = () => {
     if (!isAdmin) {
@@ -61,7 +66,10 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
         method: 'PUT',
         body: JSON.stringify({ amount: val > 0 ? val : null, userId: user.id }),
       });
-      setMonthlyBudget(data.amount);
+      const saved = Number(data?.amount);
+      const amount = saved > 0 ? saved : (val > 0 ? val : null);
+      setMonthlyBudget(amount);
+      shareFamilyBudget(amount); // update alerts + analytics immediately
       setShowSheet(false);
       toast.success(t('budget.monthly_goal_saved', language));
     } catch (err: any) {
@@ -80,6 +88,7 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
         body: JSON.stringify({ amount: null, userId: user.id }),
       });
       setMonthlyBudget(null);
+      shareFamilyBudget(null);
       setShowSheet(false);
       toast.success(t('budget.monthly_goal_removed', language));
     } catch (err: any) {
@@ -94,7 +103,8 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
   const isOver = hasBudget && thisMonthSpent > monthlyBudget!;
   const isNear = hasBudget && !isOver && percentage >= 80;
 
-  const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  const fmt = (n: number) =>
+    new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n || 0);
 
   if (loading) return null;
 
@@ -115,7 +125,7 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
             </p>
             <p className="text-xs text-muted-foreground">
               {hasBudget
-                ? `${'\u20B9'} ${fmt(monthlyBudget!)} / ${t('analytics.this_month', language).toLowerCase()}`
+                ? `${fmt(monthlyBudget!)} / ${t('analytics.this_month', language).toLowerCase()}`
                 : t('budget.family_monthly_desc', language)
               }
             </p>
@@ -134,6 +144,7 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
           hasBudget={hasBudget}
           budgetInput={budgetInput}
           setBudgetInput={setBudgetInput}
+          currencySymbol={currencySymbol}
           saving={saving}
           onSave={handleSave}
           onRemove={handleRemove}
@@ -170,9 +181,9 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
           <>
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-sm font-medium text-foreground">
-                {'\u20B9'} {fmt(thisMonthSpent)}
+                {fmt(thisMonthSpent)}
                 <span className="text-muted-foreground font-normal">
-                  {' '}/ {'\u20B9'} {fmt(monthlyBudget!)}
+                  {' '}/ {fmt(monthlyBudget!)}
                 </span>
               </span>
               <span className={`text-sm font-bold ${
@@ -199,13 +210,15 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
               <div className="text-center p-2.5 bg-muted/50 rounded-xl">
                 <p className="text-xs text-muted-foreground">{t('budget.this_month_spending', language)}</p>
                 <p className={`text-sm font-bold ${isOver ? 'text-red-500' : 'text-foreground'}`}>
-                  {'\u20B9'} {fmt(thisMonthSpent)}
+                  {fmt(thisMonthSpent)}
                 </p>
               </div>
               <div className="text-center p-2.5 bg-muted/50 rounded-xl">
-                <p className="text-xs text-muted-foreground">{t('analytics.remaining', language)}</p>
+                <p className="text-xs text-muted-foreground">{isOver ? 'Over budget' : t('analytics.remaining', language)}</p>
                 <p className={`text-sm font-bold ${isOver ? 'text-red-500' : 'text-green-600 dark:text-green-400'}`}>
-                  {isOver ? '-' : ''}{'\u20B9'} {fmt(Math.abs(monthlyBudget! - thisMonthSpent))}
+                  {isOver
+                    ? `Over by ${fmt(thisMonthSpent - monthlyBudget!)}`
+                    : fmt(monthlyBudget! - thisMonthSpent)}
                 </p>
               </div>
             </div>
@@ -239,6 +252,7 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
         hasBudget={hasBudget}
         budgetInput={budgetInput}
         setBudgetInput={setBudgetInput}
+        currencySymbol={currencySymbol}
         saving={saving}
         onSave={handleSave}
         onRemove={handleRemove}
@@ -255,6 +269,7 @@ function BudgetGoalSheet({
   hasBudget,
   budgetInput,
   setBudgetInput,
+  currencySymbol,
   saving,
   onSave,
   onRemove,
@@ -265,6 +280,7 @@ function BudgetGoalSheet({
   hasBudget: boolean;
   budgetInput: string;
   setBudgetInput: (v: string) => void;
+  currencySymbol: string;
   saving: boolean;
   onSave: () => void;
   onRemove: () => void;
@@ -289,11 +305,16 @@ function BudgetGoalSheet({
               </p>
 
               <div className="relative mb-5">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
-                  {'\u20B9'}
+                <label htmlFor="family-monthly-budget-input" className="sr-only">
+                  {t('budget.family_monthly', language)} ({currencySymbol})
+                </label>
+                <span aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
+                  {currencySymbol}
                 </span>
                 <input
+                  id="family-monthly-budget-input"
                   type="number"
+                  inputMode="decimal"
                   value={budgetInput}
                   onChange={(e) => setBudgetInput(e.target.value)}
                   placeholder="0"
@@ -317,7 +338,7 @@ function BudgetGoalSheet({
                         : 'bg-muted text-muted-foreground hover:bg-muted/80'
                     }`}
                   >
-                    {'\u20B9'}{amount.toLocaleString('en-IN')}
+                    {currencySymbol}{amount.toLocaleString('en-IN')}
                   </button>
                 ))}
               </div>

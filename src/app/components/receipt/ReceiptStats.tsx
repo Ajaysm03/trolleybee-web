@@ -2,6 +2,25 @@ import React, { useMemo } from 'react';
 import { Wallet, Receipt, TrendingUp, Package, Store } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
+import { useCurrency } from '../../lib/currencyContext';
+
+/** YYYY-MM of a date in the user's LOCAL time zone. */
+function localMonthKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Which month a receipt belongs to: its printed receipt date (already a local
+ * YYYY-MM-DD), or — when missing — the local month it was saved in.
+ */
+function receiptMonth(r: { receipt_date?: string; created_at?: string }): string {
+  if (r.receipt_date && /^\d{4}-\d{2}/.test(r.receipt_date)) return r.receipt_date.slice(0, 7);
+  if (r.created_at) {
+    const d = new Date(r.created_at);
+    if (!isNaN(d.getTime())) return localMonthKey(d);
+  }
+  return '';
+}
 
 interface ReceiptHistoryRecord {
   id: string;
@@ -74,15 +93,12 @@ function getStoreColor(name: string): string {
 
 export function ReceiptStats({ receipts }: ReceiptStatsProps) {
   const { language } = useLanguage();
+  const { currency } = useCurrency();
 
   const stats = useMemo(() => {
-    const now = new Date();
-    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const currentMonth = localMonthKey(new Date());
 
-    const thisMonthReceipts = receipts.filter(r =>
-      (r.receipt_date || '').startsWith(currentMonth) ||
-      (r.created_at || '').startsWith(currentMonth)
-    );
+    const thisMonthReceipts = receipts.filter(r => receiptMonth(r) === currentMonth);
 
     const monthlyTotal = thisMonthReceipts.reduce((sum, r) => sum + (Number(r.total) || 0), 0);
     const avgPerTrip = thisMonthReceipts.length > 0
@@ -112,7 +128,7 @@ export function ReceiptStats({ receipts }: ReceiptStatsProps) {
   if (receipts.length === 0) return null;
 
   const formatCurrency = (n: number) =>
-    '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+    new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n || 0);
 
   const values: Record<string, number> = {
     monthlyTotal: stats.monthlyTotal,

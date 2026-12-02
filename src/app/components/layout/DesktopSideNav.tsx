@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react';
 import React from 'react';
 import { Home, BarChart2, ScanLine, Sparkles, Settings, Bell } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router';
@@ -10,7 +11,7 @@ type Tab = 'lists' | 'analytics' | 'receipt' | 'ai' | 'activity' | 'settings';
 type TabConfig = {
   id: Tab;
   path: string;
-  Icon: React.FC<React.SVGProps<SVGSVGElement> & { size?: number }>;
+  Icon: LucideIcon;
   shortcut?: string;
 };
 

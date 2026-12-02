@@ -1,11 +1,25 @@
+# TrolleyBee — web app
 
-  # TrolleyBee Grocery Management App
+Family grocery lists with receipt scanning, spending analytics and AI tips, in six
+languages (English, Malayalam, Hindi, Tamil, Telugu, Kannada).
 
-  This is a code bundle for TrolleyBee Grocery Management App. The original project is available at https://www.figma.com/design/X8bPdY6GPZdNJ76l8Vwfba/TrolleyBee-Grocery-Management-App.
+Original design: <https://www.figma.com/design/X8bPdY6GPZdNJ76l8Vwfba/TrolleyBee-Grocery-Management-App>
 
-  ## Running the code
+## Stack
 
-  Run `npm i` to install the dependencies.
+- **Website:** React 18 + Vite + Tailwind (`src/`)
+- **API:** Hono running as a Vercel Function at `/api/*` (`server/`, entry `api/index.ts`)
+- **Database:** Neon Postgres (`server/schema.sql`)
+- **Sign-in:** Better Auth — email/password, Google, password reset (`server/auth.ts`)
+- **Hosting:** Vercel
 
-  Run `npm run dev` to start the development server.
-  
+## Quick start
+
+```bash
+npm install
+cp .env.example .env.local   # fill in DATABASE_URL and BETTER_AUTH_SECRET
+npm run db:migrate
+npm run dev                  # http://localhost:5173
+```
+
+Full setup and deployment instructions: **[DEPLOYMENT.md](DEPLOYMENT.md)**.

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
-  TrendingUp, ShoppingBag, List, IndianRupee, Target, PieChart as PieChartIcon,
+  TrendingUp, ShoppingBag, List, Wallet, Target, PieChart as PieChartIcon,
 } from 'lucide-react';
 import { useData } from '../../lib/DataContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -15,6 +15,10 @@ import {
 } from 'recharts';
 import { FamilyBudgetGoal } from '../settings/FamilyBudgetGoal';
 import { BudgetReportExport } from './BudgetReportExport';
+import { useBudgetGoal } from './BudgetAlertProvider';
+import { useAuth } from '../../lib/AuthContext';
+import { useCurrency } from '../../lib/currencyContext';
+import { localMonthKey, purchaseMonth, itemSpend, monthLabel, round2 } from './budgetMath';
 
 const tooltipStyle = {
   borderRadius: '12px', border: '1px solid var(--border)',
@@ -62,38 +66,53 @@ function TopItemTick({ x, y, payload, data }: any) {
 
 export function AnalyticsPage() {
   const { lists, items, loadItems, family } = useData();
+  const { user } = useAuth();
   const { language } = useLanguage();
+  const { currency, currencySymbol } = useCurrency();
+  const { familyBudget } = useBudgetGoal();
+  const familyId = user?.family_group_id ?? null;
   const loadedRef = useRef<Set<string>>(new Set());
 
+  // Only the CURRENT family's lists (never another family's leftovers)
+  const familyLists = useMemo(
+    () => lists.filter(l => !familyId || !l.family_group_id || l.family_group_id === familyId),
+    [lists, familyId],
+  );
+
+  // New family → allow its lists to be loaded
+  useEffect(() => { loadedRef.current = new Set(); }, [familyId]);
+
   useEffect(() => {
-    lists.forEach(list => {
+    familyLists.forEach(list => {
       if (!items[list.id] && !loadedRef.current.has(list.id)) {
         loadedRef.current.add(list.id);
         loadItems(list.id);
       }
     });
-  }, [lists, items, loadItems]);
+  }, [familyLists, items, loadItems]);
 
   const analytics = useMemo(() => {
+    // Items of the current family's lists only. Spend = sum of price (line totals).
     const allItems: GroceryItem[] = [];
-    for (const listItems of Object.values(items)) allItems.push(...listItems);
+    for (const list of familyLists) allItems.push(...(items[list.id] || []));
 
     const purchasedItems = allItems.filter(i => i.is_purchased);
-    const totalSpent = purchasedItems.reduce((sum, i) => sum + ((i.price || 0) * (i.quantity || 1)), 0);
+    const totalSpent = purchasedItems.reduce((sum, i) => sum + itemSpend(i), 0);
 
-    // Monthly spending aggregation
+    // Monthly spending aggregation (local months)
     const monthlyMap: Record<string, number> = {};
     for (const item of purchasedItems) {
-      if (item.purchased_at && item.price) {
-        const month = item.purchased_at.substring(0, 7);
-        monthlyMap[month] = (monthlyMap[month] || 0) + (item.price * item.quantity);
+      const month = purchaseMonth(item);
+      const spend = itemSpend(item);
+      if (month && spend > 0) {
+        monthlyMap[month] = (monthlyMap[month] || 0) + spend;
       }
     }
     const monthlySpend = Object.entries(monthlyMap)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([month, amount]) => ({
-        month: new Date(month + '-01').toLocaleDateString('en', { month: 'short', year: '2-digit' }),
-        amount: Math.round(amount * 100) / 100,
+        month: monthLabel(month),
+        amount: round2(amount),
       }));
 
     // Most purchased items (track category for an emoji + the raw name for tooltips)
@@ -120,7 +139,7 @@ export function AnalyticsPage() {
 
     // ── Budget tracking ────────────────────────────────
     // Per-list budget data
-    const listsWithBudget = lists.filter(l => l.budget && l.budget > 0);
+    const listsWithBudget = familyLists.filter(l => l.budget && l.budget > 0);
     const totalBudget = listsWithBudget.reduce((s, l) => s + (l.budget || 0), 0);
     let overBudgetCount = 0;
     let totalSavings = 0;
@@ -128,7 +147,7 @@ export function AnalyticsPage() {
     const listBudgetData = listsWithBudget.map(list => {
       const listItems = items[list.id] || [];
       const purchased = listItems.filter(i => i.is_purchased);
-      const spent = purchased.reduce((sum, i) => sum + ((i.price || 0) * (i.quantity || 1)), 0);
+      const spent = purchased.reduce((sum, i) => sum + itemSpend(i), 0);
       const remaining = (list.budget || 0) - spent;
       const percentage = list.budget! > 0 ? Math.round((spent / list.budget!) * 100) : 0;
       const isOver = spent > (list.budget || 0);
@@ -154,7 +173,7 @@ export function AnalyticsPage() {
     const categoryMap: Record<string, number> = {};
     for (const item of purchasedItems) {
       const cat = item.category || 'other';
-      categoryMap[cat] = (categoryMap[cat] || 0) + ((item.price || 0) * (item.quantity || 1));
+      categoryMap[cat] = (categoryMap[cat] || 0) + itemSpend(item);
     }
     const categoryBreakdown = Object.entries(categoryMap)
       .filter(([, v]) => v > 0)
@@ -167,13 +186,11 @@ export function AnalyticsPage() {
       }));
 
     // ── This month spending (for family budget goal) ─
-    const currentMonth = new Date().toISOString().substring(0, 7);
-    const thisMonthSpent = purchasedItems.reduce((sum, item) => {
-      if (item.purchased_at && item.purchased_at.startsWith(currentMonth) && item.price) {
-        return sum + (item.price * item.quantity);
-      }
-      return sum;
-    }, 0);
+    // Local calendar month; archived lists are included (they're in familyLists)
+    const currentMonth = localMonthKey();
+    const thisMonthSpent = purchasedItems.reduce((sum, item) => (
+      purchaseMonth(item) === currentMonth ? sum + itemSpend(item) : sum
+    ), 0);
 
     // ── Budget vs Actual bar chart data ──
     const budgetVsActual = listBudgetData.slice(0, 8).map(l => ({
@@ -185,9 +202,9 @@ export function AnalyticsPage() {
     return {
       totalSpent,
       totalBought: purchasedItems.length,
-      totalLists: lists.length,
-      archivedLists: lists.filter(l => l.is_archived).length,
-      activeLists: lists.filter(l => !l.is_archived).length,
+      totalLists: familyLists.length,
+      archivedLists: familyLists.filter(l => l.is_archived).length,
+      activeLists: familyLists.filter(l => !l.is_archived).length,
       monthlySpend,
       topItems,
       avgSpend,
@@ -204,9 +221,11 @@ export function AnalyticsPage() {
       thisMonthSpent: Math.round(thisMonthSpent * 100) / 100,
       purchasedItems,
     };
-  }, [items, lists, language]);
+  }, [items, familyLists, language]);
 
-  const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  // Amount with the family's currency symbol, no decimals (e.g. "₹1,250")
+  const money = (n: number) =>
+    new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(Number(n) || 0);
 
   const StatCard = ({ icon, label, value, color, sub }: {
     icon: React.ReactNode; label: string; value: string; color: string; sub?: React.ReactNode;
@@ -248,9 +267,9 @@ export function AnalyticsPage() {
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-3 mb-8">
         <StatCard
-          icon={<IndianRupee className="w-5 h-5 text-green-600 dark:text-green-400" />}
+          icon={<Wallet className="w-5 h-5 text-green-600 dark:text-green-400" />}
           label={t('analytics.total_spent', language)}
-          value={analytics.totalSpent > 0 ? `₹ ${fmt(analytics.totalSpent)}` : '₹ 0'}
+          value={money(analytics.totalSpent)}
           color="bg-green-50 dark:bg-green-500/10"
         />
         <StatCard
@@ -300,6 +319,7 @@ export function AnalyticsPage() {
                 totalSavings={analytics.totalSavings}
                 listBreakdowns={analytics.listBudgetData}
                 thisMonthSpent={analytics.thisMonthSpent}
+                familyMonthlyBudget={familyBudget}
               />
             )}
           </div>
@@ -330,10 +350,10 @@ export function AnalyticsPage() {
             </div>
             <div className="flex justify-between mt-1">
               <span className="text-[10px] text-muted-foreground">
-                ₹ {fmt(analytics.listBudgetData.reduce((s, l) => s + l.spent, 0))} {t('analytics.spent', language).toLowerCase()}
+                {money(analytics.listBudgetData.reduce((s, l) => s + l.spent, 0))} {t('analytics.spent', language).toLowerCase()}
               </span>
               <span className="text-[10px] text-muted-foreground">
-                ₹ {fmt(analytics.totalBudget)} {t('analytics.budget', language).toLowerCase()}
+                {money(analytics.totalBudget)} {t('analytics.budget', language).toLowerCase()}
               </span>
             </div>
           </div>
@@ -344,11 +364,11 @@ export function AnalyticsPage() {
               <BarChart data={analytics.budgetVsActual} barGap={2}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} stroke="var(--muted-foreground)" />
-                <YAxis tick={{ fontSize: 10 }} stroke="var(--muted-foreground)" tickFormatter={v => `₹${v}`} />
+                <YAxis tick={{ fontSize: 10 }} stroke="var(--muted-foreground)" tickFormatter={v => `${currencySymbol}${v}`} />
                 <Tooltip
                   contentStyle={tooltipStyle}
                   formatter={(value: number, name: string) => [
-                    `₹ ${value.toLocaleString('en-IN')}`,
+                    money(value),
                     name === 'budget' ? t('analytics.budget', language) : t('analytics.spent', language),
                   ]}
                 />
@@ -392,8 +412,10 @@ export function AnalyticsPage() {
                       />
                     </div>
                     <div className="flex justify-between mt-0.5">
-                      <span className="text-[9px] text-muted-foreground">₹{fmt(list.spent)}</span>
-                      <span className="text-[9px] text-muted-foreground">₹{fmt(list.budget)}</span>
+                      <span className={`text-[9px] ${list.isOver ? 'text-red-500 font-semibold' : 'text-muted-foreground'}`}>
+                        {money(list.spent)}{list.isOver ? ` · over by ${money(list.spent - list.budget)}` : ''}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground">{money(list.budget)}</span>
                     </div>
                   </div>
                 </div>
@@ -435,7 +457,7 @@ export function AnalyticsPage() {
                 </Pie>
                 <Tooltip
                   contentStyle={tooltipStyle}
-                  formatter={(value: number) => [`₹ ${value.toLocaleString('en-IN')}`, t('analytics.spent', language)]}
+                  formatter={(value: number) => [money(value), t('analytics.spent', language)]}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -446,7 +468,7 @@ export function AnalyticsPage() {
               <div key={cat.name} className="flex items-center gap-2 text-xs">
                 <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: cat.color }} />
                 <span className="truncate text-muted-foreground">{cat.displayName}</span>
-                <span className="ml-auto font-medium text-foreground">₹{fmt(cat.value)}</span>
+                <span className="ml-auto font-medium text-foreground">{money(cat.value)}</span>
               </div>
             ))}
           </div>
@@ -467,10 +489,10 @@ export function AnalyticsPage() {
               <LineChart data={analytics.monthlySpend}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" />
-                <YAxis tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" tickFormatter={v => `₹${v}`} />
+                <YAxis tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" tickFormatter={v => `${currencySymbol}${v}`} />
                 <Tooltip
                   contentStyle={tooltipStyle}
-                  formatter={(value: number) => [`₹ ${value.toLocaleString('en-IN')}`, t('analytics.spent', language)]}
+                  formatter={(value: number) => [money(value), t('analytics.spent', language)]}
                 />
                 <Line
                   type="monotone"

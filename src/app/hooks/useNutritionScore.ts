@@ -22,8 +22,46 @@ const scoreLabels: Record<number, string> = {
   1: 'Avoid',
 };
 
-// Module-level cache — persists for the lifetime of the browser session
+const EMPTY_SCORE: NutritionScore = { score: null, label: '', color: '' };
+
+// Module-level cache — persists for the lifetime of the browser session.
+// "No data found" is cached too (as EMPTY_SCORE) so we don't re-query it.
 const nutritionCache = new Map<string, NutritionScore>();
+// Requests in flight, shared by every row showing the same item.
+const inFlight = new Map<string, Promise<NutritionScore>>();
+
+async function fetchNutrition(canonicalName: string, cacheKey: string): Promise<NutritionScore> {
+  try {
+    const searchTerm = encodeURIComponent(canonicalName.replace(/_/g, ' '));
+    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${searchTerm}&json=1&page_size=1`;
+    const res = await fetch(url);
+    // Server/network trouble: don't cache, a later mount may retry.
+    if (!res.ok) return EMPTY_SCORE;
+    const data = await res.json();
+
+    const product = data?.products?.[0];
+    if (!product) {
+      nutritionCache.set(cacheKey, EMPTY_SCORE);
+      return EMPTY_SCORE;
+    }
+
+    // Try Nutri-Score first, then fall back to nutrient estimation
+    const nutriScore = product.nutriscore_grade || product.nutrition_grade_fr;
+    let numScore: 1 | 2 | 3 | 4 | 5 | null = nutriScore ? nutriScoreToNumber(nutriScore) : null;
+    if (numScore === null) numScore = estimateScoreFromNutrients(product);
+
+    const scored: NutritionScore = numScore
+      ? { score: numScore, label: scoreLabels[numScore], color: scoreColors[numScore] }
+      : EMPTY_SCORE;
+    nutritionCache.set(cacheKey, scored);
+    return scored;
+  } catch {
+    // Nutrition data is non-critical
+    return EMPTY_SCORE;
+  } finally {
+    inFlight.delete(cacheKey);
+  }
+}
 
 function nutriScoreToNumber(grade: string): 1 | 2 | 3 | 4 | 5 | null {
   const g = grade?.toLowerCase();
@@ -64,62 +102,33 @@ function estimateScoreFromNutrients(product: any): 1 | 2 | 3 | 4 | 5 | null {
 }
 
 export function useNutritionScore(canonicalName: string): NutritionScore {
-  const [result, setResult] = useState<NutritionScore>({ score: null, label: '', color: '' });
+  const [result, setResult] = useState<NutritionScore>(EMPTY_SCORE);
 
   useEffect(() => {
-    if (!canonicalName) return;
-
-    const cacheKey = canonicalName.toLowerCase().trim();
-
-    // Return cached result immediately
-    if (nutritionCache.has(cacheKey)) {
-      setResult(nutritionCache.get(cacheKey)!);
+    const cacheKey = (canonicalName || '').toLowerCase().trim();
+    if (!cacheKey) {
+      setResult(EMPTY_SCORE);
       return;
     }
 
-    let cancelled = false;
-
-    async function fetchNutrition() {
-      try {
-        const searchTerm = encodeURIComponent(canonicalName.replace(/_/g, ' '));
-        const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${searchTerm}&json=1&page_size=1`;
-        const res = await fetch(url);
-        if (!res.ok) return;
-        const data = await res.json();
-
-        const product = data?.products?.[0];
-        if (!product) return;
-
-        let numScore: 1 | 2 | 3 | 4 | 5 | null = null;
-
-        // Try Nutri-Score first
-        const nutriScore = product.nutriscore_grade || product.nutrition_grade_fr;
-        if (nutriScore) {
-          numScore = nutriScoreToNumber(nutriScore);
-        }
-
-        // Fall back to nutrient estimation
-        if (numScore === null) {
-          numScore = estimateScoreFromNutrients(product);
-        }
-
-        const scored: NutritionScore = {
-          score: numScore,
-          label: numScore ? scoreLabels[numScore] : '',
-          color: numScore ? scoreColors[numScore] : '',
-        };
-
-        nutritionCache.set(cacheKey, scored);
-
-        if (!cancelled) {
-          setResult(scored);
-        }
-      } catch (err) {
-        // Silently fail — nutrition data is non-critical
-      }
+    const cached = nutritionCache.get(cacheKey);
+    if (cached) {
+      setResult(cached);
+      return;
     }
 
-    fetchNutrition();
+    // Different item and nothing cached yet: clear the previous item's score.
+    setResult(EMPTY_SCORE);
+
+    let cancelled = false;
+    let request = inFlight.get(cacheKey);
+    if (!request) {
+      request = fetchNutrition(canonicalName, cacheKey);
+      inFlight.set(cacheKey, request);
+    }
+    request.then(scored => {
+      if (!cancelled) setResult(scored);
+    });
     return () => { cancelled = true; };
   }, [canonicalName]);
 

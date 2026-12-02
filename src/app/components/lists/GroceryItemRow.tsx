@@ -1,6 +1,14 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { Check, MoreHorizontal, Pencil, Trash2, User, Clock } from 'lucide-react';
-import { getLocalizedItemName, getLocalizedUnit } from '../../lib/i18n';
+import {
+  getLocalizedItemName,
+  getLocalizedUnit,
+  hasLocalizedItemName,
+  isDictionaryItemName,
+  t,
+} from '../../lib/i18n';
+import { useCurrency } from '../../lib/currencyContext';
+import { formatCurrency } from '../../lib/formatCurrency';
 import type { GroceryItem, SupportedLanguage } from '../../lib/types';
 import { getItemIcon } from '../../lib/unitDetection';
 import { useData } from '../../lib/DataContext';
@@ -15,31 +23,55 @@ interface GroceryItemRowProps {
   onEdit?: (item: GroceryItem) => void;
 }
 
-function expiryBadge(expiresAt: string): { label: string; color: string } | null {
+function expiryBadge(expiresAt: string, language: SupportedLanguage): { label: string; color: string } | null {
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   const exp = new Date(expiresAt);
   exp.setHours(0, 0, 0, 0);
   const diffDays = Math.round((exp.getTime() - now.getTime()) / 86400000);
-  if (diffDays < 0) return { label: 'Expired', color: 'text-gray-500 border-gray-300 dark:border-gray-600' };
-  if (diffDays === 0) return { label: 'Today', color: 'text-red-600 border-red-300 dark:border-red-700' };
-  if (diffDays === 1) return { label: '1d left', color: 'text-red-600 border-red-300 dark:border-red-700' };
-  if (diffDays <= 3) return { label: `${diffDays}d left`, color: 'text-orange-600 border-orange-300 dark:border-orange-700' };
+  if (diffDays < 0) return { label: t('items.expired', language), color: 'text-gray-500 border-gray-300 dark:border-gray-600' };
+  if (diffDays === 0) return { label: t('items.expires_today', language), color: 'text-red-600 border-red-300 dark:border-red-700' };
+  if (diffDays <= 3) {
+    return {
+      label: t('items.days_left', language).replace('{days}', String(diffDays)),
+      color: diffDays === 1 ? 'text-red-600 border-red-300 dark:border-red-700' : 'text-orange-600 border-orange-300 dark:border-orange-700',
+    };
+  }
   return null;
 }
 
-function timeAgo(dateStr: string): string {
+function timeAgo(dateStr: string, language: SupportedLanguage): string {
   const now = Date.now();
   const then = new Date(dateStr).getTime();
   const diff = now - then;
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return t('time.just_now', language);
+  if (mins < 60) return t('time.minutes_ago', language).replace('{n}', String(mins));
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return t('time.hours_ago', language).replace('{n}', String(hrs));
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return t('time.days_ago', language).replace('{n}', String(days));
   return new Date(dateStr).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/**
+ * Pick the name to show for an item, in order of preference:
+ * 1. a server-provided translation for the viewer's language
+ * 2. the item's display_name, if the user renamed it (differs from the canonical/dictionary name)
+ * 3. the dictionary's localized name, when the dictionary knows this item
+ * 4. the item's display_name
+ */
+function resolveDisplayName(item: GroceryItem, language: SupportedLanguage): string {
+  const translated = (item as GroceryItem & { display_name_translations?: Partial<Record<SupportedLanguage, string>> })
+    .display_name_translations?.[language];
+  if (translated) return translated;
+  if (item.display_name && !isDictionaryItemName(item.canonical_name, item.display_name)) {
+    return item.display_name;
+  }
+  if (hasLocalizedItemName(item.canonical_name)) {
+    return getLocalizedItemName(item.canonical_name, language);
+  }
+  return item.display_name || item.canonical_name;
 }
 
 const SWIPE_THRESHOLD = 80;
@@ -48,6 +80,7 @@ const MAX_SWIPE = 120;
 export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowProps>(
   function GroceryItemRow({ item, language, onEdit }, ref) {
     const { togglePurchased, deleteItem, getMemberName } = useData();
+    const { currency } = useCurrency();
     const [showMenu, setShowMenu] = useState(false);
     const [showInlineEdit, setShowInlineEdit] = useState(false);
     const [showFullEdit, setShowFullEdit] = useState(false);
@@ -62,10 +95,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
     const swipeDirection = useRef<'left' | 'right' | null>(null);
     const menuRef = useRef<HTMLDivElement>(null);
 
-    const displayName =
-      (item as any).display_name_translations?.[language] ??
-      getLocalizedItemName(item.canonical_name, language) ??
-      item.display_name;
+    const displayName = resolveDisplayName(item, language);
     const displayUnit = getLocalizedUnit(item.unit, language);
     const categoryIcon = getItemIcon(item.canonical_name, item.display_name, item.category) || '📦';
 
@@ -74,7 +104,8 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
     const resolvedPurchaserName = item.purchased_by ? getMemberName(item.purchased_by) : item.purchased_by_name || '';
 
     const handleToggle = useCallback(() => {
-      togglePurchased(item.id, item.list_id);
+      // DataContext shows its own error toast on failure.
+      togglePurchased(item.id, item.list_id).catch(() => {});
     }, [item.id, item.list_id, togglePurchased]);
 
     const handleDelete = useCallback(() => {
@@ -82,9 +113,13 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
       setShowMenu(false);
     }, []);
 
-    const confirmDelete = useCallback(() => {
-      deleteItem(item.id, item.list_id);
+    const confirmDelete = useCallback(async () => {
       setShowDeleteConfirm(false);
+      try {
+        await deleteItem(item.id, item.list_id);
+      } catch {
+        // DataContext already showed an error toast.
+      }
     }, [item.id, item.list_id, deleteItem]);
 
     const handleOpenFullEdit = useCallback(() => {
@@ -181,7 +216,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                 swipeRightX > SWIPE_THRESHOLD ? 'text-primary' : 'text-muted-foreground'
               }`}>
                 <Pencil className="w-4 h-4" />
-                {swipeRightX > SWIPE_THRESHOLD ? 'Edit' : ''}
+                {swipeRightX > SWIPE_THRESHOLD ? t('voice.edit', language) : ''}
               </div>
             </div>
           )}
@@ -194,7 +229,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               <div className={`flex items-center gap-1.5 text-sm font-medium transition-colors ${
                 swipeX > SWIPE_THRESHOLD ? 'text-red-500' : 'text-muted-foreground'
               }`}>
-                {swipeX > SWIPE_THRESHOLD ? 'Delete' : ''}
+                {swipeX > SWIPE_THRESHOLD ? t('common.delete', language) : ''}
                 <Trash2 className="w-4 h-4" />
               </div>
             </div>
@@ -231,6 +266,8 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
             {/* Check button */}
             <motion.button
               onClick={handleToggle}
+              aria-pressed={isPurchased}
+              aria-label={(isPurchased ? t('items.mark_not_purchased', language) : t('items.mark_purchased', language)).replace('{name}', displayName)}
               className={`flex-shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all ${
                 isPurchased
                   ? 'bg-green-500 border-green-500'
@@ -266,7 +303,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                   <NutritionBadge canonicalName={item.canonical_name} />
                 )}
                 {isPurchased && item.expires_at && (() => {
-                  const badge = expiryBadge(item.expires_at);
+                  const badge = expiryBadge(item.expires_at, language);
                   if (!badge) return null;
                   return (
                     <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${badge.color}`}>
@@ -280,6 +317,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               <div className="flex items-center gap-2 mt-0.5">
                 <button
                   onClick={handleQuantityTap}
+                  aria-label={t('items.edit_quantity_of', language).replace('{name}', displayName)}
                   className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-md transition-colors ${
                     isPurchased
                       ? 'text-muted-foreground'
@@ -293,7 +331,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                   <span className="text-xs text-muted-foreground">| {item.brand}</span>
                 )}
                 {item.price != null && item.price > 0 && (
-                  <span className="text-xs text-green-600 dark:text-green-400 font-semibold">₹ {item.price.toLocaleString('en-IN')}</span>
+                  <span className="text-xs text-green-600 dark:text-green-400 font-semibold">{formatCurrency(item.price, currency)}</span>
                 )}
               </div>
 
@@ -306,7 +344,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                     {item.created_at && (
                       <>
                         <Clock className="w-2.5 h-2.5 ml-1" />
-                        {timeAgo(item.created_at)}
+                        {timeAgo(item.created_at, language)}
                       </>
                     )}
                   </span>
@@ -316,7 +354,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                     <Check className="w-2.5 h-2.5" />
                     {resolvedPurchaserName}
                     {item.purchased_at && (
-                      <span className="ml-0.5">{timeAgo(item.purchased_at)}</span>
+                      <span className="ml-0.5">{timeAgo(item.purchased_at, language)}</span>
                     )}
                   </span>
                 )}
@@ -326,7 +364,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
             {/* Notes indicator */}
             {item.notes && (
               <span className="text-[10px] text-primary bg-primary/10 dark:bg-primary/10 px-2 py-0.5 rounded-full flex-shrink-0 font-medium">
-                Note
+                {t('items.note_badge', language)}
               </span>
             )}
 
@@ -334,10 +372,14 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
             <div className="relative flex-shrink-0" ref={menuRef}>
               <button
                 onClick={() => setShowMenu(!showMenu)}
-                aria-label="Item options"
+                aria-label={t('items.options', language).replace('{name}', displayName)}
                 aria-expanded={showMenu}
                 aria-haspopup="menu"
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted opacity-0 group-hover:opacity-100 transition-all sm:opacity-100"
+                // Always visible on phones/touch screens and on keyboard focus; on
+                // wide mouse-driven screens it fades in when the row is hovered/focused.
+                className={`p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all opacity-100 focus-visible:opacity-100 ${
+                  showMenu ? '' : 'sm:pointer-fine:[.group:not(:hover):not(:focus-within)_&]:opacity-0'
+                }`}
               >
                 <MoreHorizontal className="w-4 h-4" />
               </button>
@@ -355,13 +397,13 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                       onClick={handleOpenFullEdit}
                       className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted"
                     >
-                      <Pencil className="w-4 h-4" /> Edit
+                      <Pencil className="w-4 h-4" /> {t('voice.edit', language)}
                     </button>
                     <button
                       onClick={handleDelete}
                       className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
                     >
-                      <Trash2 className="w-4 h-4" /> Delete
+                      <Trash2 className="w-4 h-4" /> {t('common.delete', language)}
                     </button>
                   </motion.div>
                 )}
@@ -381,18 +423,18 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
             >
               <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-500/10 rounded-xl border border-red-100 dark:border-red-500/20">
                 <Trash2 className="w-4 h-4 text-red-500 flex-shrink-0" />
-                <span className="text-sm text-red-700 dark:text-red-400 flex-1">Delete {displayName}?</span>
+                <span className="text-sm text-red-700 dark:text-red-400 flex-1">{t('items.delete_confirm', language).replace('{name}', displayName)}</span>
                 <button
                   onClick={() => setShowDeleteConfirm(false)}
                   className="px-3 py-1 text-xs font-medium text-muted-foreground hover:bg-card rounded-lg transition-colors"
                 >
-                  Cancel
+                  {t('common.cancel', language)}
                 </button>
                 <button
                   onClick={confirmDelete}
                   className="px-3 py-1 text-xs font-medium text-white bg-red-500 hover:bg-red-600 rounded-lg transition-colors"
                 >
-                  Delete
+                  {t('common.delete', language)}
                 </button>
               </div>
             </motion.div>

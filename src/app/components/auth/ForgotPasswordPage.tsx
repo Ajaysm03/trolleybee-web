@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { supabase } from '../../lib/supabase';
+import { authClient } from '../../lib/api';
 import { t } from '../../lib/i18n';
 import { Mail, ArrowLeft, Loader2, CheckCircle2 } from 'lucide-react';
 import trolleyBeeLogo from 'figma:asset/b6430b3fab5e6241c0b16cd1d758c1cb8ef14200.png';
@@ -20,10 +20,12 @@ export function ForgotPasswordPage() {
     }
     setSubmitting(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/login`,
+      // The email links to /reset-password, where the user picks a new password.
+      const { error } = await authClient.requestPasswordReset({
+        email,
+        redirectTo: `${window.location.origin}/reset-password`,
       });
-      if (error) throw error;
+      if (error) throw new Error(error.status === 429 ? 'Too many requests. Please wait a minute.' : error.message);
       setSent(true);
       toast.success(t('auth.reset_email_sent'));
     } catch (err: any) {
@@ -83,12 +85,13 @@ export function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-foreground/80 mb-1">
+                <label htmlFor="reset-email" className="block text-sm font-medium text-foreground/80 mb-1">
                   {t('auth.email')}
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                   <input
+                    id="reset-email"
                     type="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}

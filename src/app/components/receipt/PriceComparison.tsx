@@ -14,6 +14,27 @@ interface ReceiptHistoryRecord {
   created_at: string;
 }
 
+/**
+ * Units are converted to a base unit so prices compare fairly:
+ * g → kg, ml → l, dozen → pieces. Only items in the same base unit are
+ * compared with each other (₹/kg is never compared with ₹/piece).
+ */
+const UNIT_TO_BASE: Record<string, { base: string; factor: number }> = {
+  kg: { base: 'kg', factor: 1 }, kgs: { base: 'kg', factor: 1 }, kilogram: { base: 'kg', factor: 1 },
+  g: { base: 'kg', factor: 0.001 }, gm: { base: 'kg', factor: 0.001 }, gms: { base: 'kg', factor: 0.001 }, gram: { base: 'kg', factor: 0.001 }, grams: { base: 'kg', factor: 0.001 },
+  l: { base: 'l', factor: 1 }, liter: { base: 'l', factor: 1 }, litre: { base: 'l', factor: 1 }, liters: { base: 'l', factor: 1 }, ltr: { base: 'l', factor: 1 },
+  ml: { base: 'l', factor: 0.001 },
+  pieces: { base: 'piece', factor: 1 }, piece: { base: 'piece', factor: 1 }, pcs: { base: 'piece', factor: 1 }, pc: { base: 'piece', factor: 1 },
+  dozen: { base: 'piece', factor: 12 },
+  pack: { base: 'pack', factor: 1 }, packs: { base: 'pack', factor: 1 }, packet: { base: 'pack', factor: 1 },
+  bundle: { base: 'bundle', factor: 1 }, bundles: { base: 'bundle', factor: 1 },
+};
+
+function toBaseUnit(unit: string | undefined): { base: string; factor: number } {
+  const key = (unit || 'pieces').toLowerCase().trim();
+  return UNIT_TO_BASE[key] ?? { base: key, factor: 1 };
+}
+
 interface PricePoint {
   store: string;
   date: string;
@@ -21,10 +42,13 @@ interface PricePoint {
   quantity: number;
   unit: string;
   unitPrice: number;
+  /** Base unit the unitPrice is expressed in (kg, l, piece, pack…) */
+  baseUnit: string;
 }
 
 interface ItemPriceData {
   name: string;
+  baseUnit: string;
   pricePoints: PricePoint[];
   avgPrice: number;
   minPrice: number;
@@ -55,8 +79,12 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
         if (!key) continue;
         if (!map[key]) map[key] = [];
         const qty = Number(item.quantity) || 1;
+        // price is the line total for the whole quantity
         const price = Number(item.price) || 0;
-        const unitPrice = qty > 0 ? price / qty : price;
+        if (price <= 0) continue;
+        const { base, factor } = toBaseUnit(item.unit);
+        const baseQty = qty * factor;
+        const unitPrice = baseQty > 0 ? price / baseQty : price;
         map[key].push({
           store: receipt.store_name || 'Unknown',
           date: receipt.receipt_date || '',
@@ -64,13 +92,19 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
           quantity: qty,
           unit: item.unit || 'pieces',
           unitPrice,
+          baseUnit: base,
         });
       }
     }
 
     // Only keep items with 2+ price points
     const result: ItemPriceData[] = [];
-    for (const [name, points] of Object.entries(map)) {
+    for (const [name, allPoints] of Object.entries(map)) {
+      // Compare only purchases in compatible units: use the most common base unit
+      const unitCounts: Record<string, number> = {};
+      for (const p of allPoints) unitCounts[p.baseUnit] = (unitCounts[p.baseUnit] || 0) + 1;
+      const baseUnit = Object.entries(unitCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'piece';
+      const points = allPoints.filter(p => p.baseUnit === baseUnit);
       if (points.length < 2) continue;
 
       points.sort((a, b) => a.date.localeCompare(b.date));
@@ -102,7 +136,8 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
         Math.abs(diff) < avg * 0.05 ? 'stable' : diff > 0 ? 'up' : 'down';
 
       result.push({
-        name: points[0].store ? name : name,
+        name,
+        baseUnit,
         pricePoints: points,
         avgPrice: avg,
         minPrice: min,
@@ -138,9 +173,14 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
     return <Minus className="w-3.5 h-3.5 text-muted-foreground" />;
   };
 
+  const formatPerUnit = (n: number, baseUnit: string) => `${formatPrice(n)}/${baseUnit}`;
+
   const formatDate = (dateStr: string) => {
     try {
-      return new Date(dateStr).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || '');
+      const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
     } catch {
       return dateStr;
     }
@@ -150,6 +190,7 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
     <div className="mt-6">
       <button
         onClick={() => setExpanded(!expanded)}
+        aria-expanded={expanded}
         className="w-full flex items-center gap-2 mb-3"
       >
         <BarChart3 className="w-4 h-4 text-primary" />
@@ -174,6 +215,7 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder={t('receipt.searchItems', language)}
+                aria-label={t('receipt.searchItems', language)}
                 className="w-full pl-8 pr-3 py-2 text-sm rounded-xl border border-border bg-input-background text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-primary"
               />
             </div>
@@ -202,7 +244,7 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <span className="text-xs text-muted-foreground">
-                            {formatPrice(item.minPrice)} - {formatPrice(item.maxPrice)}
+                            {formatPrice(item.minPrice)} - {formatPerUnit(item.maxPrice, item.baseUnit)}
                           </span>
                         </div>
                       </div>
@@ -226,7 +268,7 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
                           <div className="mx-2 mt-1 mb-2 bg-muted/30 rounded-lg p-3 space-y-2">
                             {/* Summary bar */}
                             <div className="flex items-center justify-between text-xs text-muted-foreground">
-                              <span>{t('receipt.avgPrice', language)}: <span className="text-foreground font-medium">{formatPrice(selectedData.avgPrice)}</span></span>
+                              <span>{t('receipt.avgPrice', language)}: <span className="text-foreground font-medium">{formatPerUnit(selectedData.avgPrice, selectedData.baseUnit)}</span></span>
                               <span>{t('receipt.bestAt', language)}: <span className="text-foreground font-medium">{selectedData.bestStore}</span></span>
                             </div>
 
@@ -249,7 +291,7 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
                                         style={{ width: `${width}%` }}
                                       />
                                       <span className="absolute right-2 top-0.5 text-[10px] font-medium text-foreground">
-                                        {formatPrice(p.unitPrice)}
+                                        {formatPerUnit(p.unitPrice, p.baseUnit)}
                                       </span>
                                     </div>
                                     <span className="w-20 text-muted-foreground truncate flex-shrink-0 text-right">{p.store}</span>

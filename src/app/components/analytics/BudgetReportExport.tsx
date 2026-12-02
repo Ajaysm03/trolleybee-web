@@ -1,10 +1,19 @@
-import React, { useRef, useState, useCallback } from 'react';
+import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { Download, Share2, X, Loader2 } from 'lucide-react';
 import html2canvas from 'html2canvas-pro';
 import { motion, AnimatePresence } from 'motion/react';
 import { t } from '../../lib/i18n';
 import { toast } from 'sonner';
 import type { SupportedLanguage } from '../../lib/types';
+import { useCurrency } from '../../lib/currencyContext';
+import { localDateKey } from './budgetMath';
+
+/** iPhone/iPad Safari: navigator.share() only works if called right inside the tap. */
+function isIOS(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && (navigator as any).maxTouchPoints > 1);
+}
 
 interface BudgetListBreakdown {
   id: string;
@@ -44,9 +53,18 @@ export function BudgetReportExport({
 }: BudgetReportExportProps) {
   const [showModal, setShowModal] = useState(false);
   const [generating, setGenerating] = useState(false);
+  // Image made in advance when the modal opens, so Share can run instantly
+  const [preparedBlob, setPreparedBlob] = useState<Blob | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
+  const { currency } = useCurrency();
 
-  const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  const fmt = (n: number) =>
+    new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n || 0);
+
+  const isOverall = totalSpent > totalBudget;
+  const hasFamilyGoal = familyMonthlyBudget != null && familyMonthlyBudget > 0;
+  const familySpent = thisMonthSpent || 0;
+  const familyOver = hasFamilyGoal && familySpent > familyMonthlyBudget!;
 
   // Force light-theme CSS variables on the captured report div so html2canvas
   // renders correctly regardless of the app's current dark/light theme.
@@ -66,7 +84,7 @@ export function BudgetReportExport({
   const now = new Date();
   const dateStr = now.toLocaleDateString('en', { month: 'long', year: 'numeric', day: 'numeric' });
 
-  const generateImage = useCallback(async (): Promise<Blob | null> => {
+  const generateImage = useCallback(async (quiet = false): Promise<Blob | null> => {
     if (!reportRef.current) return null;
     setGenerating(true);
     try {
@@ -81,45 +99,78 @@ export function BudgetReportExport({
       });
     } catch (err) {
       console.error('Report generation error:', err);
-      toast.error('Failed to generate report');
+      if (!quiet) toast.error('Failed to generate report');
       return null;
     } finally {
       setGenerating(false);
     }
   }, []);
 
-  const handleDownload = async () => {
-    const blob = await generateImage();
-    if (!blob) return;
+  // Prepare the image as soon as the modal is open (after its open animation),
+  // and again if the numbers change while it's open.
+  useEffect(() => {
+    if (!showModal) { setPreparedBlob(null); return; }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const blob = await generateImage(true);
+      if (!cancelled) setPreparedBlob(blob);
+    }, 350);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [showModal, generateImage, totalBudget, totalSpent, familyMonthlyBudget, thisMonthSpent, listBreakdowns, currency]);
+
+  const downloadBlob = (blob: Blob) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `TrolleyBee_Budget_Report_${now.toISOString().substring(0, 10)}.png`;
+    a.download = `TrolleyBee_Budget_Report_${localDateKey()}.png`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success('Report downloaded');
   };
 
-  const handleShare = async () => {
-    const blob = await generateImage();
+  const handleDownload = async () => {
+    const blob = preparedBlob ?? await generateImage();
     if (!blob) return;
+    downloadBlob(blob);
+  };
+
+  const shareBlob = (blob: Blob) => {
     const file = new File([blob], `TrolleyBee_Budget_Report.png`, { type: 'image/png' });
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({
-          title: `${familyName} - ${t('budget.report_title', language)}`,
-          text: `Budget Report: ${dateStr}`,
-          files: [file],
-        });
-      } catch (err: any) {
-        if (err.name !== 'AbortError') toast.error('Share failed');
-      }
+      // Called synchronously from the click when the image is prepared,
+      // which iOS Safari requires.
+      navigator.share({
+        title: `${familyName} - ${t('budget.report_title', language)}`,
+        text: `Budget Report: ${dateStr}`,
+        files: [file],
+      }).catch((err: any) => {
+        if (err?.name !== 'AbortError') {
+          toast.error('Share failed — downloading instead');
+          downloadBlob(blob);
+        }
+      });
     } else {
       // Fallback: download
-      handleDownload();
+      downloadBlob(blob);
     }
+  };
+
+  const handleShare = async () => {
+    if (preparedBlob) {
+      shareBlob(preparedBlob);
+      return;
+    }
+    if (isIOS()) {
+      // Generating now would lose the tap; ask the user to tap again in a moment.
+      toast.info('Preparing the report — tap Share again in a moment');
+      const blob = await generateImage();
+      if (blob) setPreparedBlob(blob);
+      return;
+    }
+    const blob = await generateImage();
+    if (blob) shareBlob(blob);
   };
 
   return (
@@ -155,6 +206,7 @@ export function BudgetReportExport({
                 </h3>
                 <button
                   onClick={() => setShowModal(false)}
+                  aria-label="Close"
                   className="p-1.5 rounded-lg hover:bg-muted transition-colors"
                 >
                   <X className="w-5 h-5 text-muted-foreground" />
@@ -214,39 +266,49 @@ export function BudgetReportExport({
                       />
                     </div>
                     <div className="flex justify-between mt-2" style={{ fontSize: '12px', color: '#999' }}>
-                      <span>{'\u20B9'} {fmt(totalSpent)} spent</span>
-                      <span>of {'\u20B9'} {fmt(totalBudget)}</span>
+                      <span>{fmt(totalSpent)} spent</span>
+                      <span>of {fmt(totalBudget)}</span>
                     </div>
 
                     {/* Stats */}
                     <div className="grid grid-cols-3 gap-3 mt-4">
                       <div className="text-center p-3 rounded-lg" style={{ background: '#f8fafc' }}>
                         <p style={{ fontSize: '11px', color: '#999' }}>{t('analytics.spent', language)}</p>
-                        <p style={{ fontSize: '14px', fontWeight: 700, color: '#111' }}>{'\u20B9'} {fmt(totalSpent)}</p>
+                        <p style={{ fontSize: '14px', fontWeight: 700, color: isOverall ? '#ef4444' : '#111' }}>{fmt(totalSpent)}</p>
                       </div>
                       <div className="text-center p-3 rounded-lg" style={{ background: '#f8fafc' }}>
-                        <p style={{ fontSize: '11px', color: '#999' }}>{t('analytics.remaining', language)}</p>
-                        <p style={{ fontSize: '14px', fontWeight: 700, color: totalSavings > 0 ? '#22c55e' : '#ef4444' }}>
-                          {'\u20B9'} {fmt(Math.abs(totalBudget - totalSpent))}
+                        <p style={{ fontSize: '11px', color: '#999' }}>{isOverall ? 'Over budget' : t('analytics.remaining', language)}</p>
+                        <p style={{ fontSize: '14px', fontWeight: 700, color: isOverall ? '#ef4444' : '#22c55e' }}>
+                          {isOverall ? `Over by ${fmt(totalSpent - totalBudget)}` : fmt(totalBudget - totalSpent)}
                         </p>
                       </div>
                       <div className="text-center p-3 rounded-lg" style={{ background: '#f8fafc' }}>
                         <p style={{ fontSize: '11px', color: '#999' }}>{t('analytics.savings', language)}</p>
-                        <p style={{ fontSize: '14px', fontWeight: 700, color: '#22c55e' }}>{'\u20B9'} {fmt(totalSavings)}</p>
+                        <p style={{ fontSize: '14px', fontWeight: 700, color: '#22c55e' }}>{fmt(totalSavings)}</p>
                       </div>
                     </div>
 
                     {/* Family Monthly Budget (if set) */}
-                    {familyMonthlyBudget && familyMonthlyBudget > 0 && (
-                      <div className="mt-4 p-3 rounded-lg" style={{ background: '#fef3c7', border: '1px solid #fde68a' }}>
+                    {hasFamilyGoal && (
+                      <div
+                        className="mt-4 p-3 rounded-lg"
+                        style={familyOver
+                          ? { background: '#fee2e2', border: '1px solid #fecaca' }
+                          : { background: '#fef3c7', border: '1px solid #fde68a' }}
+                      >
                         <div className="flex justify-between items-center">
-                          <span style={{ fontSize: '12px', fontWeight: 600, color: '#92400e' }}>
+                          <span style={{ fontSize: '12px', fontWeight: 600, color: familyOver ? '#991b1b' : '#92400e' }}>
                             {t('budget.family_goal', language)}
                           </span>
-                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#92400e' }}>
-                            {'\u20B9'} {fmt(thisMonthSpent || 0)} / {'\u20B9'} {fmt(familyMonthlyBudget)}
+                          <span style={{ fontSize: '12px', fontWeight: 700, color: familyOver ? '#dc2626' : '#92400e' }}>
+                            {fmt(familySpent)} / {fmt(familyMonthlyBudget!)}
                           </span>
                         </div>
+                        {familyOver && (
+                          <p style={{ fontSize: '11px', fontWeight: 700, color: '#dc2626', marginTop: '4px', textAlign: 'right' }}>
+                            Over by {fmt(familySpent - familyMonthlyBudget!)}
+                          </p>
+                        )}
                       </div>
                     )}
 
@@ -284,8 +346,10 @@ export function BudgetReportExport({
                                 />
                               </div>
                               <div className="flex justify-between" style={{ fontSize: '10px', color: '#999', marginTop: '2px' }}>
-                                <span>{'\u20B9'} {fmt(list.spent)}</span>
-                                <span>{'\u20B9'} {fmt(list.budget)}</span>
+                                <span style={{ color: list.isOver ? '#ef4444' : undefined }}>
+                                  {fmt(list.spent)}{list.isOver ? ` (over by ${fmt(list.spent - list.budget)})` : ''}
+                                </span>
+                                <span>{fmt(list.budget)}</span>
                               </div>
                             </div>
                           ))}
@@ -318,7 +382,7 @@ export function BudgetReportExport({
                 </button>
                 <button
                   onClick={handleShare}
-                  disabled={generating}
+                  disabled={generating && !preparedBlob}
                   className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-muted text-foreground font-semibold text-sm hover:bg-muted/80 disabled:opacity-60 transition-all"
                 >
                   <Share2 className="w-4 h-4" />

@@ -29,19 +29,88 @@ function getNotifyPermission(): NotifyPermission {
   return Notification.permission as NotifyPermission;
 }
 
-function sendExpiryNotification(title: string, body: string, icon?: string) {
+type NotifyKind = 'expired' | 'expiring';
+
+/**
+ * Show a notification. Each kind has its own tag so an "expired" alert never
+ * replaces an "expiring soon" one. Uses the service worker when there is one
+ * (required on Android/installed PWAs), otherwise the plain Notification API.
+ */
+function sendExpiryNotification(kind: NotifyKind, title: string, body: string, icon?: string) {
   if (getNotifyPermission() !== 'granted') return;
-  try {
-    const n = new Notification(title, {
-      body,
-      icon: icon || '/favicon.ico',
-      tag: 'trolleybee-expiry',
-      renotify: true,
-    });
-    setTimeout(() => n.close(), 8000);
-  } catch (err) {
-    console.warn('Notification failed:', err);
+  const options: NotificationOptions = {
+    body,
+    icon: icon || '/favicon.ico',
+    tag: `trolleybee-expiry-${kind}`,
+  };
+
+  const showDirectly = () => {
+    try {
+      const n = new Notification(title, options);
+      setTimeout(() => n.close(), 8000);
+    } catch (err) {
+      console.warn('Notification failed:', err);
+    }
+  };
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker?.controller) {
+    navigator.serviceWorker.ready
+      .then((registration) => registration.showNotification(title, options))
+      .catch(() => showDirectly());
+  } else {
+    showDirectly();
   }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Parse "YYYY-MM-DD" (or a full ISO date) as a LOCAL calendar day. */
+function parseLocalDay(value: unknown): Date | null {
+  if (typeof value !== 'string' || !value) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/** Whole days from today (local) until the item's expiry date; null if unknown. */
+function daysUntil(expiry: unknown): number | null {
+  const day = parseLocalDay(expiry);
+  if (!day) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((day.getTime() - today.getTime()) / DAY_MS);
+}
+
+/**
+ * Work out an item's urgency from its expiry date *now*, instead of trusting
+ * the urgency the AI calculated when the analysis was cached (maybe days ago).
+ */
+function currentUrgency(item: any): string {
+  const days = daysUntil(item?.expires_at ?? item?.estimated_expiry);
+  if (days === null) return typeof item?.urgency === 'string' ? item.urgency : 'stable';
+  if (days < 0) return 'expired';
+  if (days <= 1) return 'critical';
+  if (days <= 3) return 'soon';
+  // Keep the AI's "stable" label for long-life items
+  return item?.urgency === 'stable' ? 'stable' : 'fresh';
+}
+
+function currentDaysRemaining(item: any): number {
+  const days = daysUntil(item?.expires_at ?? item?.estimated_expiry);
+  if (days !== null) return days;
+  return Number(item?.days_remaining) || 0;
+}
+
+function countUrgentItems(items: any[]) {
+  let expired = 0;
+  let expiringSoon = 0;
+  for (const item of items) {
+    const urgency = currentUrgency(item);
+    if (urgency === 'expired') expired++;
+    else if (urgency === 'critical' || urgency === 'soon') expiringSoon++;
+  }
+  return { expired, expiringSoon };
 }
 
 export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
@@ -62,36 +131,40 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
     try { return localStorage.getItem('trolleybee-expiry-last-check'); } catch { return null; }
   });
 
+  // Load (from cache when possible) whenever the family or language changes.
   useEffect(() => {
-    if (familyGroupId && !data && !loading) {
+    if (familyGroupId) {
       fetchExpiry(familyGroupId, language).catch(() => {});
     }
-  }, [familyGroupId]);
+  }, [familyGroupId, language, fetchExpiry]);
 
   // Background notification checker
   useEffect(() => {
     if (!notifyEnabled || notifyPerm !== 'granted' || !data) return;
     const checkAndNotify = () => {
-      const items = data.items || [];
-      const expired = items.filter((i: any) => i.urgency === 'expired');
-      const expiringSoon = items.filter((i: any) => i.urgency === 'critical' || i.urgency === 'soon');
-      const lastCheck = localStorage.getItem('trolleybee-expiry-last-notify-ts');
+      const items: any[] = Array.isArray(data?.items) ? data.items : [];
+      // Recalculate from the expiry dates at the moment of checking
+      const { expired, expiringSoon } = countUrgentItems(items);
+      let lastCheck: string | null = null;
+      try { lastCheck = localStorage.getItem('trolleybee-expiry-last-notify-ts'); } catch { /* ignore */ }
       const now = Date.now();
-      if (lastCheck && (now - parseInt(lastCheck)) < 3600000) return;
-      if (expired.length > 0) {
+      if (lastCheck && (now - parseInt(lastCheck, 10)) < 3600000) return;
+      if (expired > 0) {
         sendExpiryNotification(
+          'expired',
           t('ai.notify_expired_title', language),
-          t('ai.notify_expired_body', language).replace('{count}', String(expired.length)),
+          t('ai.notify_expired_body', language).replace('{count}', String(expired)),
         );
       }
-      if (expiringSoon.length > 0) {
+      if (expiringSoon > 0) {
         sendExpiryNotification(
+          'expiring',
           t('ai.notify_expiring_title', language),
-          t('ai.notify_expiring_body', language).replace('{count}', String(expiringSoon.length)),
+          t('ai.notify_expiring_body', language).replace('{count}', String(expiringSoon)),
         );
       }
-      if (expired.length > 0 || expiringSoon.length > 0) {
-        localStorage.setItem('trolleybee-expiry-last-notify-ts', String(now));
+      if (expired > 0 || expiringSoon > 0) {
+        try { localStorage.setItem('trolleybee-expiry-last-notify-ts', String(now)); } catch { /* ignore */ }
       }
     };
     checkAndNotify();
@@ -106,7 +179,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
       setNotifyPerm(permission as NotifyPermission);
       if (permission === 'granted') {
         setNotifyEnabled(true);
-        localStorage.setItem('trolleybee-expiry-notify', 'true');
+        try { localStorage.setItem('trolleybee-expiry-notify', 'true'); } catch { /* ignore */ }
         toast.success(t('ai.notify_enabled', language));
       }
     } catch (err) {
@@ -118,33 +191,34 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
     if (notifyPerm !== 'granted') { requestNotifyPermission(); return; }
     const newVal = !notifyEnabled;
     setNotifyEnabled(newVal);
-    localStorage.setItem('trolleybee-expiry-notify', String(newVal));
+    try { localStorage.setItem('trolleybee-expiry-notify', String(newVal)); } catch { /* ignore */ }
     if (newVal) toast.success(t('ai.notify_enabled', language));
   }, [notifyPerm, notifyEnabled, requestNotifyPermission, language]);
 
   const triggerManualCheck = useCallback(() => {
     if (!data) return;
-    const items = data.items || [];
-    const expired = items.filter((i: any) => i.urgency === 'expired');
-    const expiringSoon = items.filter((i: any) => i.urgency === 'critical' || i.urgency === 'soon');
-    if (expired.length > 0) {
+    const items: any[] = Array.isArray(data?.items) ? data.items : [];
+    const { expired, expiringSoon } = countUrgentItems(items);
+    if (expired > 0) {
       sendExpiryNotification(
+        'expired',
         t('ai.notify_expired_title', language),
-        t('ai.notify_expired_body', language).replace('{count}', String(expired.length)),
+        t('ai.notify_expired_body', language).replace('{count}', String(expired)),
       );
     }
-    if (expiringSoon.length > 0) {
+    if (expiringSoon > 0) {
       sendExpiryNotification(
+        'expiring',
         t('ai.notify_expiring_title', language),
-        t('ai.notify_expiring_body', language).replace('{count}', String(expiringSoon.length)),
+        t('ai.notify_expiring_body', language).replace('{count}', String(expiringSoon)),
       );
     }
-    if (expired.length === 0 && expiringSoon.length === 0) {
+    if (expired === 0 && expiringSoon === 0) {
       toast.success(t('ai.fresh', language));
     }
     const now = new Date().toLocaleTimeString();
     setLastNotifyCheck(now);
-    localStorage.setItem('trolleybee-expiry-last-check', now);
+    try { localStorage.setItem('trolleybee-expiry-last-check', now); } catch { /* ignore */ }
   }, [data, language]);
 
   const analyze = () => familyGroupId && fetchExpiry(familyGroupId, language, true).catch(() => {});
@@ -220,10 +294,15 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
 
   if (!data) return null;
 
-  const items = data.items || [];
+  // AI output can be incomplete — keep only object items and recompute
+  // urgency/days from the expiry dates so cached results stay accurate.
+  const items: any[] = (Array.isArray(data?.items) ? data.items : [])
+    .filter((i: unknown) => i && typeof i === 'object')
+    .map((i: any) => ({ ...i, urgency: currentUrgency(i), days_remaining: currentDaysRemaining(i) }));
   const hasItems = items.length > 0;
   const urgencyOrder: Record<string, number> = { expired: 0, critical: 1, soon: 2, fresh: 3, stable: 4 };
   const sortedItems = [...items].sort((a: any, b: any) => (urgencyOrder[a.urgency] ?? 5) - (urgencyOrder[b.urgency] ?? 5));
+  const liveCounts = countUrgentItems(items);
   const cacheAge = getCacheAge('expiry');
 
   return (
@@ -290,6 +369,9 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
             )}
             <button
               onClick={toggleNotifications}
+              role="switch"
+              aria-checked={notifyEnabled && notifyPerm === 'granted'}
+              aria-label={t('ai.notify_title', language)}
               disabled={notifyPerm === 'denied' || notifyPerm === 'unsupported'}
               className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${
                 notifyEnabled && notifyPerm === 'granted'
@@ -311,14 +393,14 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
         animate={{ opacity: 1, y: 0 }}
         className="bg-card rounded-2xl border border-border p-4 sm:p-5"
       >
-        <p className="text-sm sm:text-base font-medium text-foreground mb-3">{data.summary?.headline}</p>
+        <p className="text-sm sm:text-base font-medium text-foreground mb-3">{typeof data?.summary?.headline === 'string' ? data.summary.headline : ''}</p>
         {/* 2-col on tiny screens, 4-col otherwise */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
           {[
-            { label: t('ai.expired', language), count: data.summary?.expired || 0, color: 'text-red-500', bg: 'bg-red-100 dark:bg-red-900/30' },
-            { label: t('ai.expiring_soon', language), count: data.summary?.expiring_soon || 0, color: 'text-amber-500', bg: 'bg-amber-100 dark:bg-amber-900/30' },
-            { label: t('ai.fresh', language), count: data.summary?.fresh || 0, color: 'text-green-500', bg: 'bg-green-100 dark:bg-green-900/30' },
-            { label: t('ai.stable', language), count: data.summary?.total_tracked || 0, color: 'text-blue-500', bg: 'bg-blue-100 dark:bg-blue-900/30' },
+            { label: t('ai.expired', language), count: hasItems ? liveCounts.expired : (Number(data?.summary?.expired) || 0), color: 'text-red-500', bg: 'bg-red-100 dark:bg-red-900/30' },
+            { label: t('ai.expiring_soon', language), count: hasItems ? liveCounts.expiringSoon : (Number(data?.summary?.expiring_soon) || 0), color: 'text-amber-500', bg: 'bg-amber-100 dark:bg-amber-900/30' },
+            { label: t('ai.fresh', language), count: hasItems ? items.filter((i: any) => i.urgency === 'fresh').length : (Number(data?.summary?.fresh) || 0), color: 'text-green-500', bg: 'bg-green-100 dark:bg-green-900/30' },
+            { label: t('ai.stable', language), count: Number(data?.summary?.total_tracked) || items.length, color: 'text-blue-500', bg: 'bg-blue-100 dark:bg-blue-900/30' },
           ].map((stat, idx) => (
             <div key={idx} className={`${stat.bg} rounded-xl p-2 sm:p-2.5 text-center`}>
               <p className={`text-lg sm:text-xl font-bold ${stat.color}`}>{stat.count}</p>
@@ -347,13 +429,14 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
                 >
                   <button
                     onClick={() => setExpandedItem(isExpanded ? null : idx)}
+                    aria-expanded={isExpanded}
                     className={`w-full text-left border rounded-xl p-3 sm:p-3.5 transition-all ${config.bg} ${config.border}`}
                   >
                     <div className="flex items-center gap-2.5 sm:gap-3">
-                      <span className="text-xl sm:text-2xl flex-shrink-0">{item.emoji}</span>
+                      <span className="text-xl sm:text-2xl flex-shrink-0">{item.emoji ?? ''}</span>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 sm:gap-2 mb-0.5 flex-wrap">
-                          <p className="text-sm font-semibold text-foreground truncate">{item.name}</p>
+                          <p className="text-sm font-semibold text-foreground truncate">{item.name ?? ''}</p>
                           <span className={`text-[9px] px-1.5 py-0.5 rounded-full text-white font-medium flex-shrink-0 ${config.badge}`}>
                             {config.badgeText}
                           </span>
@@ -361,7 +444,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
                         <div className="flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] text-muted-foreground flex-wrap">
                           <span>{getDaysLabel(item.days_remaining)}</span>
                           <span className="hidden xs:inline">·</span>
-                          <span>{item.estimated_expiry}</span>
+                          <span>{item.estimated_expiry ?? ''}</span>
                         </div>
                       </div>
                       <div className={`w-2 h-2 rounded-full flex-shrink-0 ${config.dot}`} />
@@ -411,7 +494,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
       )}
 
       {/* Weekly Tip */}
-      {data.weekly_tip && (
+      {typeof data?.weekly_tip === 'string' && data.weekly_tip && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}

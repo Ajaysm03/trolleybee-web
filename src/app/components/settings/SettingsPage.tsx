@@ -85,11 +85,13 @@ export function SettingsPage() {
   };
 
   const handleCurrencyChange = async (code: SupportedCurrency) => {
+    if (code === currency) return;
     try {
+      // setCurrency rejects if the server didn't save it
       await setCurrency(code, family?.id);
       toast.success(`Currency updated to ${code}`);
-    } catch {
-      toast.error('Failed to update currency');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error && err.message ? err.message : 'Failed to update currency');
     }
   };
 
@@ -186,7 +188,9 @@ export function SettingsPage() {
       <div>
         <p className="text-sm font-semibold text-foreground mb-1.5">{t('family.create', language)}</p>
         <div className="flex items-center gap-2">
+          <label htmlFor="settings-create-family-name" className="sr-only">{t('family.name', language)}</label>
           <input
+            id="settings-create-family-name"
             value={createName}
             onChange={(e) => setCreateName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') handleCreateFamily(); }}
@@ -214,7 +218,11 @@ export function SettingsPage() {
       <div>
         <p className="text-sm font-semibold text-foreground mb-1.5">{t('family.join', language)}</p>
         <div className="flex items-center gap-2">
+          <label htmlFor="settings-join-family-code" className="sr-only">{t('family.invite_code', language)}</label>
           <input
+            id="settings-join-family-code"
+            autoCapitalize="characters"
+            autoComplete="off"
             value={joinCode}
             onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
             onKeyDown={(e) => { if (e.key === 'Enter') handleJoinFamily(); }}
@@ -270,6 +278,7 @@ export function SettingsPage() {
       <div className="bg-card rounded-2xl overflow-hidden shadow-sm border border-border">
         <button
           onClick={() => setShowTheme(!showTheme)}
+          aria-expanded={showTheme}
           className="w-full px-4 py-3.5 flex items-center justify-between text-left"
         >
           <div className="flex items-center gap-3">
@@ -335,6 +344,7 @@ export function SettingsPage() {
       <div className="bg-card rounded-2xl overflow-hidden shadow-sm border border-border">
         <button
           onClick={() => setShowLanguage(!showLanguage)}
+          aria-expanded={showLanguage}
           className="w-full px-4 py-3.5 flex items-center justify-between text-left"
         >
           <div className="flex items-center gap-3">
@@ -385,6 +395,7 @@ export function SettingsPage() {
       <div className="bg-card rounded-2xl overflow-hidden shadow-sm border border-border">
         <button
           onClick={() => setShowCurrency(!showCurrency)}
+          aria-expanded={showCurrency}
           className="w-full px-4 py-3.5 flex items-center justify-between text-left"
         >
           <div className="flex items-center gap-3">
@@ -486,6 +497,7 @@ export function SettingsPage() {
       <div className="bg-card rounded-2xl overflow-hidden shadow-sm border border-border">
         <button
           onClick={() => setShowFamily(!showFamily)}
+          aria-expanded={showFamily}
           className="w-full px-4 py-3.5 flex items-center justify-between text-left"
         >
           <div className="flex items-center gap-3">
@@ -519,6 +531,7 @@ export function SettingsPage() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={handleCopyCode}
+                      aria-label={`${t('family.invite_code', language)} ${family.invite_code}`}
                       className="flex-1 flex items-center gap-3 px-3 py-2.5 rounded-xl bg-muted/50 hover:bg-muted transition-colors"
                     >
                       {copiedCode ? (
@@ -578,6 +591,7 @@ export function SettingsPage() {
                               onClick={() => setConfirmTransfer(member.id)}
                               className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-amber-500 transition-colors"
                               title={t('family.transfer_admin', language)}
+                              aria-label={`${t('family.transfer_admin', language)}: ${member.name}`}
                             >
                               <Shield className="w-4 h-4" />
                             </button>
@@ -586,6 +600,7 @@ export function SettingsPage() {
                               onClick={() => setConfirmRemove(member.id)}
                               className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-red-500 transition-colors"
                               title={t('family.remove_member', language)}
+                              aria-label={`${t('family.remove_member', language)}: ${member.name}`}
                             >
                               <UserMinus className="w-4 h-4" />
                             </button>
@@ -617,6 +632,7 @@ export function SettingsPage() {
         <div className="bg-card rounded-2xl overflow-hidden shadow-sm border border-border">
           <button
             onClick={() => setShowMyFamilies(!showMyFamilies)}
+          aria-expanded={showMyFamilies}
             className="w-full px-4 py-3.5 flex items-center justify-between text-left"
           >
             <div className="flex items-center gap-3">

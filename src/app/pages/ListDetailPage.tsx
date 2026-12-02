@@ -9,17 +9,18 @@ import trolleyBeeLogo from 'figma:asset/b6430b3fab5e6241c0b16cd1d758c1cb8ef14200
 export function ListDetailPage() {
   const { listId } = useParams<{ listId: string }>();
   const navigate = useNavigate();
-  const { lists, loading } = useData();
+  const { lists, listsLoaded } = useData();
   const { language } = useLanguage();
 
   const list = lists.find(l => l.id === listId) ?? null;
 
-  // If lists have loaded but the requested list doesn't exist, redirect
+  // Once lists have loaded, a missing list (deleted, other family, or the
+  // family has no lists at all) means there's nothing to show — go back.
   useEffect(() => {
-    if (!loading && lists.length > 0 && !list && listId) {
+    if (listsLoaded && !list) {
       navigate('/lists', { replace: true });
     }
-  }, [list, lists, loading, listId, navigate]);
+  }, [list, listsLoaded, navigate]);
 
   if (!list) {
     return (
@@ -32,7 +33,9 @@ export function ListDetailPage() {
 
   return (
     <div className="h-screen flex flex-col">
+      {/* key: remount per list so per-list state (sort, custom order, menus) never leaks between lists */}
       <ListDetail
+        key={list.id}
         list={list}
         language={language}
         onBack={() => navigate('/lists')}

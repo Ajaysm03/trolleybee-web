@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { apiFetch } from '../../lib/supabase';
+import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
@@ -169,25 +169,47 @@ export function ActivityFeedPage() {
 
   const familyGroupId = user?.family_group_id;
 
+  // Each request gets an id; only the newest one may update the page, so a slow
+  // answer for the previous family can never replace the current family's feed.
+  const requestIdRef = useRef(0);
+
   const fetchActivity = useCallback(async (isRefresh = false) => {
-    if (!familyGroupId) return;
+    const requestId = ++requestIdRef.current;
+    if (!familyGroupId) {
+      // No family yet — nothing to load, so don't leave the spinner running
+      setEvents([]);
+      setError(null);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    else {
+      setLoading(true);
+      setEvents([]);
+    }
     setError(null);
     try {
       const data = await apiFetch(`/activity/${familyGroupId}`);
+      if (requestId !== requestIdRef.current) return;
       setEvents(Array.isArray(data) ? data : []);
     } catch (err: any) {
+      if (requestId !== requestIdRef.current) return;
       setError(err?.message || 'Failed to load activity');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [familyGroupId]);
 
   useEffect(() => {
     fetchActivity();
   }, [fetchActivity]);
+
+  // Stop late responses from updating the page after it closes
+  useEffect(() => () => { requestIdRef.current++; }, []);
 
   const pageTitle = t('activity.title', language);
 

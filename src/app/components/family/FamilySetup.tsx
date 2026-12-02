@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getPendingInvite, clearPendingInvite } from '../../lib/pendingInvite';
 import { useAuth } from '../../lib/AuthContext';
 import { useData } from '../../lib/DataContext';
 import { t } from '../../lib/i18n';
@@ -7,11 +8,12 @@ import trolleyBeeLogo from 'figma:asset/b6430b3fab5e6241c0b16cd1d758c1cb8ef14200
 import { toast } from 'sonner';
 
 export function FamilySetup() {
-  const { user, refreshUser } = useAuth();
+  const { user } = useAuth();
   const { createFamily, joinFamily } = useData();
-  const [mode, setMode] = useState<'choose' | 'create' | 'join'>('choose');
+  // Arrived from an invite link? Open the "join" form with the code filled in.
+  const [mode, setMode] = useState<'choose' | 'create' | 'join'>(() => (getPendingInvite() ? 'join' : 'choose'));
   const [familyName, setFamilyName] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
+  const [inviteCode, setInviteCode] = useState(() => getPendingInvite() ?? '');
   const [loading, setLoading] = useState(false);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -20,7 +22,7 @@ export function FamilySetup() {
     setLoading(true);
     try {
       await createFamily(familyName.trim());
-      await refreshUser();
+      clearPendingInvite();
       toast.success('Family group created!');
     } catch (err) {
       // Error handled in context
@@ -35,7 +37,7 @@ export function FamilySetup() {
     setLoading(true);
     try {
       await joinFamily(inviteCode.trim().toUpperCase());
-      await refreshUser();
+      clearPendingInvite();
       toast.success('Joined family group!');
     } catch (err) {
       // Error handled in context

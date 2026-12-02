@@ -149,12 +149,52 @@ function normalizeUnit(text: string): string {
 }
 
 // ===== Main Parse Function =====
-export function parseGroceryInput(input: string): ParsedItem[] {
-  // Split by "and", commas, or common connectors
-  const separators = /\s+and\s+|,\s*|\s+&\s+|;\s*/gi;
-  const parts = input.split(separators).map(s => s.trim()).filter(Boolean);
+// Words that join items, e.g. "rice and milk". Besides English we accept the
+// spoken connectors for Hindi (और), Malayalam (ഉം — only as a standalone word;
+// it is usually a suffix, which is too risky to split on), Tamil (மற்றும்),
+// Telugu (మరియు) and Kannada (ಮತ್ತು).
+const ITEM_SEPARATORS = /\s+(?:and|&|और|ഉം|மற்றும்|మరియు|ಮತ್ತು)\s+|[,;،।]\s*/giu;
 
-  return parts.map(part => parseSingleItem(part));
+export function parseGroceryInput(input: string): ParsedItem[] {
+  const parts = input.split(ITEM_SEPARATORS).map(s => s.trim()).filter(Boolean);
+
+  return parts
+    .map(part => parseSingleItem(part))
+    // Drop parts that were only filler words ("please", "add", ...).
+    .filter(item => item.name.trim() !== '');
+}
+
+/** Units we can convert between (factor = how many of the base unit). */
+const UNIT_CONVERSIONS: Record<string, { base: string; factor: number }> = {
+  g: { base: 'g', factor: 1 },
+  kg: { base: 'g', factor: 1000 },
+  ml: { base: 'ml', factor: 1 },
+  liter: { base: 'ml', factor: 1000 },
+};
+
+/**
+ * Fit a typed quantity+unit to an item's allowed units without changing the
+ * real amount: "500 g" of something sold in kg becomes 0.5 kg. If no allowed
+ * unit is convertible, keep what the user typed — never keep the number but
+ * swap the unit (that would turn 500 g into 500 kg).
+ */
+export function convertToAllowedUnit(
+  quantity: number,
+  unit: string,
+  allowedUnits: string[]
+): { quantity: number; unit: string } {
+  if (allowedUnits.includes(unit)) return { quantity, unit };
+  const from = UNIT_CONVERSIONS[unit];
+  if (from) {
+    for (const target of allowedUnits) {
+      const to = UNIT_CONVERSIONS[target];
+      if (to && to.base === from.base) {
+        const converted = (quantity * from.factor) / to.factor;
+        return { quantity: Math.round(converted * 1000) / 1000, unit: target };
+      }
+    }
+  }
+  return { quantity, unit };
 }
 
 function parseSingleItem(text: string): ParsedItem {
@@ -168,19 +208,21 @@ function parseSingleItem(text: string): ParsedItem {
   const dictEntry = lookupDictionary(itemText);
 
   if (dictEntry) {
-    const quantity = regexResult?.quantity ?? dictEntry.default_quantity;
-    let unit = regexResult?.unit
-      ? (dictEntry.allowed_units.includes(regexResult.unit) ? regexResult.unit : dictEntry.default_unit)
-      : dictEntry.default_unit;
+    let quantity = regexResult?.quantity ?? dictEntry.default_quantity;
+    let unit = dictEntry.default_unit;
 
-    // Special case: if user provides a count that looks like pieces
-    if (regexResult?.quantity && !regexResult.unit && regexResult.quantity >= 2 &&
-      dictEntry.allowed_units.includes('pieces') && dictEntry.default_unit !== 'pieces') {
-      // e.g., "5 onions" → 5 pieces if the item is normally in kg
-      const itemLower = itemText.toLowerCase();
-      if (itemLower.endsWith('s') || regexResult.quantity % 1 === 0) {
-        unit = 'pieces';
-      }
+    if (regexResult?.unit) {
+      // The user typed a unit: convert it to an allowed one, or keep theirs.
+      ({ quantity, unit } = convertToAllowedUnit(quantity, regexResult.unit, dictEntry.allowed_units));
+    } else if (
+      regexResult?.quantity != null &&
+      Number.isInteger(regexResult.quantity) &&
+      regexResult.quantity >= 1 &&
+      dictEntry.allowed_units.includes('pieces')
+    ) {
+      // A plain whole-number count is a count of pieces:
+      // "5 onions" → 5 pieces, "1 onion" → 1 piece (not 1 kg).
+      unit = 'pieces';
     }
 
     return {
@@ -470,7 +512,8 @@ const ITEM_ICONS: Record<string, string> = {
 
 // Tier 2: Keyword patterns → emoji (checked in order, first match wins)
 // Each entry: [keywords array, emoji]
-// Keywords are checked as substrings of the lowercased item name
+// Keywords are matched as whole words (an optional plural "s"/"es" is allowed),
+// so "steak" doesn't match "tea" and "pineapple" isn't checked against "apple" by accident.
 const KEYWORD_ICONS: Array<[string[], string]> = [
   // Be specific first, then general
   [['dark chocolate', 'milk chocolate', 'white chocolate', 'chocolate'], '🍫'],
@@ -597,6 +640,16 @@ const KEYWORD_ICONS: Array<[string[], string]> = [
   [['ice'], '🧊'],
 ];
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Pre-compiled whole-word matchers for KEYWORD_ICONS (letters, marks and digits in any script count as word characters).
+const KEYWORD_MATCHERS: Array<[RegExp, string]> = KEYWORD_ICONS.map(([keywords, icon]) => [
+  new RegExp(`(?:^|[^\\p{L}\\p{M}\\p{N}])(?:${keywords.map(escapeRegExp).join('|')})(?:e?s)?(?=$|[^\\p{L}\\p{M}\\p{N}])`, 'u'),
+  icon,
+]);
+
 /**
  * Three-tier item icon resolution:
  * 1. Exact match on canonical_name
@@ -626,11 +679,9 @@ export function getItemIcon(
 
   // Tier 2: Keyword detection in both canonical_name and display_name
   const searchText = `${canonical} ${display}`;
-  for (const [keywords, icon] of KEYWORD_ICONS) {
-    for (const kw of keywords) {
-      if (searchText.includes(kw)) {
-        return icon;
-      }
+  for (const [matcher, icon] of KEYWORD_MATCHERS) {
+    if (matcher.test(searchText)) {
+      return icon;
     }
   }
 

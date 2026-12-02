@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, X, Send } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
-import { apiFetch } from '../../lib/supabase';
+import { apiFetch, ApiError } from '../../lib/api';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -46,21 +46,27 @@ export function ShoppingCoach() {
     setLoading(true);
 
     try {
-      const data = await apiFetch('/ai/coach', {
+      // The coach replies with plain JSON: { reply: string } (no streaming).
+      const data = await apiFetch<{ reply?: string }>('/ai/coach', {
         method: 'POST',
         body: JSON.stringify({
           message,
           history: messages,
           familyGroupId: user?.family_group_id,
         }),
-      }, true);
+      });
 
-      const reply = data?.reply || data?.message || data?.content || 'Sorry, I could not get a response right now.';
+      const reply = typeof data?.reply === 'string' && data.reply.trim()
+        ? data.reply
+        : 'Sorry, I could not get a response right now.';
       setMessages(prev => [...prev, { role: 'assistant', content: reply }]);
     } catch (err) {
+      const isQuota = err instanceof ApiError && err.status === 429;
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: 'Sorry, I ran into an issue. Please try again in a moment.',
+        content: isQuota
+          ? "Your family has used today's AI allowance. Please try again tomorrow."
+          : 'Sorry, I ran into an issue. Please try again in a moment.',
       }]);
     } finally {
       setLoading(false);
@@ -121,6 +127,7 @@ export function ShoppingCoach() {
             </div>
             <button
               onClick={() => setOpen(false)}
+              aria-label="Close AI Shopping Coach"
               className="p-1 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
             >
               <X className="w-4 h-4" />
@@ -197,6 +204,7 @@ export function ShoppingCoach() {
               onChange={e => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Ask your shopping coach..."
+              aria-label="Message to your shopping coach"
               disabled={loading}
               className="flex-1 px-3 py-2 rounded-xl text-sm text-white placeholder-white/40 outline-none disabled:opacity-60"
               style={{

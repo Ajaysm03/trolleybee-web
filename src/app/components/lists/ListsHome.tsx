@@ -118,11 +118,12 @@ export function ListsHome() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">{t('lists.title', language)}</h1>
           <p className="text-sm text-muted-foreground">
-            {activeLists.length} active list{activeLists.length !== 1 ? 's' : ''}
+            {t(activeLists.length === 1 ? 'lists.active_count_one' : 'lists.active_count', language).replace('{count}', String(activeLists.length))}
           </p>
         </div>
         <button
           onClick={handleOpenCreate}
+          aria-label={t('lists.create', language)}
           className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground font-medium rounded-xl hover:bg-primary-hover transition-all shadow-md"
         >
           <Plus className="w-4 h-4" />
@@ -137,20 +138,24 @@ export function ListsHome() {
       {familyMembers.length === 1 && family?.invite_code && (
         <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-xl p-3 mb-4">
           <p className="text-sm font-semibold text-green-800 dark:text-green-300 mb-0.5">
-            👨‍👩‍👧 Shopping is better together
+            👨‍👩‍👧 {t('lists.invite_nudge_title', language)}
           </p>
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-green-700 dark:text-green-400">
-              Invite a household member — use code <span className="font-mono font-bold">{family.invite_code}</span>
+              {t('lists.invite_nudge_desc', language)} <span className="font-mono font-bold">{family.invite_code}</span>
             </p>
             <button
               onClick={async () => {
-                await navigator.clipboard.writeText(family.invite_code);
-                toast.success('Invite code copied!');
+                try {
+                  await navigator.clipboard.writeText(family.invite_code);
+                  toast.success(t('family.copied', language));
+                } catch {
+                  toast.error(t('lists.copy_failed', language));
+                }
               }}
               className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 rounded-lg hover:bg-green-200 dark:hover:bg-green-900/60 transition-colors"
             >
-              <Copy className="w-3 h-3" /> Copy
+              <Copy className="w-3 h-3" /> {t('lists.copy', language)}
             </button>
           </div>
         </div>
@@ -252,7 +257,7 @@ export function ListsHome() {
                   <span className="text-lg">{list.icon}</span>
                   <div className="flex-1">
                     <span className="text-sm font-medium text-muted-foreground">{list.name}</span>
-                    <span className="text-xs text-muted-foreground/70 ml-2">{list.item_count || 0} items</span>
+                    <span className="text-xs text-muted-foreground/70 ml-2">{list.item_count || 0} {t('lists.items', language)}</span>
                   </div>
                 </button>
               ))}
@@ -280,26 +285,31 @@ export function ListsHome() {
             >
               <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
                 <h3 className="text-lg font-semibold text-foreground">{t('lists.create', language)}</h3>
-                <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg hover:bg-muted">
+                <button
+                  onClick={() => setShowCreate(false)}
+                  aria-label={t('common.close', language)}
+                  className="p-1 rounded-lg hover:bg-muted"
+                >
                   <X className="w-5 h-5 text-muted-foreground" />
                 </button>
               </div>
 
               <form onSubmit={handleCreate} className="p-4 space-y-4 overflow-y-auto flex-1">
                 <div>
-                  <label className="block text-sm font-medium text-foreground/80 mb-1">{t('lists.name', language)}</label>
+                  <label htmlFor="new-list-name" className="block text-sm font-medium text-foreground/80 mb-1">{t('lists.name', language)}</label>
                   <input
+                    id="new-list-name"
                     type="text"
                     value={newListName}
                     onChange={e => setNewListName(e.target.value)}
                     className="w-full px-4 py-3 rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary outline-none"
-                    placeholder="e.g. Weekly Groceries"
+                    placeholder={t('lists.name_placeholder', language)}
                     autoFocus
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-foreground/80 mb-2">Icon</label>
+                  <label className="block text-sm font-medium text-foreground/80 mb-2">{t('lists.icon', language)}</label>
                   <div className="flex flex-wrap gap-2">
                     {LIST_ICONS.map(icon => (
                       <button
@@ -331,7 +341,9 @@ export function ListsHome() {
                         onClick={() => setShowMemberPicker(!showMemberPicker)}
                         className="text-xs text-primary font-medium hover:text-primary-hover"
                       >
-                        {showMemberPicker ? 'Hide' : `Select (${selectedMemberIds.length})`}
+                        {showMemberPicker
+                          ? t('lists.hide', language)
+                          : t('lists.select_count', language).replace('{count}', String(selectedMemberIds.length))}
                       </button>
                     </div>
 
@@ -346,6 +358,7 @@ export function ListsHome() {
                               key={id}
                               type="button"
                               onClick={() => toggleMember(id)}
+                              aria-label={`${t('lists.remove_from_list', language)}: ${member.name}`}
                               className="flex items-center gap-1.5 px-2.5 py-1 bg-primary/10 dark:bg-primary/10 rounded-full text-xs font-medium text-primary hover:bg-primary/20 transition-colors"
                             >
                               <div className="w-5 h-5 rounded-full overflow-hidden flex-shrink-0">
@@ -383,7 +396,7 @@ export function ListsHome() {
                                 onClick={selectedMemberIds.length === otherMembers.length ? deselectAllMembers : selectAllMembers}
                                 className="text-xs text-primary font-medium"
                               >
-                                {selectedMemberIds.length === otherMembers.length ? 'Deselect all' : 'Select all'}
+                                {selectedMemberIds.length === otherMembers.length ? t('lists.deselect_all', language) : t('lists.select_all', language)}
                               </button>
                             </div>
 

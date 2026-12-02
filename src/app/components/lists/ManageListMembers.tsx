@@ -21,7 +21,14 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
   const [saving, setSaving] = useState(false);
   const [showAddPicker, setShowAddPicker] = useState(false);
 
-  const currentMemberIds = list.member_ids || [];
+  // An empty member_ids means the list is shared with the whole family, so
+  // every family member is a current member. Edits start from that full set
+  // so removing one person doesn't accidentally hide the list from everyone else.
+  const sharedWithEveryone = !list.member_ids || list.member_ids.length === 0;
+  const currentMemberIds = useMemo(
+    () => (sharedWithEveryone ? familyMembers.map(m => m.id) : list.member_ids!),
+    [sharedWithEveryone, familyMembers, list.member_ids]
+  );
   const isCreator = user?.id === list.created_by;
   const isAdmin = user?.role === 'admin';
   const canManage = isCreator || isAdmin;
@@ -40,12 +47,14 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
     if (!canManage) return;
     // Cannot remove the list creator
     if (memberId === list.created_by) {
-      toast.error('Cannot remove the list owner');
+      toast.error(t('lists.cannot_remove_owner', language));
       return;
     }
     setSaving(true);
     try {
       const newIds = currentMemberIds.filter(id => id !== memberId);
+      // Always keep the owner on the list.
+      if (list.created_by && !newIds.includes(list.created_by)) newIds.push(list.created_by);
       await updateListMembers(list.id, newIds);
     } catch {
       // handled in context
@@ -58,7 +67,7 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
     if (!canManage) return;
     setSaving(true);
     try {
-      const newIds = [...currentMemberIds, memberId];
+      const newIds = currentMemberIds.includes(memberId) ? currentMemberIds : [...currentMemberIds, memberId];
       await updateListMembers(list.id, newIds);
     } catch {
       // handled in context
@@ -91,14 +100,16 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
                 <span className="text-xl">{list.icon}</span>
                 <span className="font-semibold text-foreground">{list.name}</span>
                 <span className="text-xs text-muted-foreground ml-auto">
-                  {currentMemberIds.length} {t('lists.member_access', language)}
+                  {sharedWithEveryone
+                    ? t('lists.all_members', language)
+                    : `${currentMemberIds.length} ${t('lists.member_access', language)}`}
                 </span>
               </div>
 
               {/* Current Members */}
               <div className="space-y-1.5 mb-4">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-2">
-                  Current Members
+                  {t('lists.current_members', language)}
                 </p>
                 {listMembers.map(member => {
                   const isSelf = member.id === user?.id;
@@ -123,7 +134,7 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-foreground truncate">
                           {member.name}
-                          {isSelf && <span className="text-xs text-muted-foreground ml-1">(you)</span>}
+                          {isSelf && <span className="text-xs text-muted-foreground ml-1">{t('lists.you', language)}</span>}
                         </p>
                         <p className="text-xs text-muted-foreground truncate">{member.email}</p>
                       </div>
@@ -140,6 +151,7 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
                             disabled={saving}
                             className="p-1.5 rounded-lg hover:bg-red-100 dark:hover:bg-red-500/20 text-red-500 dark:text-red-400 transition-colors disabled:opacity-50"
                             title={t('lists.remove_from_list', language)}
+                            aria-label={`${t('lists.remove_from_list', language)}: ${member.name}`}
                           >
                             <UserMinus className="w-4 h-4" />
                           </button>
@@ -158,7 +170,7 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
                     className="flex items-center gap-2 text-sm font-medium text-primary hover:text-primary-hover mb-2 px-1"
                   >
                     <Plus className="w-4 h-4" />
-                    {t('lists.add_members', language)} ({availableMembers.length} available)
+                    {t('lists.add_members', language)} ({t('lists.available_count', language).replace('{count}', String(availableMembers.length))})
                   </button>
 
                   <AnimatePresence initial={false}>
@@ -206,7 +218,7 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
               {/* No permission notice */}
               {!canManage && (
                 <p className="text-xs text-muted-foreground text-center mt-4 px-4">
-                  Only the list owner or family admin can manage members.
+                  {t('lists.manage_members_denied', language)}
                 </p>
               )}
             </div>

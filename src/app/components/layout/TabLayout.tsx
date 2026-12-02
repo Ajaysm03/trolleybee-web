@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react';
 import React from 'react';
 import { Home, BarChart2, ScanLine, Sparkles, Settings, Bell } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
@@ -6,7 +7,6 @@ import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
 import { DesktopSideNav } from './DesktopSideNav';
-import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import { ShoppingCoach } from '../ai/ShoppingCoach';
 
 type Tab = 'lists' | 'analytics' | 'receipt' | 'ai' | 'activity' | 'settings';
@@ -14,7 +14,7 @@ type Tab = 'lists' | 'analytics' | 'receipt' | 'ai' | 'activity' | 'settings';
 type TabConfig = {
   id: Tab;
   path: string;
-  Icon: React.FC<React.SVGProps<SVGSVGElement> & { size?: number }>;
+  Icon: LucideIcon;
   center?: boolean;
 };
 
@@ -43,8 +43,6 @@ export function TabLayout() {
   })();
 
   const { user } = useAuth();
-
-  useKeyboardShortcuts();
 
   const tabLabels: Record<Tab, string> = {
     lists:     t('lists.title', language),

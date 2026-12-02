@@ -8,6 +8,8 @@ import { TabLayout } from './components/layout/TabLayout';
 const LoginPage        = lazy(() => import('./components/auth/LoginPage').then(m => ({ default: m.LoginPage })));
 const SignUpPage        = lazy(() => import('./components/auth/SignUpPage').then(m => ({ default: m.SignUpPage })));
 const ForgotPasswordPage = lazy(() => import('./components/auth/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('./components/auth/ResetPasswordPage').then(m => ({ default: m.ResetPasswordPage })));
+const JoinInvitePage   = lazy(() => import('./components/family/JoinInvitePage').then(m => ({ default: m.JoinInvitePage })));
 const ListsHome        = lazy(() => import('./components/lists/ListsHome').then(m => ({ default: m.ListsHome })));
 const ListDetailPage   = lazy(() => import('./pages/ListDetailPage').then(m => ({ default: m.ListDetailPage })));
 const AnalyticsPage    = lazy(() => import('./components/analytics/AnalyticsPage').then(m => ({ default: m.AnalyticsPage })));
@@ -36,6 +38,12 @@ export const router = createBrowserRouter([
       { path: '/forgot-password', Component: withSuspense(ForgotPasswordPage) },
     ],
   },
+
+  // ===== Always reachable (signed in or not) =====
+  // Opened from the password-reset email.
+  { path: '/reset-password', Component: withSuspense(ResetPasswordPage) },
+  // Invite links / QR codes: /join?code=ABC123
+  { path: '/join', Component: withSuspense(JoinInvitePage) },
 
   // ===== Family setup (auth required, no family group yet) =====
   { path: '/family-setup', Component: FamilySetupLayout },

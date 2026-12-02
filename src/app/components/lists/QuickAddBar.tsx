@@ -1,7 +1,7 @@
 import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { Plus, Loader2 } from 'lucide-react';
 import { parseGroceryInput } from '../../lib/unitDetection';
-import { getLocalizedItemName } from '../../lib/i18n';
+import { getLocalizedItemName, t } from '../../lib/i18n';
 import { useData } from '../../lib/DataContext';
 import { toast } from 'sonner';
 import type { SupportedLanguage, GroceryItem } from '../../lib/types';
@@ -19,7 +19,7 @@ interface QuickAddBarProps {
 export function QuickAddBar({
   listId,
   language,
-  placeholder = 'Add item... (e.g. "2kg rice and milk")',
+  placeholder,
   allItems = [],
   onItemAdded,
 }: QuickAddBarProps) {
@@ -29,6 +29,8 @@ export function QuickAddBar({
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const { addItem, addItems } = useData();
+  // Ref guard so a fast double-tap/Enter can't submit twice before `loading` re-renders.
+  const submittingRef = useRef(false);
 
   const suggestions = useMemo(
     () => getSuggestions(text, allItems, language, 6),
@@ -48,13 +50,20 @@ export function QuickAddBar({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!text.trim() || loading) return;
+    if (!text.trim() || loading || submittingRef.current) return;
 
+    const parsed = parseGroceryInput(text.trim());
+    if (parsed.length === 0) {
+      // Nothing recognisable — don't call the API or claim we added 0 items.
+      toast.error(t('items.nothing_to_add', language));
+      inputRef.current?.focus();
+      return;
+    }
+
+    submittingRef.current = true;
     setLoading(true);
     setShowSuggestions(false);
     try {
-      const parsed = parseGroceryInput(text.trim());
-
       if (parsed.length === 1) {
         const p = parsed[0];
         await addItem(listId, {
@@ -64,7 +73,7 @@ export function QuickAddBar({
           unit: p.unit,
           category: p.category,
         });
-      } else if (parsed.length > 1) {
+      } else {
         await addItems(
           listId,
           parsed.map(p => ({
@@ -78,17 +87,25 @@ export function QuickAddBar({
       }
 
       setText('');
-      toast.success(`Added ${parsed.length} item${parsed.length > 1 ? 's' : ''}`);
+      toast.success(
+        parsed.length === 1
+          ? t('items.added_one', language)
+          : t('items.added_many', language).replace('{count}', String(parsed.length))
+      );
       onItemAdded?.();
     } catch (err: any) {
+      // Error toast already shown by DataContext; keep the text so the user can retry.
       console.error('Quick add error:', err);
     } finally {
+      submittingRef.current = false;
       setLoading(false);
       inputRef.current?.focus();
     }
   };
 
   const handleSuggestionSelect = useCallback(async (suggestion: Suggestion) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setShowSuggestions(false);
     setLoading(true);
     try {
@@ -100,15 +117,16 @@ export function QuickAddBar({
         category: (suggestion.category as any) || 'other',
       });
       setText('');
-      toast.success(`Added ${suggestion.name}`);
+      toast.success(t('items.added_name', language).replace('{name}', suggestion.name));
       onItemAdded?.();
     } catch (err) {
       console.error('Suggestion add error:', err);
     } finally {
+      submittingRef.current = false;
       setLoading(false);
       inputRef.current?.focus();
     }
-  }, [listId, addItem, onItemAdded]);
+  }, [listId, addItem, onItemAdded, language]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setText(e.target.value);
@@ -132,15 +150,18 @@ export function QuickAddBar({
             value={text}
             onChange={handleInputChange}
             onFocus={() => text.length >= 1 && setShowSuggestions(true)}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t('items.quick_add_placeholder', language)}
+            aria-label={t('items.quick_add_label', language)}
+            aria-busy={loading}
             className="w-full pl-4 pr-4 py-3 rounded-xl border border-border bg-card text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 dark:focus:ring-primary/20 outline-none transition-all text-sm shadow-sm"
-            disabled={loading}
+            enterKeyHint="done"
             data-quick-add
           />
         </div>
         <button
           type="submit"
           disabled={!text.trim() || loading}
+          aria-label={t('items.add_submit', language)}
           className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-md active:scale-95"
         >
           {loading ? (

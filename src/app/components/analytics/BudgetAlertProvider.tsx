@@ -1,12 +1,39 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { AlertTriangle, X, Bell, BellRing, TrendingUp, ChevronRight } from 'lucide-react';
 import { useData } from '../../lib/DataContext';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
-import { apiFetch } from '../../lib/supabase';
+import { apiFetch } from '../../lib/api';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate } from 'react-router';
+import { useCurrency } from '../../lib/currencyContext';
+import { localMonthKey, purchaseMonth, purchasedSpend, itemSpend, round2 } from './budgetMath';
+
+/**
+ * Shared family monthly budget goal. FamilyBudgetGoal calls
+ * `setFamilyBudget` after saving so alerts and Analytics update right away;
+ * `refreshFamilyBudget` re-reads it from the server.
+ */
+interface BudgetGoalContextType {
+  familyBudget: number | null;
+  setFamilyBudget: (amount: number | null) => void;
+  refreshFamilyBudget: () => Promise<void>;
+}
+
+const BUDGET_CTX_KEY = '__trolleybee_budget_goal_ctx__';
+const BudgetGoalContext: React.Context<BudgetGoalContextType | null> =
+  (globalThis as any)[BUDGET_CTX_KEY] ??= createContext<BudgetGoalContextType | null>(null);
+
+const budgetGoalFallback: BudgetGoalContextType = {
+  familyBudget: null,
+  setFamilyBudget: () => {},
+  refreshFamilyBudget: async () => {},
+};
+
+export function useBudgetGoal(): BudgetGoalContextType {
+  return useContext(BudgetGoalContext) ?? budgetGoalFallback;
+}
 
 interface BudgetAlert {
   id: string;
@@ -39,7 +66,7 @@ function extractMonth(alertId: string): string | null {
  */
 function cleanupOldDismissedAlerts(): void {
   try {
-    const currentMonth = new Date().toISOString().substring(0, 7);
+    const currentMonth = localMonthKey();
     const lastCleanup = localStorage.getItem(DISMISSED_CLEANUP_KEY);
     
     // Skip if already cleaned up this month
@@ -75,22 +102,29 @@ function getDismissedAlerts(): Set<string> {
 }
 
 function dismissAlert(id: string) {
-  const dismissed = getDismissedAlerts();
-  dismissed.add(id);
-  localStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissed]));
+  try {
+    const dismissed = getDismissedAlerts();
+    dismissed.add(id);
+    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissed]));
+  } catch { /* storage unavailable */ }
 }
 
 export function BudgetAlertProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const { lists, items, family } = useData();
+  const { lists, items, loadItems } = useData();
   const { language } = useLanguage();
+  const { currency } = useCurrency();
   const [alerts, setAlerts] = useState<BudgetAlert[]>([]);
   const [showPanel, setShowPanel] = useState(false);
-  const [familyBudget, setFamilyBudget] = useState<number | null>(null);
+  const [familyBudget, setFamilyBudgetState] = useState<number | null>(null);
   const checkedRef = useRef(false);
   const lastCheckRef = useRef<string>('');
-  const familyBudgetFetchedRef = useRef<string | null>(null);
+  const loadRequestedRef = useRef<Set<string>>(new Set());
   const navigate = useNavigate();
+  const familyId = user?.family_group_id ?? null;
+  // Which family the current familyBudget belongs to (ignore late responses)
+  const familyIdRef = useRef(familyId);
+  familyIdRef.current = familyId;
 
   // Clean up stale dismissed alert IDs from previous months on mount
   useEffect(() => {
@@ -98,64 +132,90 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
   }, []);
 
   // Fetch the family monthly budget goal from the server
-  useEffect(() => {
-    const familyId = family?.id;
-    if (!familyId || familyBudgetFetchedRef.current === familyId) return;
-    familyBudgetFetchedRef.current = familyId;
-    (async () => {
-      try {
-        const data = await apiFetch(`/family/${familyId}/monthly-budget`);
-        setFamilyBudget(data?.amount || null);
-      } catch (err) {
-        console.error('BudgetAlertProvider: failed to fetch family monthly budget:', err);
-      }
-    })();
-  }, [family?.id]);
+  const refreshFamilyBudget = useCallback(async () => {
+    const fid = familyIdRef.current;
+    if (!fid) return;
+    try {
+      const data = await apiFetch(`/family/${fid}/monthly-budget`);
+      if (familyIdRef.current !== fid) return; // family switched meanwhile
+      const amount = Number(data?.amount);
+      setFamilyBudgetState(amount > 0 ? amount : null);
+    } catch (err) {
+      console.error('BudgetAlertProvider: failed to fetch family monthly budget:', err);
+    }
+  }, []);
 
-  // Compute alerts client-side from existing data (no extra API call needed)
+  const setFamilyBudget = useCallback((amount: number | null) => {
+    setFamilyBudgetState(amount != null && amount > 0 ? amount : null);
+  }, []);
+
+  // Reload the goal whenever the family changes, and again when the app regains focus
+  // (another member may have changed it).
+  useEffect(() => {
+    setFamilyBudgetState(null);
+    setAlerts([]);
+    checkedRef.current = false;
+    lastCheckRef.current = '';
+    loadRequestedRef.current = new Set();
+    if (!familyId) return;
+    refreshFamilyBudget();
+    const onFocus = () => { refreshFamilyBudget(); };
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshFamilyBudget(); };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [familyId, refreshFamilyBudget]);
+
+  // The current family's lists only (archived ones included for monthly spend)
+  const familyLists = useMemo(
+    () => lists.filter(l => !familyId || !l.family_group_id || l.family_group_id === familyId),
+    [lists, familyId],
+  );
+
+  // Make sure we have items for the lists we need: budgeted active lists and,
+  // when there's a monthly goal, every list (archived lists can hold this month's spend).
+  useEffect(() => {
+    for (const list of familyLists) {
+      const needed = (familyBudget != null && familyBudget > 0) || (!list.is_archived && (list.budget ?? 0) > 0);
+      if (needed && !items[list.id] && !loadRequestedRef.current.has(list.id)) {
+        loadRequestedRef.current.add(list.id);
+        loadItems(list.id);
+      }
+    }
+  }, [familyLists, items, familyBudget, loadItems]);
+
+  // Compute alerts client-side from the same data the Analytics page uses
   const computeAlerts = useCallback(() => {
-    if (!user?.family_group_id) return;
+    if (!familyId) return;
 
     const dismissed = getDismissedAlerts();
-    const currentMonth = new Date().toISOString().substring(0, 7);
+    const currentMonth = localMonthKey();
     const newAlerts: BudgetAlert[] = [];
 
-    // Per-list budget alerts
-    const activeLists = lists.filter(l => !l.is_archived && l.budget && l.budget > 0);
-    for (const list of activeLists) {
-      const listItems = items[list.id] || [];
-      const purchased = listItems.filter(i => i.is_purchased);
-      const spent = purchased.reduce((sum, i) => sum + ((i.price || 0) * (i.quantity || 1)), 0);
-      const percentage = list.budget! > 0 ? Math.round((spent / list.budget!) * 100) : 0;
+    // Per-list budget alerts (active lists with a budget)
+    const budgetedLists = familyLists.filter(l => !l.is_archived && l.budget && l.budget > 0);
+    for (const list of budgetedLists) {
+      const spent = purchasedSpend(items[list.id] || []);
+      const budget = list.budget!;
+      const percentage = Math.round((spent / budget) * 100);
 
-      if (percentage >= 100) {
-        const id = `list_100_${list.id}_${currentMonth}`;
+      if (percentage >= 100 || percentage >= 80) {
+        const critical = percentage >= 100;
+        const id = `list_${critical ? 100 : 80}_${list.id}_${currentMonth}`;
         if (!dismissed.has(id)) {
           newAlerts.push({
             id,
-            type: 'list_over_budget',
+            type: critical ? 'list_over_budget' : 'list_near_budget',
             listId: list.id,
             listName: list.name,
             listIcon: list.icon,
             percentage,
-            spent: Math.round(spent * 100) / 100,
-            budget: list.budget!,
-            severity: 'critical',
-          });
-        }
-      } else if (percentage >= 80) {
-        const id = `list_80_${list.id}_${currentMonth}`;
-        if (!dismissed.has(id)) {
-          newAlerts.push({
-            id,
-            type: 'list_near_budget',
-            listId: list.id,
-            listName: list.name,
-            listIcon: list.icon,
-            percentage,
-            spent: Math.round(spent * 100) / 100,
-            budget: list.budget!,
-            severity: 'warning',
+            spent: round2(spent),
+            budget,
+            severity: critical ? 'critical' : 'warning',
           });
         }
       }
@@ -163,48 +223,28 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
 
     // ── Family-level monthly budget alerts ──
     if (familyBudget != null && familyBudget > 0) {
-      const now = new Date();
-      const thisMonth = now.toISOString().substring(0, 7);
-      // Sum spending across ALL non-archived lists for items purchased this month
+      // Everything bought this (local) month, archived lists included
       let familySpent = 0;
-      for (const list of lists.filter(l => !l.is_archived)) {
-        const listItems = items[list.id] || [];
-        const purchased = listItems.filter(i => {
-          if (!i.is_purchased) return false;
-          // If purchased_at is available, only count this month's purchases
-          if (i.purchased_at) {
-            return i.purchased_at.substring(0, 7) === thisMonth;
+      for (const list of familyLists) {
+        for (const item of items[list.id] || []) {
+          if (item.is_purchased && purchaseMonth(item) === currentMonth) {
+            familySpent += itemSpend(item);
           }
-          // Fallback: count all purchased items (no date info available)
-          return true;
-        });
-        familySpent += purchased.reduce((sum, i) => sum + ((i.price || 0) * (i.quantity || 1)), 0);
+        }
       }
 
       const familyPct = Math.round((familySpent / familyBudget) * 100);
-
-      if (familyPct >= 100) {
-        const id = `family_100_${currentMonth}`;
+      if (familyPct >= 80) {
+        const critical = familyPct >= 100;
+        const id = `family_${critical ? 100 : 80}_${familyId}_${currentMonth}`;
         if (!dismissed.has(id)) {
           newAlerts.push({
             id,
-            type: 'family_over_budget',
+            type: critical ? 'family_over_budget' : 'family_near_budget',
             percentage: familyPct,
-            spent: Math.round(familySpent * 100) / 100,
+            spent: round2(familySpent),
             budget: familyBudget,
-            severity: 'critical',
-          });
-        }
-      } else if (familyPct >= 80) {
-        const id = `family_80_${currentMonth}`;
-        if (!dismissed.has(id)) {
-          newAlerts.push({
-            id,
-            type: 'family_near_budget',
-            percentage: familyPct,
-            spent: Math.round(familySpent * 100) / 100,
-            budget: familyBudget,
-            severity: 'warning',
+            severity: critical ? 'critical' : 'warning',
           });
         }
       }
@@ -215,24 +255,26 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
       setShowPanel(true);
       checkedRef.current = true;
     }
-  }, [lists, items, user?.family_group_id, familyBudget]);
+  }, [familyLists, items, familyId, familyBudget]);
 
-  // Compute fingerprint of budget-related data
+  // Recompute only when budget-related numbers actually change
   useEffect(() => {
-    const fingerprint = lists
-      .filter(l => l.budget && l.budget > 0)
+    const currentMonth = localMonthKey();
+    const fingerprint = familyLists
       .map(l => {
         const listItems = items[l.id] || [];
-        const spent = listItems.filter(i => i.is_purchased).reduce((s, i) => s + ((i.price || 0) * (i.quantity || 1)), 0);
-        return `${l.id}:${spent}`;
+        const monthSpent = listItems
+          .filter(i => i.is_purchased && purchaseMonth(i) === currentMonth)
+          .reduce((s, i) => s + itemSpend(i), 0);
+        return `${l.id}:${l.is_archived ? 'a' : ''}:${l.budget ?? ''}:${purchasedSpend(listItems)}:${monthSpent}`;
       })
-      .join('|') + `||family:${familyBudget}`;
+      .join('|') + `||family:${familyId}:${familyBudget}:${currentMonth}`;
 
     if (fingerprint !== lastCheckRef.current) {
       lastCheckRef.current = fingerprint;
       computeAlerts();
     }
-  }, [computeAlerts, lists, items, familyBudget]);
+  }, [computeAlerts, familyLists, items, familyBudget, familyId]);
 
   const handleDismiss = (alertId: string) => {
     dismissAlert(alertId);
@@ -251,10 +293,11 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
   };
 
   const criticalCount = alerts.filter(a => a.severity === 'critical').length;
-  const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  const fmt = (n: number) =>
+    new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n || 0);
 
   return (
-    <>
+    <BudgetGoalContext.Provider value={{ familyBudget, setFamilyBudget, refreshFamilyBudget }}>
       {children}
 
       {/* Floating alert bell */}
@@ -265,6 +308,7 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0, opacity: 0 }}
             onClick={() => setShowPanel(true)}
+            aria-label={`${t('budget.budget_alerts', language)} (${alerts.length})`}
             className="fixed bottom-24 right-4 z-40 w-12 h-12 rounded-full shadow-lg flex items-center justify-center"
             style={{
               background: criticalCount > 0
@@ -322,6 +366,7 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
                   )}
                   <button
                     onClick={() => setShowPanel(false)}
+                    aria-label="Close budget alerts"
                     className="p-1.5 rounded-lg hover:bg-muted transition-colors"
                   >
                     <X className="w-5 h-5 text-muted-foreground" />
@@ -374,8 +419,8 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
                             : 'text-amber-600 dark:text-amber-300'
                         }`}>
                           {alert.listName
-                            ? `${alert.listName}: ₹${fmt(alert.spent)} / ₹${fmt(alert.budget)} (${alert.percentage}%)`
-                            : `₹${fmt(alert.spent)} / ₹${fmt(alert.budget)} (${alert.percentage}%)`
+                            ? `${alert.listName}: ${fmt(alert.spent)} / ${fmt(alert.budget)} (${alert.percentage}%)`
+                            : `${fmt(alert.spent)} / ${fmt(alert.budget)} (${alert.percentage}%)`
                           }
                         </p>
 
@@ -391,6 +436,7 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
                       </div>
                       <button
                         onClick={() => handleDismiss(alert.id)}
+                        aria-label="Dismiss alert"
                         className="p-1 rounded-md hover:bg-white/60 dark:hover:bg-white/10 transition-colors flex-shrink-0"
                       >
                         <X className="w-3.5 h-3.5 text-muted-foreground" />
@@ -415,6 +461,6 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
           </motion.div>
         )}
       </AnimatePresence>
-    </>
+    </BudgetGoalContext.Provider>
   );
 }

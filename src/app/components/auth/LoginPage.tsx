@@ -1,18 +1,30 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../../lib/AuthContext';
 import { t } from '../../lib/i18n';
 import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import trolleyBeeLogo from 'figma:asset/b6430b3fab5e6241c0b16cd1d758c1cb8ef14200.png';
 import { toast } from 'sonner';
+import { useAuthConfig, oauthErrorMessage } from './useAuthConfig';
 
 export function LoginPage() {
   const navigate = useNavigate();
   const { login, loginWithGoogle, loading, googleLoading } = useAuth();
+  const { googleEnabled } = useAuthConfig();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Coming back from a failed Google sign-in: show why, then tidy the URL.
+  useEffect(() => {
+    const msg = oauthErrorMessage(searchParams.get('error'));
+    if (msg) {
+      toast.error(msg);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,7 +35,6 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await login(email, password);
-      toast.success('Welcome back!');
     } catch (err: any) {
       toast.error(err.message || 'Login failed');
     } finally {
@@ -33,7 +44,11 @@ export function LoginPage() {
 
   const handleGoogleLogin = async () => {
     if (googleLoading) return; // Prevent double tap
-    await loginWithGoogle();
+    try {
+      await loginWithGoogle();
+    } catch (err: any) {
+      toast.error(err.message || 'Google sign-in failed');
+    }
   };
 
   const isAnyLoading = submitting || loading || googleLoading;
@@ -54,10 +69,11 @@ export function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-foreground/80 mb-1">{t('auth.email')}</label>
+              <label htmlFor="login-email" className="block text-sm font-medium text-foreground/80 mb-1">{t('auth.email')}</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <input
+                  id="login-email"
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
@@ -70,10 +86,11 @@ export function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-foreground/80 mb-1">{t('auth.password')}</label>
+              <label htmlFor="login-password" className="block text-sm font-medium text-foreground/80 mb-1">{t('auth.password')}</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
@@ -85,6 +102,8 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -113,6 +132,8 @@ export function LoginPage() {
             </button>
           </form>
 
+          {googleEnabled && (
+            <>
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-border" />
@@ -139,6 +160,8 @@ export function LoginPage() {
             )}
             {googleLoading ? 'Signing in...' : t('auth.google')}
           </button>
+            </>
+          )}
 
           <p className="text-center mt-6 text-sm text-muted-foreground">
             {t('auth.no_account')}{' '}

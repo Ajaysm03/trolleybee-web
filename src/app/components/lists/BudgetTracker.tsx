@@ -1,28 +1,39 @@
 import React, { useState } from 'react';
-import { IndianRupee, Pencil, X, AlertTriangle, Check } from 'lucide-react';
+import { Wallet, Pencil, AlertTriangle, Check } from 'lucide-react';
 import { Drawer } from 'vaul';
 import { useData } from '../../lib/DataContext';
 import { motion, AnimatePresence } from 'motion/react';
 import type { GroceryList, SupportedLanguage } from '../../lib/types';
+import { useCurrency } from '../../lib/currencyContext';
+import { formatCurrency } from '../../lib/formatCurrency';
+import { t } from '../../lib/i18n';
 
 interface BudgetTrackerProps {
   list: GroceryList;
+  /** Sum of prices of PURCHASED items (prices are line totals). */
+  spentTotal: number;
+  /** Sum of prices of ALL items on the list, purchased or not (null if no item has a price). */
   estimatedTotal: number | null;
   language: SupportedLanguage;
 }
 
-export function BudgetTracker({ list, estimatedTotal, language }: BudgetTrackerProps) {
+export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: BudgetTrackerProps) {
   const { setListBudget } = useData();
+  const { currency, currencySymbol } = useCurrency();
   const [showBudgetSheet, setShowBudgetSheet] = useState(false);
   const [budgetInput, setBudgetInput] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const money = (amount: number) => formatCurrency(amount, currency);
+
   const budget = list.budget;
-  const spent = estimatedTotal || 0;
+  const spent = spentTotal;
+  // The budget is compared against the whole list's estimated cost (purchased + still to buy).
+  const estimated = estimatedTotal ?? 0;
   const hasBudget = budget != null && budget > 0;
-  const percentage = hasBudget ? Math.min(Math.round((spent / budget!) * 100), 150) : 0;
-  const remaining = hasBudget ? budget! - spent : 0;
-  const isOverBudget = hasBudget && spent > budget!;
+  const percentage = hasBudget ? Math.min(Math.round((estimated / budget!) * 100), 150) : 0;
+  const remaining = hasBudget ? budget! - estimated : 0;
+  const isOverBudget = hasBudget && estimated > budget!;
   const isNearBudget = hasBudget && !isOverBudget && percentage >= 80;
 
   const budgetColor = isOverBudget
@@ -77,18 +88,18 @@ export function BudgetTracker({ list, estimatedTotal, language }: BudgetTrackerP
               onClick={handleOpenSheet}
               className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
-              <IndianRupee className="w-3 h-3" />
-              <span className="font-medium">Budget</span>
+              <Wallet className="w-3 h-3" />
+              <span className="font-medium">{t('budget.label', language)}</span>
               <Pencil className="w-2.5 h-2.5 ml-0.5 opacity-50" />
             </button>
             <span className={`text-xs font-semibold ${budgetColor}`}>
               {isOverBudget ? (
                 <span className="flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3" />
-                  Over by {'\u20B9'} {Math.abs(remaining).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                  {t('budget.over_by', language).replace('{amount}', money(Math.abs(remaining)))}
                 </span>
               ) : (
-                <span>{'\u20B9'} {remaining.toLocaleString('en-IN', { maximumFractionDigits: 0 })} remaining</span>
+                <span>{t('budget.remaining', language).replace('{amount}', money(remaining))}</span>
               )}
             </span>
           </div>
@@ -102,10 +113,12 @@ export function BudgetTracker({ list, estimatedTotal, language }: BudgetTrackerP
           </div>
           <div className="flex items-center justify-between mt-0.5">
             <span className="text-[10px] text-muted-foreground">
-              {'\u20B9'} {spent.toLocaleString('en-IN', { maximumFractionDigits: 0 })} spent
+              {t('budget.spent_of_estimated', language)
+                .replace('{spent}', money(spent))
+                .replace('{estimated}', money(estimated))}
             </span>
             <span className="text-[10px] text-muted-foreground">
-              of {'\u20B9'} {budget!.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+              {t('budget.of_budget', language).replace('{amount}', money(budget!))}
             </span>
           </div>
         </div>
@@ -114,8 +127,8 @@ export function BudgetTracker({ list, estimatedTotal, language }: BudgetTrackerP
           onClick={handleOpenSheet}
           className="mt-2 flex items-center gap-1.5 text-xs text-primary hover:text-primary-hover font-medium transition-colors"
         >
-          <IndianRupee className="w-3 h-3" />
-          Set Budget
+          <Wallet className="w-3 h-3" />
+          {t('budget.set', language)}
         </button>
       )}
 
@@ -131,7 +144,7 @@ export function BudgetTracker({ list, estimatedTotal, language }: BudgetTrackerP
             <div className="flex items-center gap-2 px-3 py-2 bg-red-50 dark:bg-red-500/10 rounded-xl border border-red-100 dark:border-red-500/20">
               <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0" />
               <span className="text-xs text-red-700 dark:text-red-400 font-medium">
-                You've exceeded your budget by {'\u20B9'} {Math.abs(remaining).toLocaleString('en-IN', { maximumFractionDigits: 0 })}!
+                {t('budget.exceeded_by', language).replace('{amount}', money(Math.abs(remaining)))}
               </span>
             </div>
           </motion.div>
@@ -149,21 +162,22 @@ export function BudgetTracker({ list, estimatedTotal, language }: BudgetTrackerP
               </div>
 
               <Drawer.Title className="text-center text-lg font-bold text-foreground pb-2">
-                {hasBudget ? 'Edit Budget' : 'Set Budget'}
+                {hasBudget ? t('budget.edit', language) : t('budget.set', language)}
               </Drawer.Title>
 
               <div className="px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
                 <p className="text-sm text-muted-foreground text-center mb-5">
-                  Set a spending limit for this list to track your expenses
+                  {t('budget.sheet_desc', language)}
                 </p>
 
                 <div className="relative mb-5">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">{'\u20B9'}</span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">{currencySymbol}</span>
                   <input
                     type="number"
                     value={budgetInput}
                     onChange={e => setBudgetInput(e.target.value)}
                     placeholder="0"
+                    aria-label={t('budget.label', language)}
                     min="0"
                     step="50"
                     className="w-full pl-10 pr-4 py-4 text-2xl font-bold text-center rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 dark:focus:ring-primary/20 outline-none transition-all"
@@ -184,7 +198,7 @@ export function BudgetTracker({ list, estimatedTotal, language }: BudgetTrackerP
                           : 'bg-muted text-muted-foreground hover:bg-muted/80'
                       }`}
                     >
-                      {'\u20B9'}{amount.toLocaleString('en-IN')}
+                      {currencySymbol}{amount.toLocaleString()}
                     </button>
                   ))}
                 </div>
@@ -195,7 +209,7 @@ export function BudgetTracker({ list, estimatedTotal, language }: BudgetTrackerP
                   className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary-hover disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg shadow-primary/20 dark:shadow-primary/20 transition-all active:scale-[0.98] mb-2"
                 >
                   <Check className="w-4 h-4" />
-                  {saving ? 'Saving...' : 'Save Budget'}
+                  {saving ? t('items.saving', language) : t('budget.save', language)}
                 </button>
 
                 {hasBudget && (
@@ -204,7 +218,7 @@ export function BudgetTracker({ list, estimatedTotal, language }: BudgetTrackerP
                     disabled={saving}
                     className="w-full py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
                   >
-                    Remove Budget
+                    {t('budget.remove', language)}
                   </button>
                 )}
               </div>
@@ -218,13 +232,14 @@ export function BudgetTracker({ list, estimatedTotal, language }: BudgetTrackerP
 
 /** Compact budget indicator for list cards on the home page */
 export function BudgetIndicator({ list, className = '' }: { list: GroceryList; className?: string }) {
+  const { currency } = useCurrency();
   const budget = list.budget;
   if (!budget || budget <= 0) return null;
 
   return (
     <span className={`text-[10px] text-muted-foreground flex items-center gap-0.5 ${className}`}>
-      <IndianRupee className="w-2.5 h-2.5" />
-      {budget.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+      <Wallet className="w-2.5 h-2.5" />
+      {formatCurrency(budget, currency)}
     </span>
   );
 }

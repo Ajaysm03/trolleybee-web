@@ -34,6 +34,12 @@ export function CompletionCelebration({ show, language, listIcon = '🎉', onCom
   const animFrameRef = useRef<number>(0);
   const startTimeRef = useRef(0);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  // Hold the latest onComplete in a ref so a new inline callback from the
+  // parent on every render doesn't restart the animation effect.
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   // ── Haptic feedback ──────────────────────────────────────────────
   const triggerHaptic = useCallback(() => {
@@ -189,7 +195,7 @@ export function CompletionCelebration({ show, language, listIcon = '🎉', onCom
         animFrameRef.current = requestAnimationFrame(animate);
       } else {
         ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-        onComplete?.();
+        onCompleteRef.current?.();
       }
     };
 
@@ -203,7 +209,8 @@ export function CompletionCelebration({ show, language, listIcon = '🎉', onCom
         audioCtxRef.current = null;
       }
     };
-  }, [show, createParticles, onComplete, playSound, triggerHaptic]);
+  // Runs once per celebration (each time `show` becomes true).
+  }, [show, createParticles, playSound, triggerHaptic]);
 
   return (
     <AnimatePresence>

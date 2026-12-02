@@ -13,25 +13,27 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
   const [showModal, setShowModal] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const inviteUrl = `${window.location.origin}?invite=${inviteCode}`;
+  // Opening this link takes the person through sign-in and then joins the family.
+  const inviteUrl = `${window.location.origin}/join?code=${encodeURIComponent(inviteCode)}`;
+  const shareText = `Join my family group "${familyName}" on TrolleyBee! Open this link to join: ${inviteUrl} (or enter invite code ${inviteCode})`;
 
   const handleCopy = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(inviteCode);
+      await navigator.clipboard.writeText(inviteUrl);
       setCopied(true);
-      toast.success('Invite code copied!');
+      toast.success('Invite link copied!');
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error('Failed to copy');
     }
-  }, [inviteCode]);
+  }, [inviteUrl]);
 
   const handleShare = useCallback(async () => {
     if (navigator.share) {
       try {
         await navigator.share({
           title: `Join ${familyName} on TrolleyBee`,
-          text: `Join my family group "${familyName}" on TrolleyBee! Use invite code: ${inviteCode}`,
+          text: `Join my family group "${familyName}" on TrolleyBee! Invite code: ${inviteCode}`,
           url: inviteUrl,
         });
       } catch (err: any) {
@@ -42,15 +44,13 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
     } else {
       // Fallback: copy to clipboard
       try {
-        await navigator.clipboard.writeText(
-          `Join my family group "${familyName}" on TrolleyBee! Use invite code: ${inviteCode}`
-        );
+        await navigator.clipboard.writeText(shareText);
         toast.success('Invite text copied to clipboard!');
       } catch {
         toast.error('Sharing not supported');
       }
     }
-  }, [familyName, inviteCode, inviteUrl]);
+  }, [familyName, inviteCode, inviteUrl, shareText]);
 
   const handleDownload = useCallback(() => {
     const svg = document.getElementById('invite-qr-code');
@@ -108,6 +108,7 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
         onClick={() => setShowModal(true)}
         className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
         title="Show QR Code"
+        aria-label="Show invite QR code"
       >
         <QrCode className="w-5 h-5" />
       </button>
@@ -134,10 +135,11 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
               <div className="flex items-center justify-between mb-5">
                 <div>
                   <h3 className="text-lg font-bold text-foreground">Invite via QR Code</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">Scan to join {familyName}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Scan with a phone camera to join {familyName}</p>
                 </div>
                 <button
                   onClick={() => setShowModal(false)}
+                  aria-label="Close"
                   className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground transition-colors"
                 >
                   <X className="w-5 h-5" />
@@ -179,7 +181,7 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
                     <Copy className="w-5 h-5 text-muted-foreground" />
                   )}
                   <span className="text-[10px] font-medium">
-                    {copied ? 'Copied!' : 'Copy Code'}
+                    {copied ? 'Copied!' : 'Copy Link'}
                   </span>
                 </button>
 

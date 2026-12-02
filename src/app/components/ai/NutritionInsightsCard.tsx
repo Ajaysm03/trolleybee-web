@@ -30,11 +30,12 @@ export function NutritionInsightsCard({ familyGroupId, language }: Props) {
     getCacheAge,
   } = useAiCache();
 
+  // Load (from cache when possible) whenever the family or language changes.
   useEffect(() => {
-    if (familyGroupId && !data && !loading) {
+    if (familyGroupId) {
       fetchNutrition(familyGroupId, language).catch(() => {});
     }
-  }, [familyGroupId]);
+  }, [familyGroupId, language, fetchNutrition]);
 
   const analyze = () => familyGroupId && fetchNutrition(familyGroupId, language, true).catch(() => {});
 
@@ -109,6 +110,15 @@ export function NutritionInsightsCard({ familyGroupId, language }: Props) {
 
   const cacheAge = getCacheAge('nutrition');
 
+  // AI output can be incomplete — fall back to safe defaults for every field.
+  const grade: string = typeof data?.grade === 'string' ? data.grade : '—';
+  const score = Math.max(0, Math.min(100, Number(data?.score) || 0));
+  const totalItems = Number(data?.total_items) || 0;
+  const categories: any[] = Array.isArray(data?.categories) ? data.categories.filter(Boolean) : [];
+  const insights: any[] = Array.isArray(data?.insights) ? data.insights.filter(Boolean) : [];
+  const missingNutrients: string[] = Array.isArray(data?.missing_nutrients) ? data.missing_nutrients.filter((n: unknown) => typeof n === 'string') : [];
+  const swaps: any[] = Array.isArray(data?.healthier_swaps) ? data.healthier_swaps.filter(Boolean) : [];
+
   return (
     <div className="mt-3 space-y-4">
       {/* Cache Status */}
@@ -128,25 +138,25 @@ export function NutritionInsightsCard({ familyGroupId, language }: Props) {
       >
         <div className="flex items-center gap-3 sm:gap-5 mb-4">
           {/* Grade Badge */}
-          <div className={`w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 rounded-2xl bg-gradient-to-br ${gradeColor[data.grade] || gradeColor.C} flex items-center justify-center flex-shrink-0`}>
-            <span className="text-xl sm:text-2xl md:text-3xl font-black text-white">{data.grade}</span>
+          <div className={`w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 rounded-2xl bg-gradient-to-br ${gradeColor[grade] || gradeColor.C} flex items-center justify-center flex-shrink-0`}>
+            <span className="text-xl sm:text-2xl md:text-3xl font-black text-white">{grade}</span>
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
               <p className="text-[11px] sm:text-xs text-muted-foreground">{t('ai.nutrition_score', language)}</p>
-              <span className="text-base sm:text-lg font-bold text-foreground">{data.score}/100</span>
+              <span className="text-base sm:text-lg font-bold text-foreground">{score}/100</span>
             </div>
             {/* Score Bar */}
             <div className="w-full h-2 sm:h-2.5 bg-muted/40 rounded-full overflow-hidden">
               <motion.div
                 initial={{ width: 0 }}
-                animate={{ width: `${data.score}%` }}
+                animate={{ width: `${score}%` }}
                 transition={{ duration: 0.8, ease: 'easeOut' }}
-                className={`h-full rounded-full bg-gradient-to-r ${gradeColor[data.grade] || gradeColor.C}`}
+                className={`h-full rounded-full bg-gradient-to-r ${gradeColor[grade] || gradeColor.C}`}
               />
             </div>
             <p className="text-[11px] sm:text-xs text-muted-foreground mt-1">
-              {data.total_items} {t('lists.items', language)}
+              {totalItems} {t('lists.items', language)}
             </p>
           </div>
         </div>
@@ -154,7 +164,7 @@ export function NutritionInsightsCard({ familyGroupId, language }: Props) {
         {/* Nutrition Balance Bars */}
         <h4 className="text-xs sm:text-sm font-semibold text-foreground mb-2">{t('ai.balance', language)}</h4>
         <div className="space-y-2 sm:space-y-2.5">
-          {(data.categories || []).map((cat: any, idx: number) => (
+          {categories.map((cat: any, idx: number) => (
             <motion.div
               key={idx}
               initial={{ opacity: 0, x: -5 }}
@@ -162,16 +172,16 @@ export function NutritionInsightsCard({ familyGroupId, language }: Props) {
               transition={{ delay: idx * 0.06 }}
               className="flex items-center gap-1.5 sm:gap-2"
             >
-              <span className="text-sm w-5 text-center flex-shrink-0">{cat.emoji}</span>
-              <span className="text-[11px] sm:text-xs text-foreground w-16 sm:w-24 md:w-28 truncate flex-shrink-0">{cat.name}</span>
+              <span className="text-sm w-5 text-center flex-shrink-0">{cat?.emoji ?? ''}</span>
+              <span className="text-[11px] sm:text-xs text-foreground w-16 sm:w-24 md:w-28 truncate flex-shrink-0">{cat?.name ?? ''}</span>
               <div className="flex-1 h-2 sm:h-2.5 bg-muted/40 rounded-full overflow-hidden min-w-0">
                 <div
-                  className={`h-full rounded-full transition-all ${statusColor(cat.status)}`}
-                  style={{ width: `${Math.min(cat.percentage, 100)}%` }}
+                  className={`h-full rounded-full transition-all ${statusColor(cat?.status)}`}
+                  style={{ width: `${Math.max(0, Math.min(Number(cat?.percentage) || 0, 100))}%` }}
                 />
               </div>
-              <span className={`text-[9px] sm:text-[10px] font-medium px-1.5 py-0.5 rounded-full flex-shrink-0 ${statusBadgeStyle(cat.status)}`}>
-                {cat.percentage}%
+              <span className={`text-[9px] sm:text-[10px] font-medium px-1.5 py-0.5 rounded-full flex-shrink-0 ${statusBadgeStyle(cat?.status)}`}>
+                {Number(cat?.percentage) || 0}%
               </span>
             </motion.div>
           ))}
@@ -179,20 +189,20 @@ export function NutritionInsightsCard({ familyGroupId, language }: Props) {
       </motion.div>
 
       {/* Insights — 2 columns on tablet+ */}
-      {data.insights && data.insights.length > 0 && (
+      {insights.length > 0 && (
         <div>
           <h3 className="text-sm sm:text-base font-semibold text-foreground mb-2 px-1">{t('ai.insights', language)}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {data.insights.map((insight: any, idx: number) => (
+            {insights.map((insight: any, idx: number) => (
               <motion.div
                 key={idx}
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: idx * 0.06 }}
-                className={`border rounded-xl p-3 sm:p-3.5 flex gap-2.5 ${insightStyle(insight.type)}`}
+                className={`border rounded-xl p-3 sm:p-3.5 flex gap-2.5 ${insightStyle(insight?.type)}`}
               >
-                <span className="text-lg flex-shrink-0">{insight.icon}</span>
-                <p className="text-xs sm:text-sm text-foreground leading-relaxed">{insight.text}</p>
+                <span className="text-lg flex-shrink-0">{insight?.icon ?? ''}</span>
+                <p className="text-xs sm:text-sm text-foreground leading-relaxed">{insight?.text ?? ''}</p>
               </motion.div>
             ))}
           </div>
@@ -200,7 +210,7 @@ export function NutritionInsightsCard({ familyGroupId, language }: Props) {
       )}
 
       {/* Missing Nutrients */}
-      {data.missing_nutrients && data.missing_nutrients.length > 0 && (
+      {missingNutrients.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -208,7 +218,7 @@ export function NutritionInsightsCard({ familyGroupId, language }: Props) {
         >
           <h4 className="text-sm font-semibold text-foreground mb-2">{t('ai.missing_nutrients', language)}</h4>
           <div className="flex flex-wrap gap-1.5">
-            {data.missing_nutrients.map((nutrient: string, idx: number) => (
+            {missingNutrients.map((nutrient: string, idx: number) => (
               <span key={idx} className="text-xs px-2.5 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 rounded-full font-medium">
                 {nutrient}
               </span>
@@ -218,11 +228,11 @@ export function NutritionInsightsCard({ familyGroupId, language }: Props) {
       )}
 
       {/* Healthier Swaps — responsive layout */}
-      {data.healthier_swaps && data.healthier_swaps.length > 0 && (
+      {swaps.length > 0 && (
         <div>
           <h3 className="text-sm sm:text-base font-semibold text-foreground mb-2 px-1">{t('ai.healthier_swaps', language)}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {data.healthier_swaps.map((swap: any, idx: number) => (
+            {swaps.map((swap: any, idx: number) => (
               <motion.div
                 key={idx}
                 initial={{ opacity: 0, y: 5 }}
@@ -232,14 +242,14 @@ export function NutritionInsightsCard({ familyGroupId, language }: Props) {
               >
                 <div className="flex items-center gap-1.5 sm:gap-2 mb-1.5 flex-wrap">
                   <span className="text-[11px] sm:text-xs px-2 py-0.5 bg-red-100 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-full line-through">
-                    {swap.current}
+                    {swap?.current ?? ''}
                   </span>
                   <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-muted-foreground flex-shrink-0" />
                   <span className="text-[11px] sm:text-xs px-2 py-0.5 bg-green-100 dark:bg-green-900/20 text-green-600 dark:text-green-400 rounded-full font-medium">
-                    {swap.suggested}
+                    {swap?.suggested ?? ''}
                   </span>
                 </div>
-                <p className="text-[11px] sm:text-xs text-muted-foreground">{swap.reason}</p>
+                <p className="text-[11px] sm:text-xs text-muted-foreground">{swap?.reason ?? ''}</p>
               </motion.div>
             ))}
           </div>

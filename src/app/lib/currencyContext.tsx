@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { apiFetch } from './supabase';
+import { apiFetch } from './api';
 import { useAuth } from './AuthContext';
 
 export type SupportedCurrency = 'INR' | 'USD' | 'EUR' | 'AED' | 'SGD';
@@ -65,21 +65,24 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
     return () => { cancelled = true; };
   }, [user?.family_group_id]);
 
+  /** Changes the currency. Rejects (and restores the old one) if the server didn't save it. */
   const setCurrency = useCallback(async (code: SupportedCurrency, familyId?: string) => {
+    const previous = currency;
     setCurrencyState(code);
     try { localStorage.setItem('trolleybee-currency', code); } catch {}
     const fid = familyId ?? user?.family_group_id;
-    if (fid) {
-      try {
-        await apiFetch(`/family/${fid}`, {
-          method: 'PUT',
-          body: JSON.stringify({ currency: code }),
-        });
-      } catch (err) {
-        console.error('[CurrencyProvider] Failed to persist currency to server:', err);
-      }
+    if (!fid) return;
+    try {
+      await apiFetch(`/family/${fid}`, {
+        method: 'PUT',
+        body: JSON.stringify({ currency: code }),
+      });
+    } catch (err) {
+      setCurrencyState(previous);
+      try { localStorage.setItem('trolleybee-currency', previous); } catch {}
+      throw err;
     }
-  }, [user?.family_group_id]);
+  }, [user?.family_group_id, currency]);
 
   return (
     <CurrencyContext.Provider value={{ currency, currencySymbol: getCurrencySymbol(currency), setCurrency }}>

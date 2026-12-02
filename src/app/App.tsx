@@ -65,24 +65,9 @@ class AppErrorBoundary extends Component<
 }
 
 /**
- * AuthGate — the SINGLE point that decides when to show the router.
- *
- * Problem it solves:
- *   After an OAuth redirect, the app reloads at "/". If RouterProvider renders
- *   BEFORE Supabase has restored the session, ProtectedRoute sees user=null
- *   and fires <Navigate to="/login" replace />, sending the user to the login
- *   page even though they just authenticated.
- *
- * How it works:
- *   1. On app start, auth `loading` is `true` while Supabase processes the
- *      session (from localStorage, URL hash tokens, etc.).
- *   2. AuthGate shows a splash screen and does NOT render RouterProvider.
- *   3. Once `loading` becomes `false` for the first time (initial auth check
- *      complete), AuthGate latches `ready = true` and renders RouterProvider.
- *   4. `ready` is a one-way latch — it never goes back to `false`. This means
- *      the router is never unmounted once rendered (preserving navigation state).
- *   5. If `loading` goes back to `true` later (e.g., during login()), the
- *      route guards inside the router handle it with their own loading screens.
+ * AuthGate — shows a splash screen until the app knows whether someone is
+ * signed in (GET /api/me), then renders the router. It latches: once the
+ * router is shown it is never unmounted, so navigation state is preserved.
  */
 function AuthGate() {
   const { loading } = useAuth();
@@ -93,7 +78,6 @@ function AuthGate() {
     if (!loading && !hasResolved.current) {
       hasResolved.current = true;
       setReady(true);
-      console.log('[AuthGate] Initial auth check complete — rendering router');
     }
   }, [loading]);
 

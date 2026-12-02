@@ -6,9 +6,27 @@ import {
 import { useLanguage } from '../../lib/LanguageContext';
 import { useAuth } from '../../lib/AuthContext';
 import { t } from '../../lib/i18n';
-import { apiFetch } from '../../lib/supabase';
+import { apiFetch } from '../../lib/api';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
+import { useCurrency } from '../../lib/currencyContext';
+
+/**
+ * Make one CSV cell safe:
+ *  - cells starting with = + - @ (or tab/CR) get a leading ' so spreadsheet
+ *    apps don't run them as formulas (CSV injection);
+ *  - every cell is quoted and inner quotes are doubled.
+ */
+function csvCell(value: unknown): string {
+  let text = value == null ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+/** Today's date as YYYY-MM-DD in local time (for file names). */
+function localDateString(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 interface ReceiptHistoryRecord {
   id: string;
@@ -38,6 +56,9 @@ export function ReceiptHistorySection({
 }: ReceiptHistorySectionProps) {
   const { language } = useLanguage();
   const { user } = useAuth();
+  const { currency } = useCurrency();
+  const formatMoney = (n: number) =>
+    new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(Number(n) || 0);
   const [expandedReceipt, setExpandedReceipt] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -113,48 +134,54 @@ export function ReceiptHistorySection({
   }, [user?.family_group_id, language, onRefresh, swipedId]);
 
   const handleExportCSV = useCallback(() => {
-    const data = filteredReceipts.length > 0 ? filteredReceipts : receipts;
+    // Export exactly what the user sees (search + filters applied)
+    const data = filteredReceipts;
     if (data.length === 0) {
-      toast.error('No receipts to export');
+      toast.error('No receipts match your filters — nothing to export');
       return;
     }
 
     const rows: string[] = [
-      'Receipt Date,Store,Item,Quantity,Unit,Price,Total,Scanned By'
+      ['Receipt Date', 'Store', 'Item', 'Quantity', 'Unit', `Price (${currency}, line total)`, `Receipt Total (${currency})`, 'Scanned By']
+        .map(csvCell).join(','),
     ];
 
     for (const r of data) {
       for (const item of (r.items || [])) {
         rows.push([
           r.receipt_date || '',
-          `"${(r.store_name || '').replace(/"/g, '""')}"`,
-          `"${(item.name || '').replace(/"/g, '""')}"`,
+          r.store_name || '',
+          item.name || '',
           item.quantity || 1,
           item.unit || 'pieces',
           (Number(item.price) || 0).toFixed(2),
           (Number(r.total) || 0).toFixed(2),
-          `"${(r.user_name || '').replace(/"/g, '""')}"`,
-        ].join(','));
+          r.user_name || '',
+        ].map(csvCell).join(','));
       }
     }
 
-    const csvContent = rows.join('\n');
+    // BOM so Excel opens UTF-8 (currency symbols, Indian-language names) correctly
+    const csvContent = '\uFEFF' + rows.join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `trolleybee-receipts-${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = `trolleybee-receipts-${localDateString()}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
     toast.success(t('receipt.exportSuccess', language));
-  }, [filteredReceipts, receipts, language]);
+  }, [filteredReceipts, currency, language]);
 
   const formatDate = (dateStr: string) => {
     try {
-      const date = new Date(dateStr);
+      // "YYYY-MM-DD" is a local calendar day — don't let it be read as UTC midnight
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || '');
+      const date = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(dateStr);
+      if (isNaN(date.getTime())) return dateStr;
       return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
     } catch {
       return dateStr;
@@ -225,6 +252,7 @@ export function ReceiptHistorySection({
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder={t('receipt.searchPlaceholder', language)}
+              aria-label={t('receipt.searchPlaceholder', language)}
               className="w-full pl-9 pr-8 py-2 text-sm rounded-full border border-border bg-input-background text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-primary"
               style={{ boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.06)' }}
             />
@@ -264,8 +292,9 @@ export function ReceiptHistorySection({
             >
               <div className="bg-card rounded-xl border border-border p-3 space-y-2.5">
                 <div>
-                  <label className="text-xs text-muted-foreground font-medium">{t('receipt.filterStore', language)}</label>
+                  <label htmlFor="receipt-filter-store" className="text-xs text-muted-foreground font-medium">{t('receipt.filterStore', language)}</label>
                   <select
+                    id="receipt-filter-store"
                     value={filterStore}
                     onChange={e => setFilterStore(e.target.value)}
                     className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-border bg-input-background text-foreground outline-none focus:border-primary"
@@ -278,8 +307,9 @@ export function ReceiptHistorySection({
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="text-xs text-muted-foreground font-medium">{t('receipt.filterFrom', language)}</label>
+                    <label htmlFor="receipt-filter-from" className="text-xs text-muted-foreground font-medium">{t('receipt.filterFrom', language)}</label>
                     <input
+                      id="receipt-filter-from"
                       type="date"
                       value={filterDateFrom}
                       onChange={e => setFilterDateFrom(e.target.value)}
@@ -287,8 +317,9 @@ export function ReceiptHistorySection({
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-muted-foreground font-medium">{t('receipt.filterTo', language)}</label>
+                    <label htmlFor="receipt-filter-to" className="text-xs text-muted-foreground font-medium">{t('receipt.filterTo', language)}</label>
                     <input
+                      id="receipt-filter-to"
                       type="date"
                       value={filterDateTo}
                       onChange={e => setFilterDateTo(e.target.value)}
@@ -338,6 +369,8 @@ export function ReceiptHistorySection({
                 <button
                   onClick={() => handleDelete(receipt.id)}
                   disabled={isDeleting}
+                  aria-label={`Delete receipt from ${receipt.store_name}`}
+                  tabIndex={isSwiped ? 0 : -1}
                   className="text-white p-2"
                 >
                   {isDeleting ? (
@@ -361,6 +394,7 @@ export function ReceiptHistorySection({
                     if (isSwiped) { setSwipedId(null); return; }
                     setExpandedReceipt(isExpanded ? null : receipt.id);
                   }}
+                  aria-expanded={isExpanded}
                   className="w-full px-4 py-3.5 flex items-center gap-3 text-left hover:bg-muted/20 transition-colors"
                 >
                   <div
@@ -390,7 +424,7 @@ export function ReceiptHistorySection({
                   </div>
                   <div className="text-right flex-shrink-0 flex flex-col items-end gap-1">
                     <p className="text-sm font-bold" style={{ color: 'var(--primary)' }}>
-                      ₹{receipt.total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      {formatMoney(receipt.total)}
                     </p>
                     <div
                       className="w-6 h-6 rounded-full flex items-center justify-center"
@@ -431,7 +465,7 @@ export function ReceiptHistorySection({
                                   {item.quantity > 1 ? `×${item.quantity}` : ''}{item.unit !== 'pieces' ? ` ${item.unit}` : ''}
                                 </span>
                                 <span className="text-sm font-semibold text-foreground flex-shrink-0">
-                                  ₹{item.price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                                  {formatMoney(item.price)}
                                 </span>
                               </div>
                               {idx < receipt.items.length - 1 && <div className="h-px bg-border/50 ml-7" />}
@@ -444,7 +478,7 @@ export function ReceiptHistorySection({
                             {t('receipt.scannedBy', language)} {receipt.user_name}
                           </span>
                           <span className="text-sm font-bold text-foreground">
-                            ₹{receipt.total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                            {formatMoney(receipt.total)}
                           </span>
                         </div>
                         {/* Action buttons — pill style */}

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Sparkles, X, Plus, Loader2 } from 'lucide-react';
-import { apiFetch } from '../../lib/supabase';
+import { apiFetch } from '../../lib/api';
 import { useData } from '../../lib/DataContext';
 
 interface PredictedItem {
@@ -52,7 +52,7 @@ export function PredictiveListCard({ familyGroupId }: PredictiveListCardProps) {
     if (!familyGroupId || dismissed) return;
     setLoading(true);
     try {
-      const data = await apiFetch(`/ai/predict-list?familyGroupId=${familyGroupId}`, {}, true);
+      const data = await apiFetch(`/ai/predict-list?familyGroupId=${encodeURIComponent(familyGroupId)}`, {});
       const predicted: PredictedItem[] = Array.isArray(data)
         ? data
         : Array.isArray(data?.items)
