@@ -40,3 +40,5 @@ Documents/
 .vercel
 .env*.local
 supabase/.temp/
+.env*
+!.env.example
