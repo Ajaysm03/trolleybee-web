@@ -49,6 +49,8 @@ export default defineConfig(({ mode }) => {
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Registered from src/main.tsx (registerSW) so updates reload the page automatically.
+      injectRegister: false,
       // Pre-cache all built JS/CSS/font assets so repeat visits load instantly
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff,woff2,ttf,svg,png,ico}'],
