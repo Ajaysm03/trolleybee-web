@@ -101,7 +101,7 @@ export function FullEditSheet({ item, language, open, onOpenChange, onSaved }: F
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 bg-black/30 z-50" />
         <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>
-          <div className="bg-card rounded-t-2xl shadow-2xl max-h-[85vh] flex flex-col">
+          <div className="bg-card rounded-t-2xl shadow-2xl pb-[env(safe-area-inset-bottom)] max-h-[85dvh] flex flex-col">
             {/* Handle */}
             <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
               <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />

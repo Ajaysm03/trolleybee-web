@@ -436,21 +436,23 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
     <DndProvider backend={TouchBackend} options={{ enableMouseEvents: true, delayTouchStart: 150 }}>
       <div className="flex flex-col h-full bg-background">
         {/* Header */}
-        <div className="bg-card border-b border-border px-4 pt-3 pb-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <button onClick={onBack} aria-label={t('common.back', language)} className="p-2 -ml-2 rounded-xl hover:bg-muted active:bg-muted/80 transition-colors">
+        <div className="bg-card border-b border-border px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            {/* min-w-0 lets a long list name shrink instead of pushing the buttons off-screen */}
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              <button onClick={onBack} aria-label={t('common.back', language)} className="p-2.5 -ml-2.5 flex-shrink-0 rounded-xl hover:bg-muted active:bg-muted/80 transition-colors">
                 <ArrowLeft className="w-5 h-5 text-foreground" />
               </button>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xl">{list.icon}</span>
-                  <h2 className="text-lg font-bold text-foreground">{list.name}</h2>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xl flex-shrink-0">{list.icon}</span>
+                  {/* At most two lines on phones; the full name is in the tooltip */}
+                  <h2 className="text-base sm:text-lg font-bold text-foreground leading-snug line-clamp-2 break-words" title={list.name}>{list.name}</h2>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
               {/* Shop Mode toggle */}
               <button
                 onClick={() => {
@@ -460,7 +462,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                     return next;
                   });
                 }}
-                className={`p-2 rounded-xl transition-colors ${
+                className={`p-2.5 rounded-xl transition-colors ${
                   shopMode
                     ? 'bg-primary/15 dark:bg-primary/20 text-primary ring-1 ring-primary/30'
                     : 'hover:bg-muted text-foreground'
@@ -475,7 +477,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
               <div className="relative">
                 <button
                   onClick={() => { setShowShareMenu(!showShareMenu); setShowListMenu(false); }}
-                  className="p-2 rounded-xl hover:bg-muted text-foreground"
+                  className="p-2.5 rounded-xl hover:bg-muted text-foreground"
                   aria-label={t('lists.share', language)}
                   aria-expanded={showShareMenu}
                   aria-haspopup="menu"
@@ -488,19 +490,19 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                     <div className="absolute right-0 top-10 bg-card rounded-xl shadow-lg border border-border py-1 z-20 min-w-[160px]">
                       <button
                         onClick={handleShareCopyText}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted"
+                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
                       >
                         <Copy className="w-4 h-4" /> {t('lists.copy_as_text', language)}
                       </button>
                       <button
                         onClick={handleShareNative}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted"
+                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
                       >
                         <Share2 className="w-4 h-4" /> {t('lists.share_action', language)}
                       </button>
                       <button
                         onClick={handlePrint}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted"
+                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
                       >
                         <Printer className="w-4 h-4" /> {t('lists.print', language)}
                       </button>
@@ -512,7 +514,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
               <div className="relative">
               <button
                 onClick={() => { setShowListMenu(!showListMenu); setShowShareMenu(false); }}
-                className="p-2 rounded-xl hover:bg-muted text-foreground"
+                className="p-2.5 rounded-xl hover:bg-muted text-foreground"
                 aria-label={t('lists.more_options', language)}
                 aria-expanded={showListMenu}
                 aria-haspopup="menu"
@@ -526,13 +528,13 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                   <div className="absolute right-0 top-10 bg-card rounded-xl shadow-lg border border-border py-1 z-20 min-w-[180px]">
                     <button
                       onClick={() => { setShowMembersSheet(true); setShowListMenu(false); }}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted"
+                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
                     >
                       <Users className="w-4 h-4" /> {t('lists.manage_members', language)}
                     </button>
                     <button
                       onClick={handleArchive}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted"
+                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
                     >
                       {list.is_archived ? (
                         <><ArchiveRestore className="w-4 h-4" /> {t('lists.unarchive', language)}</>
@@ -542,7 +544,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                     </button>
                     <button
                       onClick={handleDelete}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
+                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
                     >
                       <Trash2 className="w-4 h-4" /> {t('lists.delete', language)}
                     </button>
@@ -602,7 +604,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
             <div className="relative">
               <button
                 onClick={() => { setShowSortMenu(!showSortMenu); setShowFilterMenu(false); }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                   isDragMode
                     ? 'bg-primary/15 dark:bg-primary/20 text-primary ring-1 ring-primary/30'
                     : 'bg-muted/50 hover:bg-muted text-muted-foreground'
@@ -654,7 +656,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
               <div className="relative">
                 <button
                   onClick={() => { setShowFilterMenu(!showFilterMenu); setShowSortMenu(false); }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                     filterPerson
                       ? 'bg-primary/15 dark:bg-primary/20 text-primary hover:bg-primary/25 dark:hover:bg-primary/30'
                       : 'bg-muted/50 hover:bg-muted text-muted-foreground'
@@ -819,7 +821,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
         </div>
 
         {/* Bottom bar: Quick Add + Voice */}
-        <div className="fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-sm border-t border-border p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-2px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_-2px_12px_rgba(0,0,0,0.2)]">
+        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-3xl bg-card/95 backdrop-blur-sm border-t border-border p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-2px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_-2px_12px_rgba(0,0,0,0.2)]">
           <div className="flex items-end gap-3 max-w-lg mx-auto">
             <div className="flex-1">
               <QuickAddBar

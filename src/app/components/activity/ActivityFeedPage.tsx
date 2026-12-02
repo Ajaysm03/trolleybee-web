@@ -221,7 +221,7 @@ export function ActivityFeedPage() {
         <button
           onClick={() => fetchActivity(true)}
           disabled={refreshing || loading}
-          className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+          className="flex items-center gap-1.5 p-2.5 -m-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50"
           aria-label="Refresh activity"
         >
           <RefreshCw

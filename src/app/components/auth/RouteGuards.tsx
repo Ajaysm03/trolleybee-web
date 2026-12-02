@@ -12,7 +12,7 @@ import trolleyBeeLogo from 'figma:asset/b6430b3fab5e6241c0b16cd1d758c1cb8ef14200
 /** Shared full-screen loading spinner */
 function LoadingScreen() {
   return (
-    <div className="h-screen flex flex-col items-center justify-center bg-background">
+    <div className="h-dvh flex flex-col items-center justify-center bg-background">
       <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-20 h-20 object-contain mb-6" />
       <h1 className="text-2xl font-bold text-foreground mb-2">TrolleyBee</h1>
       <Loader2 className="w-6 h-6 text-primary animate-spin mt-4" />

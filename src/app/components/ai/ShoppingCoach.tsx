@@ -87,7 +87,8 @@ export function ShoppingCoach() {
         <button
           onClick={() => setOpen(true)}
           aria-label="Open AI Shopping Coach"
-          className="fixed bottom-28 right-4 z-50 w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all hover:scale-105 active:scale-95 xl:bottom-6"
+          // z-40 so dialogs and bottom sheets (z-50) cover it; sits above the floating nav bar on mobile
+          className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-40 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shadow-lg transition-all hover:scale-105 active:scale-95 xl:bottom-6"
           style={{
             background: 'linear-gradient(135deg, #2E7D32, #43A047)',
             boxShadow: '0 4px 20px rgba(46,125,50,0.45)',
@@ -100,10 +101,11 @@ export function ShoppingCoach() {
       {/* Chat panel */}
       {open && (
         <div
-          className="fixed bottom-28 right-4 z-50 flex flex-col rounded-2xl overflow-hidden xl:bottom-6"
+          // Fits small phones: never wider than the screen minus margins, never taller than the space above the nav bar.
+          className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-3 sm:right-4 z-50 flex flex-col rounded-2xl overflow-hidden xl:bottom-6"
           style={{
-            width: 380,
-            height: 520,
+            width: 'min(380px, calc(100vw - 24px))',
+            height: 'min(520px, calc(100dvh - 9rem - env(safe-area-inset-bottom)))',
             background: 'rgba(255,255,255,0.08)',
             backdropFilter: 'blur(24px) saturate(180%)',
             WebkitBackdropFilter: 'blur(24px) saturate(180%)',

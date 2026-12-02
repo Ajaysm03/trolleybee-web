@@ -53,7 +53,16 @@ export async function chat(opts: {
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     console.error(`[openai] ${res.status}: ${detail.slice(0, 500)}`);
+    // 429 with insufficient_quota = the OpenAI account has no credit left (not a temporary rate limit).
+    if (res.status === 429 && detail.includes('insufficient_quota')) {
+      console.error('[openai] The OpenAI account is out of credit — add billing at https://platform.openai.com/settings/organization/billing');
+      throw new HttpError(503, 'AI features are temporarily unavailable. Please try again later.');
+    }
     if (res.status === 429) throw new HttpError(429, 'The AI service is busy. Please try again in a minute.');
+    if (res.status === 401) {
+      console.error('[openai] OPENAI_API_KEY was rejected — check the key in Vercel → Settings → Environment Variables');
+      throw new HttpError(503, 'AI features are temporarily unavailable. Please try again later.');
+    }
     throw new HttpError(502, 'The AI service returned an error.');
   }
 

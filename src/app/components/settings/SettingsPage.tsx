@@ -468,7 +468,11 @@ export function SettingsPage() {
           </div>
           <button
             onClick={handleToggleCelebrationSound}
-            className={`relative w-11 h-6 rounded-full transition-colors ${
+            role="switch"
+            aria-checked={!celebrationSoundMuted}
+            aria-label={t('settings.celebration_sound', language)}
+            // after:-inset-2.5 = a larger invisible tap area around the small switch
+            className={`relative flex-shrink-0 after:absolute after:content-[''] after:-inset-2.5 w-11 h-6 rounded-full transition-colors ${
               celebrationSoundMuted ? 'bg-muted' : 'bg-primary'
             }`}
           >

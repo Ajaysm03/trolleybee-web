@@ -39,14 +39,15 @@ export function AiHubPage() {
             <button
               key={section.id}
               onClick={() => setActiveSection(section.id)}
-              className={`flex-1 min-w-0 flex items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition-all ${
+              className={`flex-1 min-w-0 flex flex-col min-[420px]:flex-row items-center justify-center gap-0.5 min-[420px]:gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium leading-tight text-center transition-all ${
                 activeSection === section.id
                   ? 'bg-background shadow-sm text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <span className="flex-shrink-0">{section.emoji}</span>
-              <span className="truncate">{section.label}</span>
+              {/* Narrow phones: emoji above the name and the name may wrap, so it is never cut off */}
+              <span className="min-[420px]:truncate">{section.label}</span>
             </button>
           ))}
         </div>

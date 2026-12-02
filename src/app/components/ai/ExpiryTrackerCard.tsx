@@ -287,7 +287,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
       <div className="mt-4 flex flex-col items-center justify-center py-12 text-center">
         <AlertTriangle className="w-10 h-10 text-red-400 mb-3" />
         <p className="text-sm text-red-500 mb-4 max-w-xs sm:max-w-sm break-words">{error}</p>
-        <button onClick={analyze} className="text-sm text-orange-500 font-medium">{t('ai.refresh', language)}</button>
+        <button onClick={analyze} className="text-sm text-orange-500 font-medium px-4 py-2.5 rounded-xl hover:bg-muted">{t('ai.refresh', language)}</button>
       </div>
     );
   }

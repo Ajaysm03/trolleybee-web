@@ -348,7 +348,7 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
             >
               <motion.div
                 style={{ y: sheetY }}
-                className="bg-card rounded-t-3xl shadow-2xl border-t border-border max-h-[75vh] flex flex-col"
+                className="bg-card rounded-t-3xl shadow-2xl pb-[env(safe-area-inset-bottom)] border-t border-border max-h-[75dvh] flex flex-col"
               >
               {/* Drag handle — swipe down to dismiss */}
               <div

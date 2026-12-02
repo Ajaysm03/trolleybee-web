@@ -44,7 +44,7 @@ class AppErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="h-screen flex flex-col items-center justify-center bg-background">
+        <div className="h-dvh flex flex-col items-center justify-center bg-background">
           <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-20 h-20 object-contain mb-6" />
           <h1 className="text-2xl font-bold text-foreground mb-2">TrolleyBee</h1>
           <p className="text-muted-foreground mb-4">Something went wrong</p>
@@ -83,7 +83,7 @@ function AuthGate() {
 
   if (!ready) {
     return (
-      <div className="h-screen flex flex-col items-center justify-center bg-background">
+      <div className="h-dvh flex flex-col items-center justify-center bg-background">
         <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-20 h-20 object-contain mb-6" />
         <h1 className="text-2xl font-bold text-foreground mb-2">TrolleyBee</h1>
         <Loader2 className="w-6 h-6 text-primary animate-spin mt-4" />

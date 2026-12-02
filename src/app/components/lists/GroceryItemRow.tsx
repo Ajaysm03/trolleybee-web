@@ -268,7 +268,8 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               onClick={handleToggle}
               aria-pressed={isPurchased}
               aria-label={(isPurchased ? t('items.mark_not_purchased', language) : t('items.mark_purchased', language)).replace('{name}', displayName)}
-              className={`flex-shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all ${
+              // after:-inset-2.5 = a 44px invisible tap area around the 28px circle (measured inside the 2px border)
+              className={`relative after:absolute after:content-[''] after:-inset-2.5 flex-shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all ${
                 isPurchased
                   ? 'bg-green-500 border-green-500'
                   : 'border-muted-foreground/30 hover:border-primary hover:bg-primary/10 dark:hover:bg-primary/10'
@@ -298,7 +299,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               <div className={`flex items-center gap-1.5 font-medium text-sm leading-tight ${
                 isPurchased ? 'line-through text-muted-foreground' : 'text-foreground'
               }`}>
-                <span>{displayName}</span>
+                <span className="min-w-0 break-words">{displayName}</span>
                 {!isPurchased && (
                   <NutritionBadge canonicalName={item.canonical_name} />
                 )}
@@ -314,11 +315,11 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               </div>
 
               {/* Tappable quantity/unit */}
-              <div className="flex items-center gap-2 mt-0.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
                 <button
                   onClick={handleQuantityTap}
                   aria-label={t('items.edit_quantity_of', language).replace('{name}', displayName)}
-                  className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-md transition-colors ${
+                  className={`relative after:absolute after:content-[''] after:-inset-y-2.5 after:-inset-x-1 inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-md transition-colors ${
                     isPurchased
                       ? 'text-muted-foreground'
                       : 'text-primary bg-primary/10 dark:bg-primary/10 hover:bg-primary/15 dark:hover:bg-primary/20 active:bg-primary/25 dark:active:bg-primary/30'
@@ -336,9 +337,10 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               </div>
 
               {/* Added by + time ago */}
-              <div className="flex items-center gap-2 mt-1">
+              {/* Each phrase stays on one line; the row wraps between phrases on narrow screens */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
                 {(item.created_by || item.created_by_name) && (
-                  <span className="text-[10px] text-muted-foreground/70 flex items-center gap-0.5">
+                  <span className="text-[11px] text-muted-foreground flex items-center gap-0.5 whitespace-nowrap">
                     <User className="w-2.5 h-2.5" />
                     {resolvedCreatorName}
                     {item.created_at && (
@@ -350,7 +352,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                   </span>
                 )}
                 {isPurchased && (item.purchased_by || item.purchased_by_name) && (
-                  <span className="text-[10px] text-green-500 dark:text-green-400 flex items-center gap-0.5">
+                  <span className="text-[11px] text-green-600 dark:text-green-400 flex items-center gap-0.5 whitespace-nowrap">
                     <Check className="w-2.5 h-2.5" />
                     {resolvedPurchaserName}
                     {item.purchased_at && (
@@ -363,7 +365,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
 
             {/* Notes indicator */}
             {item.notes && (
-              <span className="text-[10px] text-primary bg-primary/10 dark:bg-primary/10 px-2 py-0.5 rounded-full flex-shrink-0 font-medium">
+              <span className="text-[11px] text-primary bg-primary/10 dark:bg-primary/10 px-2 py-0.5 rounded-full flex-shrink-0 font-medium">
                 {t('items.note_badge', language)}
               </span>
             )}
@@ -377,7 +379,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                 aria-haspopup="menu"
                 // Always visible on phones/touch screens and on keyboard focus; on
                 // wide mouse-driven screens it fades in when the row is hovered/focused.
-                className={`p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all opacity-100 focus-visible:opacity-100 ${
+                className={`p-2.5 -m-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all opacity-100 focus-visible:opacity-100 ${
                   showMenu ? '' : 'sm:pointer-fine:[.group:not(:hover):not(:focus-within)_&]:opacity-0'
                 }`}
               >
@@ -391,11 +393,11 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.9, y: -4 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute right-0 top-8 bg-card rounded-xl shadow-xl border border-border py-1 z-20 min-w-[140px]"
+                    className="absolute right-0 top-10 bg-card rounded-xl shadow-xl border border-border py-1 z-20 min-w-[160px]"
                   >
                     <button
                       onClick={handleOpenFullEdit}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted"
+                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
                     >
                       <Pencil className="w-4 h-4" /> {t('voice.edit', language)}
                     </button>

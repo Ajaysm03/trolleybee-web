@@ -24,7 +24,7 @@ export function ListDetailPage() {
 
   if (!list) {
     return (
-      <div className="h-screen flex flex-col items-center justify-center bg-background">
+      <div className="h-dvh flex flex-col items-center justify-center bg-background">
         <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-16 h-16 object-contain mb-4" />
         <Loader2 className="w-6 h-6 text-primary animate-spin" />
       </div>
@@ -32,7 +32,9 @@ export function ListDetailPage() {
   }
 
   return (
-    <div className="h-screen flex flex-col">
+    // Phones: full width. Tablets in landscape / desktops: a centred, readable column.
+    // h-dvh follows the mobile browser's moving address bar (h-screen can hide the bottom).
+    <div className="h-dvh flex flex-col w-full max-w-3xl mx-auto lg:border-x lg:border-border">
       {/* key: remount per list so per-list state (sort, custom order, menus) never leaks between lists */}
       <ListDetail
         key={list.id}

@@ -18,6 +18,8 @@ export function ListsHome() {
   const { lists, createList, familyMembers, family } = useData();
   const { language } = useLanguage();
   const navigate = useNavigate();
+  // "1 item" / "2 items" (other languages use the same word for both)
+  const itemsLabel = (n: number) => (n === 1 && language === 'en' ? 'item' : t('lists.items', language));
   const [showCreate, setShowCreate] = useState(false);
   const [newListName, setNewListName] = useState('');
   const [selectedIcon, setSelectedIcon] = useState('🛒');
@@ -153,9 +155,9 @@ export function ListsHome() {
                   toast.error(t('lists.copy_failed', language));
                 }
               }}
-              className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 rounded-lg hover:bg-green-200 dark:hover:bg-green-900/60 transition-colors"
+              className="flex-shrink-0 flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 rounded-lg hover:bg-green-200 dark:hover:bg-green-900/60 transition-colors"
             >
-              <Copy className="w-3 h-3" /> {t('lists.copy', language)}
+              <Copy className="w-3.5 h-3.5" /> {t('lists.copy', language)}
             </button>
           </div>
         </div>
@@ -174,7 +176,8 @@ export function ListsHome() {
           </button>
         </div>
       ) : (
-        <div className="grid gap-3 xl:grid-cols-2">
+        // grid-cols-1 = minmax(0,1fr): cards shrink to the screen and long names get "…"
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           <AnimatePresence>
             {activeLists.map(list => {
               const memberCount = getMemberCount(list);
@@ -193,8 +196,9 @@ export function ListsHome() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-foreground truncate">{list.name}</h3>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                      <span>{list.item_count || 0} {t('lists.items', language)}</span>
+                    {/* whitespace-nowrap: each fact stays on one line; the row wraps between facts on narrow phones */}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground mt-0.5 [&>span]:whitespace-nowrap">
+                      <span>{list.item_count || 0} {itemsLabel(list.item_count || 0)}</span>
                       {(list.purchased_count || 0) > 0 && (
                         <>
                           <span className="text-border">|</span>
@@ -257,7 +261,7 @@ export function ListsHome() {
                   <span className="text-lg">{list.icon}</span>
                   <div className="flex-1">
                     <span className="text-sm font-medium text-muted-foreground">{list.name}</span>
-                    <span className="text-xs text-muted-foreground/70 ml-2">{list.item_count || 0} {t('lists.items', language)}</span>
+                    <span className="text-xs text-muted-foreground/70 ml-2">{list.item_count || 0} {itemsLabel(list.item_count || 0)}</span>
                   </div>
                 </button>
               ))}
@@ -280,7 +284,7 @@ export function ListsHome() {
               initial={{ y: 100 }}
               animate={{ y: 0 }}
               exit={{ y: 100 }}
-              className="bg-card rounded-2xl shadow-2xl w-full max-w-md border border-border max-h-[85vh] flex flex-col"
+              className="bg-card rounded-2xl shadow-2xl w-full max-w-md border border-border max-h-[85dvh] flex flex-col"
               onClick={e => e.stopPropagation()}
             >
               <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">

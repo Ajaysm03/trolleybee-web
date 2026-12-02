@@ -226,19 +226,19 @@ export function ReceiptHistorySection({
           <button
             onClick={onRefresh}
             disabled={loading}
-            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+            className="p-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             title="Refresh"
             aria-label="Refresh receipt history"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <button
             onClick={handleExportCSV}
-            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+            className="p-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             title={t('receipt.exportCSV', language)}
             aria-label="Export receipts as CSV"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-4 h-4" />
           </button>
         </div>
       </div>

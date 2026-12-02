@@ -168,7 +168,7 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 bg-black/40 z-50" />
         <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>
-          <div className="bg-card rounded-t-3xl shadow-2xl">
+          <div className="bg-card rounded-t-3xl shadow-2xl pb-[env(safe-area-inset-bottom)]">
             {/* Drag handle */}
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />

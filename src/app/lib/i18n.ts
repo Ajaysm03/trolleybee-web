@@ -395,7 +395,7 @@ const translations: Record<SupportedLanguage, Translations> = {
     'items.added_one': 'Added 1 item',
     'items.added_many': 'Added {count} items',
     'items.nothing_to_add': 'Couldn\'t find an item to add',
-    'items.quick_add_placeholder': 'Add item... (e.g. "2kg rice and milk")',
+    'items.quick_add_placeholder': 'Add items… e.g. 2kg rice',
     'items.quick_add_label': 'Add item',
     'items.add_submit': 'Add to list',
     'time.just_now': 'just now',

@@ -21,9 +21,17 @@ export default defineConfig(({ mode }) => {
   // Make server-side secrets from .env.local (DATABASE_URL, BETTER_AUTH_SECRET, …)
   // available to the API while running `npm run dev`. On Vercel they come from
   // the project's Environment Variables instead.
+  // Values we set are remembered, so editing .env.local takes effect when Vite restarts;
+  // variables set in your shell are never overridden.
   const env = loadEnv(mode, process.cwd(), '')
+  const g = globalThis as { __tbInjectedEnv?: Set<string> }
+  const injected = (g.__tbInjectedEnv ??= new Set<string>())
   for (const [key, value] of Object.entries(env)) {
-    if (!key.startsWith('VITE_') && process.env[key] === undefined) process.env[key] = value
+    if (key.startsWith('VITE_')) continue
+    if (process.env[key] === undefined || injected.has(key)) {
+      process.env[key] = value
+      injected.add(key)
+    }
   }
 
   return {

@@ -177,7 +177,7 @@ export function BudgetReportExport({
     <>
       <button
         onClick={() => setShowModal(true)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors"
+        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors"
       >
         <Share2 className="w-3.5 h-3.5" />
         {t('budget.export_report', language)}
@@ -196,7 +196,7 @@ export function BudgetReportExport({
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-card rounded-2xl shadow-2xl border border-border max-w-md w-full max-h-[85vh] overflow-y-auto"
+              className="bg-card rounded-2xl shadow-2xl border border-border max-w-md w-full max-h-[85dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}

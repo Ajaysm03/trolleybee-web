@@ -86,7 +86,8 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
           <div className="flex items-center justify-between mb-1">
             <button
               onClick={handleOpenSheet}
-              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+              // py-2/-my-2 enlarges the tap area without changing the layout
+              className="flex items-center gap-1 py-2 -my-2 pr-3 text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
               <Wallet className="w-3 h-3" />
               <span className="font-medium">{t('budget.label', language)}</span>
@@ -111,13 +112,13 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
               transition={{ duration: 0.6, ease: 'easeOut' }}
             />
           </div>
-          <div className="flex items-center justify-between mt-0.5">
-            <span className="text-[10px] text-muted-foreground">
+          <div className="flex items-center justify-between gap-2 mt-0.5">
+            <span className="text-[11px] text-muted-foreground">
               {t('budget.spent_of_estimated', language)
                 .replace('{spent}', money(spent))
                 .replace('{estimated}', money(estimated))}
             </span>
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-[11px] text-muted-foreground whitespace-nowrap">
               {t('budget.of_budget', language).replace('{amount}', money(budget!))}
             </span>
           </div>
@@ -125,7 +126,7 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
       ) : (
         <button
           onClick={handleOpenSheet}
-          className="mt-2 flex items-center gap-1.5 text-xs text-primary hover:text-primary-hover font-medium transition-colors"
+          className="mt-0.5 flex items-center gap-1.5 py-2 pr-3 text-xs text-primary hover:text-primary-hover font-medium transition-colors"
         >
           <Wallet className="w-3 h-3" />
           {t('budget.set', language)}
@@ -156,7 +157,7 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
         <Drawer.Portal>
           <Drawer.Overlay className="fixed inset-0 bg-black/30 z-50" />
           <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>
-            <div className="bg-card rounded-t-2xl shadow-2xl">
+            <div className="bg-card rounded-t-2xl shadow-2xl pb-[env(safe-area-inset-bottom)]">
               <div className="flex justify-center pt-3 pb-1">
                 <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
               </div>
@@ -237,7 +238,7 @@ export function BudgetIndicator({ list, className = '' }: { list: GroceryList; c
   if (!budget || budget <= 0) return null;
 
   return (
-    <span className={`text-[10px] text-muted-foreground flex items-center gap-0.5 ${className}`}>
+    <span className={`text-[11px] text-muted-foreground flex whitespace-nowrap items-center gap-0.5 ${className}`}>
       <Wallet className="w-2.5 h-2.5" />
       {formatCurrency(budget, currency)}
     </span>

@@ -309,7 +309,8 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
             exit={{ scale: 0, opacity: 0 }}
             onClick={() => setShowPanel(true)}
             aria-label={`${t('budget.budget_alerts', language)} (${alerts.length})`}
-            className="fixed bottom-24 right-4 z-40 w-12 h-12 rounded-full shadow-lg flex items-center justify-center"
+            // Stacked above the AI button (bottom-[6.5rem], 48–56px tall) so they never overlap
+            className="fixed bottom-[calc(10.5rem+env(safe-area-inset-bottom))] xl:bottom-24 right-4 z-40 w-12 h-12 rounded-full shadow-lg flex items-center justify-center"
             style={{
               background: criticalCount > 0
                 ? 'linear-gradient(135deg, #ef4444, #dc2626)'
@@ -341,7 +342,7 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-card rounded-t-2xl shadow-2xl border border-border w-full max-w-lg max-h-[70vh] overflow-hidden"
+              className="bg-card rounded-t-2xl shadow-2xl border border-border w-full max-w-lg max-h-[70dvh] overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Panel header */}
@@ -375,7 +376,7 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
               </div>
 
               {/* Alert list */}
-              <div className="overflow-y-auto max-h-[50vh] p-4 space-y-3">
+              <div className="overflow-y-auto max-h-[50dvh] p-4 space-y-3">
                 {alerts.map((alert) => (
                   <motion.div
                     key={alert.id}

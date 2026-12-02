@@ -234,13 +234,14 @@ export function AnalyticsPage() {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="bg-card rounded-2xl p-4 shadow-sm border border-border"
+      className="bg-card rounded-2xl p-3.5 sm:p-4 shadow-sm border border-border"
     >
-      <div className="flex items-center gap-3">
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${color}`}>{icon}</div>
+      {/* Narrow phones: icon above the text so labels aren't cut off; side by side from 420px */}
+      <div className="flex flex-col items-start gap-2 min-[420px]:flex-row min-[420px]:items-center min-[420px]:gap-3">
+        <div className={`w-9 h-9 min-[420px]:w-10 min-[420px]:h-10 flex-shrink-0 rounded-xl flex items-center justify-center ${color}`}>{icon}</div>
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground truncate">{label}</p>
-          <p className="text-lg font-bold text-foreground">{value}</p>
+          <p className="text-xs text-muted-foreground leading-tight line-clamp-2">{label}</p>
+          <p className="text-lg font-bold text-foreground break-words">{value}</p>
           {sub}
         </div>
       </div>
