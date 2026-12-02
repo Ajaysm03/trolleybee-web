@@ -196,6 +196,11 @@ npm run build       # production build into dist/
   family every 60 s) while the tab is visible — see `src/app/lib/useRealtimeSync.ts`.
 - Prices: an item's `price` is the **total for that line** (what the receipt says), never a
   per-unit price.
+- Region: the API runs in Singapore (`"regions": ["sin1"]` in `vercel.json`) because the Neon
+  database is in Singapore. Keep them in the same region — otherwise every request waits on
+  cross-ocean database calls (it was ~3 s per request before this was set).
+- App updates: the service worker activates new versions immediately and the page reloads once
+  (`registerSW` in `src/main.tsx`, `skipWaiting`/`clientsClaim` in `vite.config.ts`).
 
 ## Not done yet
 
