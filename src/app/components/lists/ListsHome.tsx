@@ -15,7 +15,7 @@ import { PredictiveListCard } from './PredictiveListCard';
 
 export function ListsHome() {
   const { user } = useAuth();
-  const { lists, createList, familyMembers, family } = useData();
+  const { lists, listsLoaded, createList, familyMembers, family } = useData();
   const { language } = useLanguage();
   const navigate = useNavigate();
   // "1 item" / "2 items" (other languages use the same word for both)
@@ -120,7 +120,9 @@ export function ListsHome() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">{t('lists.title', language)}</h1>
           <p className="text-sm text-muted-foreground">
-            {t(activeLists.length === 1 ? 'lists.active_count_one' : 'lists.active_count', language).replace('{count}', String(activeLists.length))}
+            {listsLoaded
+              ? t(activeLists.length === 1 ? 'lists.active_count_one' : 'lists.active_count', language).replace('{count}', String(activeLists.length))
+              : ' '}
           </p>
         </div>
         <button
@@ -163,8 +165,14 @@ export function ListsHome() {
         </div>
       )}
 
-      {/* Active Lists */}
-      {activeLists.length === 0 && !showCreate ? (
+      {/* Active Lists — placeholders until the first load finishes, so "No lists yet" never flashes */}
+      {!listsLoaded ? (
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2" aria-busy="true" aria-label={t('common.loading', language)}>
+          {[0, 1, 2].map(i => (
+            <div key={i} className="h-[88px] rounded-2xl bg-card border border-border animate-pulse" />
+          ))}
+        </div>
+      ) : activeLists.length === 0 && !showCreate ? (
         <div className="text-center py-20">
           <div className="text-6xl mb-4">🛒</div>
           <p className="text-lg font-medium text-muted-foreground">{t('lists.empty', language)}</p>
