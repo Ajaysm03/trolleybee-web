@@ -24,9 +24,11 @@ export function ListDetailPage() {
 
   if (!list) {
     return (
-      <div className="h-dvh flex flex-col items-center justify-center bg-background">
-        <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-16 h-16 object-contain mb-4" />
-        <Loader2 className="w-6 h-6 text-primary animate-spin" />
+      <div className="h-dvh flex flex-col items-center justify-center">
+        <div className="glass w-24 h-24 rounded-full flex items-center justify-center mb-5 glass-rise">
+          <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-14 h-14 object-contain" />
+        </div>
+        <Loader2 className="w-6 h-6 text-foreground/70 animate-spin" />
       </div>
     );
   }
@@ -34,7 +36,7 @@ export function ListDetailPage() {
   return (
     // Phones: full width. Tablets in landscape / desktops: a centred, readable column.
     // h-dvh follows the mobile browser's moving address bar (h-screen can hide the bottom).
-    <div className="h-dvh flex flex-col w-full max-w-3xl mx-auto lg:border-x lg:border-border">
+    <div className="h-dvh flex flex-col w-full max-w-3xl mx-auto lg:border-x lg:border-[var(--glass-border)]">
       {/* key: remount per list so per-list state (sort, custom order, menus) never leaks between lists */}
       <ListDetail
         key={list.id}

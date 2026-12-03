@@ -7,6 +7,7 @@ import { t } from '../../lib/i18n';
 import type { GroceryList, SupportedLanguage } from '../../lib/types';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
+import { GlassTile, artForListIcon } from '../glass/GlassArt';
 
 interface ManageListMembersProps {
   open: boolean;
@@ -79,26 +80,26 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 bg-black/40 z-50" />
+        <Drawer.Overlay className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50" />
         <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>
-          <div className="bg-card rounded-t-3xl shadow-2xl pb-[env(safe-area-inset-bottom)] max-h-[80dvh] flex flex-col">
+          <div className="glass-strong rounded-t-[28px] shadow-2xl pb-[env(safe-area-inset-bottom)] max-h-[80dvh] flex flex-col">
             {/* Drag handle */}
             <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
               <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
             </div>
 
-            <Drawer.Title className="text-center text-lg font-bold text-foreground pb-2 flex-shrink-0">
+            <Drawer.Title className="text-center font-display text-2xl text-foreground pb-2 flex-shrink-0">
               <div className="flex items-center justify-center gap-2">
-                <Users className="w-5 h-5 text-primary" />
+                <Users className="w-5 h-5 text-foreground" />
                 {t('lists.manage_members', language)}
               </div>
             </Drawer.Title>
 
             <div className="px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-y-auto flex-1">
               {/* List info */}
-              <div className="flex items-center gap-2 mb-4 px-1">
-                <span className="text-xl">{list.icon}</span>
-                <span className="font-semibold text-foreground">{list.name}</span>
+              <div className="glass flex items-center gap-3 mb-4 p-3 rounded-3xl">
+                <GlassTile art={artForListIcon(list.icon)} size={40} />
+                <span className="font-display text-lg text-foreground">{list.name}</span>
                 <span className="text-xs text-muted-foreground ml-auto">
                   {sharedWithEveryone
                     ? t('lists.all_members', language)
@@ -120,13 +121,13 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
                     <motion.div
                       key={member.id}
                       layout
-                      className="flex items-center gap-3 p-2.5 rounded-xl bg-muted/40"
+                      className="glass flex items-center gap-3 p-2.5 rounded-3xl"
                     >
                       <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0">
                         {member.avatar ? (
                           <img src={member.avatar} alt="" className="w-full h-full object-cover" loading="lazy" />
                         ) : (
-                          <div className="w-full h-full bg-gradient-to-br from-gray-300 to-gray-400 dark:from-gray-600 dark:to-gray-700 flex items-center justify-center text-white text-xs font-bold">
+                          <div className="w-full h-full bg-muted flex items-center justify-center text-foreground text-xs font-bold">
                             {member.name?.charAt(0)?.toUpperCase()}
                           </div>
                         )}
@@ -140,7 +141,7 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
                       </div>
                       <div className="flex items-center gap-1.5 flex-shrink-0">
                         {isOwner && (
-                          <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400">
+                          <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-highlight text-highlight-foreground font-medium">
                             <Crown className="w-3 h-3" />
                             {t('lists.list_owner', language)}
                           </span>
@@ -149,7 +150,7 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
                           <button
                             onClick={() => handleRemoveMember(member.id)}
                             disabled={saving}
-                            className="p-1.5 rounded-lg hover:bg-red-100 dark:hover:bg-red-500/20 text-red-500 dark:text-red-400 transition-colors disabled:opacity-50"
+                            className="p-2 rounded-full hover:bg-destructive/10 text-destructive transition-colors disabled:opacity-50"
                             title={t('lists.remove_from_list', language)}
                             aria-label={`${t('lists.remove_from_list', language)}: ${member.name}`}
                           >
@@ -167,7 +168,7 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
                 <div>
                   <button
                     onClick={() => setShowAddPicker(!showAddPicker)}
-                    className="flex items-center gap-2 text-sm font-medium text-primary hover:text-primary-hover mb-2 px-1"
+                    className="flex items-center gap-2 text-sm font-medium text-foreground hover:opacity-80 mb-2 px-1"
                   >
                     <Plus className="w-4 h-4" />
                     {t('lists.add_members', language)} ({t('lists.available_count', language).replace('{count}', String(availableMembers.length))})
@@ -188,13 +189,13 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
                               key={member.id}
                               onClick={() => handleAddMember(member.id)}
                               disabled={saving}
-                              className="w-full flex items-center gap-3 p-2.5 rounded-xl border border-dashed border-border hover:border-primary/40 hover:bg-primary/5 dark:hover:bg-primary/10 transition-all disabled:opacity-50"
+                              className="w-full flex items-center gap-3 p-2.5 rounded-3xl border border-dashed border-foreground/20 hover:border-foreground/40 hover:bg-highlight/20 transition-all disabled:opacity-50"
                             >
                               <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0">
                                 {member.avatar ? (
                                   <img src={member.avatar} alt="" className="w-full h-full object-cover" loading="lazy" />
                                 ) : (
-                                  <div className="w-full h-full bg-gradient-to-br from-gray-300 to-gray-400 dark:from-gray-600 dark:to-gray-700 flex items-center justify-center text-white text-xs font-bold">
+                                  <div className="w-full h-full bg-muted flex items-center justify-center text-foreground text-xs font-bold">
                                     {member.name?.charAt(0)?.toUpperCase()}
                                   </div>
                                 )}
@@ -203,8 +204,8 @@ export function ManageListMembers({ open, onOpenChange, list, language }: Manage
                                 <p className="text-sm font-medium text-foreground truncate">{member.name}</p>
                                 <p className="text-xs text-muted-foreground truncate">{member.email}</p>
                               </div>
-                              <div className="w-7 h-7 rounded-full bg-primary/10 dark:bg-primary/15 flex items-center justify-center flex-shrink-0">
-                                <Plus className="w-4 h-4 text-primary" />
+                              <div className="w-8 h-8 rounded-full bg-[#1C1C1E] flex items-center justify-center flex-shrink-0 dark:ring-1 dark:ring-white/10">
+                                <Plus className="w-4 h-4 text-[#DCF24A]" />
                               </div>
                             </button>
                           ))}

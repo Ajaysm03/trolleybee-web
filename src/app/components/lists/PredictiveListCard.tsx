@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Sparkles, X, Plus, Loader2 } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { useData } from '../../lib/DataContext';
+import type { ItemCategory } from '../../lib/types';
+import { GlassArt, artForItem } from '../glass/GlassArt';
 
 interface PredictedItem {
   name: string;
@@ -15,23 +17,6 @@ interface PredictiveListCardProps {
 }
 
 const DISMISS_KEY = 'trolleybee_predictive_dismissed_until';
-const CATEGORY_EMOJI: Record<string, string> = {
-  dairy: '🥛',
-  grains: '🌾',
-  vegetables: '🥕',
-  fruits: '🍎',
-  meat: '🥩',
-  seafood: '🐟',
-  beverages: '🥤',
-  snacks: '🍿',
-  spices: '🌶️',
-  bakery: '🍞',
-  frozen: '🧊',
-  household: '🏠',
-  personal_care: '🧴',
-  baby: '👶',
-  other: '📦',
-};
 
 export function PredictiveListCard({ familyGroupId }: PredictiveListCardProps) {
   const { createList, addItems } = useData();
@@ -103,20 +88,18 @@ export function PredictiveListCard({ familyGroupId }: PredictiveListCardProps) {
   if (!loading && items.length < 2) return null;
 
   return (
-    <div className="mb-4 rounded-2xl border border-primary/20 overflow-hidden"
-      style={{
-        background: 'linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, var(--card)), var(--card))',
-      }}
-    >
+    <div className="glass mb-4 rounded-[28px] overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 pt-3 pb-2">
+      <div className="flex items-center justify-between px-5 pt-4 pb-2">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-primary" />
-          <span className="text-sm font-semibold text-foreground">Suggested this week</span>
+          <span className="w-7 h-7 rounded-full bg-highlight flex items-center justify-center">
+            <Sparkles className="w-3.5 h-3.5 text-highlight-foreground" />
+          </span>
+          <span className="font-display text-lg text-foreground">Suggested this week</span>
         </div>
         <button
           onClick={handleDismiss}
-          className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           aria-label="Dismiss suggestions"
         >
           <X className="w-3.5 h-3.5" />
@@ -124,28 +107,23 @@ export function PredictiveListCard({ familyGroupId }: PredictiveListCardProps) {
       </div>
 
       {/* Items */}
-      <div className="px-4 pb-3">
+      <div className="px-5 pb-4">
         {loading ? (
           <div className="flex items-center gap-2 py-2">
-            <Loader2 className="w-4 h-4 text-primary animate-spin" />
+            <Loader2 className="w-4 h-4 text-foreground animate-spin" />
             <span className="text-sm text-muted-foreground">Analyzing your shopping patterns...</span>
           </div>
         ) : (
           <>
             <div className="flex flex-wrap gap-2 mb-3">
               {items.slice(0, 6).map((item, i) => {
-                const emoji = item.emoji || CATEGORY_EMOJI[item.category || 'other'] || '📦';
+                const art = artForItem(item.canonical_name || item.name, (item.category || 'other') as ItemCategory);
                 return (
                   <span
                     key={i}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium"
-                    style={{
-                      background: 'color-mix(in srgb, var(--primary) 12%, var(--background))',
-                      border: '1px solid color-mix(in srgb, var(--primary) 20%, transparent)',
-                      color: 'var(--foreground)',
-                    }}
+                    className="glass-tile inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-full text-xs font-medium bg-[var(--glass-tile)] text-foreground"
                   >
-                    <span>{emoji}</span>
+                    <GlassArt art={art} size={20} />
                     <span>{item.name}</span>
                   </span>
                 );
@@ -154,8 +132,7 @@ export function PredictiveListCard({ familyGroupId }: PredictiveListCardProps) {
             <button
               onClick={handleAddAll}
               disabled={adding}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-primary-foreground rounded-xl transition-all hover:opacity-90 disabled:opacity-60"
-              style={{ background: 'var(--primary)' }}
+              className="flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-primary text-primary-foreground rounded-full transition-all hover:opacity-90 disabled:opacity-60"
             >
               {adding ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

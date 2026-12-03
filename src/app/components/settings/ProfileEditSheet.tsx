@@ -166,15 +166,15 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 bg-black/40 z-50" />
+        <Drawer.Overlay className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50" />
         <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>
-          <div className="bg-card rounded-t-3xl shadow-2xl pb-[env(safe-area-inset-bottom)]">
+          <div className="glass-strong rounded-t-[32px] shadow-2xl pb-[env(safe-area-inset-bottom)]">
             {/* Drag handle */}
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
+              <div className="w-10 h-1.5 rounded-full bg-foreground/20" />
             </div>
 
-            <Drawer.Title className="text-center text-lg font-bold text-foreground pb-2">
+            <Drawer.Title className="font-display text-center text-2xl text-foreground pb-2">
               Edit Profile
             </Drawer.Title>
 
@@ -183,7 +183,7 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
               <div className="flex flex-col items-center mb-6">
                 {/* Circular avatar preview */}
                 <div className="relative mb-3">
-                  <div className="w-24 h-24 rounded-full overflow-hidden ring-4 ring-primary/20">
+                  <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-[var(--glass-border)] bg-[#F8D9C4] shadow-[var(--glass-shadow)]">
                     {avatarPreview ? (
                       <div className="relative w-full h-full">
                         {/* Shimmer loading state */}
@@ -196,7 +196,7 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
                               transition={{ duration: 0.3 }}
                               className="absolute inset-0 z-10"
                             >
-                              <div className="w-full h-full bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200 dark:from-gray-700 dark:via-gray-600 dark:to-gray-700 animate-[shimmer_1.5s_infinite]" style={{ backgroundSize: '200% 100%' }} />
+                              <div className="w-full h-full bg-gradient-to-r from-[#F8D9C4] via-[#FBE9DD] to-[#F8D9C4] dark:from-white/10 dark:via-white/20 dark:to-white/10 animate-[shimmer_1.5s_infinite]" style={{ backgroundSize: '200% 100%' }} />
                             </motion.div>
                           )}
                         </AnimatePresence>
@@ -214,7 +214,7 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
                         />
                       </div>
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-primary-foreground text-3xl font-bold">
+                      <div className="w-full h-full bg-[#F8D9C4] flex items-center justify-center text-[#1C1C1E] text-4xl font-display">
                         {userInitial}
                       </div>
                     )}
@@ -232,7 +232,7 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
                 <button
                   onClick={() => setShowSourcePicker(true)}
                   disabled={uploading}
-                  className="text-sm font-semibold text-primary hover:text-primary-hover active:text-primary/80 transition-colors disabled:opacity-50"
+                  className="h-9 px-4 rounded-full glass-tile bg-[var(--glass-tile)] text-sm font-semibold text-foreground hover:bg-[var(--glass-strong)] transition-colors disabled:opacity-50"
                 >
                   Change Photo
                 </button>
@@ -240,7 +240,7 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
                   <button
                     onClick={handleRemovePhoto}
                     disabled={uploading || removingPhoto || saving}
-                    className="mt-1 text-xs font-medium text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
+                    className="mt-2 text-xs font-medium text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
                   >
                     {removingPhoto ? 'Removing…' : pendingImageBase64 ? 'Undo photo change' : 'Remove photo'}
                   </button>
@@ -258,14 +258,14 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
                     >
                       <button
                         onClick={() => cameraInputRef.current?.click()}
-                        className="flex items-center gap-2 px-4 py-2.5 bg-muted hover:bg-muted/80 rounded-xl text-sm font-medium text-foreground transition-colors active:scale-95"
+                        className="flex items-center gap-2 px-4 h-10 glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] rounded-full text-sm font-medium text-foreground transition-colors active:scale-95"
                       >
                         <Camera className="w-4 h-4" />
                         Camera
                       </button>
                       <button
                         onClick={() => galleryInputRef.current?.click()}
-                        className="flex items-center gap-2 px-4 py-2.5 bg-muted hover:bg-muted/80 rounded-xl text-sm font-medium text-foreground transition-colors active:scale-95"
+                        className="flex items-center gap-2 px-4 h-10 glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] rounded-full text-sm font-medium text-foreground transition-colors active:scale-95"
                       >
                         <ImageIcon className="w-4 h-4" />
                         Gallery
@@ -273,7 +273,7 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
                       <button
                         onClick={() => setShowSourcePicker(false)}
                         aria-label="Cancel photo change"
-                        className="p-2 hover:bg-muted rounded-lg text-muted-foreground transition-colors"
+                        className="w-10 h-10 flex items-center justify-center hover:bg-[var(--glass-tile)] rounded-full text-muted-foreground transition-colors"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -303,21 +303,21 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
 
               {/* Name field */}
               <div className="mb-4">
-                <label htmlFor="profile-name" className="block text-sm font-medium text-foreground/80 mb-1.5">Name</label>
+                <label htmlFor="profile-name" className="block text-sm font-medium text-foreground/80 mb-1.5 ml-4">Name</label>
                 <input
                   id="profile-name"
                   type="text"
                   autoComplete="name"
                   value={name}
                   onChange={e => setName(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 dark:focus:ring-primary/20 outline-none text-sm font-medium transition-all"
+                  className="w-full h-12 px-5 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground placeholder:text-muted-foreground focus:bg-[var(--glass-strong)] focus:border-foreground/30 focus:ring-2 focus:ring-ring/30 outline-none text-sm font-medium transition-all"
                   placeholder="Your name"
                 />
               </div>
 
               {/* Email field (read-only) */}
               <div className="mb-6">
-                <label htmlFor="profile-email" className="block text-sm font-medium text-foreground/80 mb-1.5">Email</label>
+                <label htmlFor="profile-email" className="block text-sm font-medium text-foreground/80 mb-1.5 ml-4">Email</label>
                 <div className="relative">
                   <input
                     id="profile-email"
@@ -325,11 +325,11 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
                     value={user?.email || ''}
                     readOnly
                     disabled
-                    className="w-full px-4 py-3 pr-10 rounded-xl border border-border bg-muted text-sm text-muted-foreground cursor-not-allowed"
+                    className="w-full h-12 px-5 pr-11 rounded-full border border-[var(--glass-border)] bg-foreground/5 text-sm text-muted-foreground cursor-not-allowed"
                   />
-                  <Lock className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/50" />
+                  <Lock className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/50" />
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1.5 ml-1">
+                <p className="text-[11px] text-muted-foreground mt-1.5 ml-4">
                   Email cannot be changed
                 </p>
               </div>
@@ -338,7 +338,7 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
               <button
                 onClick={handleSave}
                 disabled={saving || !hasChanges}
-                className="w-full py-3.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-primary/20 dark:shadow-primary/20 transition-all active:scale-[0.98]"
+                className="w-full h-12 rounded-full bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(28,28,30,0.18)] dark:shadow-none transition-all active:scale-[0.98]"
               >
                 {saving ? (
                   <>

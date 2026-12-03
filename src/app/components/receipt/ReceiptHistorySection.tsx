@@ -10,6 +10,7 @@ import { apiFetch } from '../../lib/api';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { useCurrency } from '../../lib/currencyContext';
+import { GlassTile, artForItem } from '../glass/GlassArt';
 
 /**
  * Make one CSV cell safe:
@@ -202,7 +203,8 @@ export function ReceiptHistorySection({
   };
 
   const getStoreColor = (name: string) => {
-    const colors = ['#4A90D9', '#E87040', '#A070D0', '#44B48A', '#D0704A'];
+    // Orchard Glass accents: lime, apricot, blush, sage, butter
+    const colors = ['#DCF24A', '#F7BE8A', '#F2B6C6', '#CFE2B0', '#F8D27A'];
     let hash = 0;
     for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
     return colors[Math.abs(hash) % colors.length];
@@ -214,19 +216,16 @@ export function ReceiptHistorySection({
     <div className="mt-6">
       {/* Section header */}
       <div className="flex items-center gap-2 mb-3">
-        <Receipt className="w-4 h-4 text-primary" />
-        <h2 className="font-semibold text-foreground">{t('receipt.historyTitle', language)}</h2>
-        <span
-          className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
-          style={{ background: 'color-mix(in srgb, var(--primary) 12%, transparent)', color: 'var(--primary)' }}
-        >
+        <Receipt className="w-4 h-4 text-foreground" />
+        <h2 className="font-display text-xl text-foreground">{t('receipt.historyTitle', language)}</h2>
+        <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-highlight text-highlight-foreground">
           {receipts.length}
         </span>
         <div className="flex items-center gap-1.5 ml-auto">
           <button
             onClick={onRefresh}
             disabled={loading}
-            className="p-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="p-2.5 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground hover:bg-foreground/10 transition-colors"
             title="Refresh"
             aria-label="Refresh receipt history"
           >
@@ -234,7 +233,7 @@ export function ReceiptHistorySection({
           </button>
           <button
             onClick={handleExportCSV}
-            className="p-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="p-2.5 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground hover:bg-foreground/10 transition-colors"
             title={t('receipt.exportCSV', language)}
             aria-label="Export receipts as CSV"
           >
@@ -253,8 +252,8 @@ export function ReceiptHistorySection({
               onChange={e => setSearchQuery(e.target.value)}
               placeholder={t('receipt.searchPlaceholder', language)}
               aria-label={t('receipt.searchPlaceholder', language)}
-              className="w-full pl-9 pr-8 py-2 text-sm rounded-full border border-border bg-input-background text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-primary"
-              style={{ boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.06)' }}
+              className="w-full pl-9 pr-8 py-2.5 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground placeholder:text-muted-foreground/70 outline-none focus:border-foreground/40"
+              style={{ backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)' }}
             />
             {searchQuery && (
               <button
@@ -270,10 +269,10 @@ export function ReceiptHistorySection({
             onClick={() => setShowFilters(!showFilters)}
             aria-label="Toggle filters"
             aria-expanded={showFilters}
-            className={`px-3 py-2 rounded-full border text-sm flex items-center gap-1.5 transition-colors ${
+            className={`px-3.5 py-2 rounded-full border text-sm flex items-center gap-1.5 transition-colors ${
               hasActiveFilters
-                ? 'bg-primary/10 border-primary/30 text-primary'
-                : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                ? 'bg-foreground border-foreground text-background'
+                : 'border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground hover:bg-foreground/10'
             }`}
           >
             <Filter className="w-3.5 h-3.5" />
@@ -290,14 +289,14 @@ export function ReceiptHistorySection({
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className="bg-card rounded-xl border border-border p-3 space-y-2.5">
+              <div className="glass rounded-[22px] p-3.5 space-y-2.5">
                 <div>
                   <label htmlFor="receipt-filter-store" className="text-xs text-muted-foreground font-medium">{t('receipt.filterStore', language)}</label>
                   <select
                     id="receipt-filter-store"
                     value={filterStore}
                     onChange={e => setFilterStore(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-border bg-input-background text-foreground outline-none focus:border-primary"
+                    className="w-full mt-1 px-3.5 py-2 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground outline-none focus:border-foreground/40"
                   >
                     <option value="">{t('receipt.filterAllStores', language)}</option>
                     {uniqueStores.map(store => (
@@ -313,7 +312,7 @@ export function ReceiptHistorySection({
                       type="date"
                       value={filterDateFrom}
                       onChange={e => setFilterDateFrom(e.target.value)}
-                      className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-border bg-input-background text-foreground outline-none focus:border-primary"
+                      className="w-full mt-1 px-3.5 py-2 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground outline-none focus:border-foreground/40"
                     />
                   </div>
                   <div>
@@ -323,14 +322,14 @@ export function ReceiptHistorySection({
                       type="date"
                       value={filterDateTo}
                       onChange={e => setFilterDateTo(e.target.value)}
-                      className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-border bg-input-background text-foreground outline-none focus:border-primary"
+                      className="w-full mt-1 px-3.5 py-2 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground outline-none focus:border-foreground/40"
                     />
                   </div>
                 </div>
                 {hasActiveFilters && (
                   <button
                     onClick={clearFilters}
-                    className="text-xs text-primary hover:text-primary-hover font-medium"
+                    className="text-xs text-foreground underline underline-offset-2 hover:opacity-70 font-medium"
                   >
                     {t('receipt.clearFilters', language)}
                   </button>
@@ -363,9 +362,9 @@ export function ReceiptHistorySection({
           const isDeleting = deletingId === receipt.id;
 
           return (
-            <div key={receipt.id} className="relative overflow-hidden rounded-2xl">
+            <div key={receipt.id} className="relative overflow-hidden rounded-[24px]">
               {/* Delete button behind the card (swipe reveal) */}
-              <div className="absolute right-0 top-0 bottom-0 w-20 bg-destructive flex items-center justify-center rounded-r-2xl">
+              <div className="absolute right-0 top-0 bottom-0 w-20 bg-destructive flex items-center justify-center rounded-r-[24px]">
                 <button
                   onClick={() => handleDelete(receipt.id)}
                   disabled={isDeleting}
@@ -384,7 +383,7 @@ export function ReceiptHistorySection({
               <motion.div
                 animate={{ x: isSwiped ? -72 : 0 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 35 }}
-                className="bg-card rounded-2xl border border-border relative z-10 overflow-hidden"
+                className="bg-[var(--glass-solid)] rounded-[24px] border border-[var(--glass-border)] shadow-[var(--glass-shadow)] relative z-10 overflow-hidden"
                 onTouchStart={(e) => handleTouchStart(e, receipt.id)}
                 onTouchEnd={(e) => handleTouchEnd(e, receipt.id)}
               >
@@ -395,11 +394,11 @@ export function ReceiptHistorySection({
                     setExpandedReceipt(isExpanded ? null : receipt.id);
                   }}
                   aria-expanded={isExpanded}
-                  className="w-full px-4 py-3.5 flex items-center gap-3 text-left hover:bg-muted/20 transition-colors"
+                  className="w-full px-4 py-3.5 flex items-center gap-3 text-left hover:bg-foreground/5 transition-colors"
                 >
                   <div
-                    className="w-11 h-11 rounded-[13px] flex items-center justify-center flex-shrink-0 text-base font-extrabold"
-                    style={{ background: storeColor + '22', border: `1.5px solid ${storeColor}55`, color: storeColor }}
+                    className="glass-tile w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 font-display text-lg text-foreground"
+                    style={{ background: `radial-gradient(circle at 50% 74%, ${storeColor}, transparent 80%), var(--glass-tile)` }}
                   >
                     {receipt.store_name.charAt(0).toUpperCase()}
                   </div>
@@ -423,13 +422,13 @@ export function ReceiptHistorySection({
                     </div>
                   </div>
                   <div className="text-right flex-shrink-0 flex flex-col items-end gap-1">
-                    <p className="text-sm font-bold" style={{ color: 'var(--primary)' }}>
+                    <p className="font-display text-lg leading-none text-foreground">
                       {formatMoney(receipt.total)}
                     </p>
                     <div
                       className="w-6 h-6 rounded-full flex items-center justify-center"
                       style={{
-                        background: isExpanded ? 'color-mix(in srgb, var(--primary) 12%, transparent)' : 'rgba(0,0,0,0.06)',
+                        background: isExpanded ? '#DCF24A' : 'color-mix(in srgb, var(--foreground) 8%, transparent)',
                         transition: 'transform 0.25s ease, background 0.2s',
                         transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
                       }}
@@ -449,16 +448,16 @@ export function ReceiptHistorySection({
                       transition={{ duration: 0.2 }}
                       className="overflow-hidden"
                     >
-                      <div className="border-t border-border">
+                      <div className="border-t border-[var(--glass-border)]">
                         <div className="px-4 py-2">
                           {receipt.items.map((item, idx) => (
                             <div key={idx}>
                               <div className="flex items-center gap-2.5 py-2">
-                                <div
-                                  className="w-[18px] h-[18px] rounded-full flex items-center justify-center flex-shrink-0"
-                                  style={{ background: 'color-mix(in srgb, var(--primary) 14%, transparent)', border: '1px solid color-mix(in srgb, var(--primary) 35%, transparent)' }}
-                                >
-                                  <Check className="w-2.5 h-2.5 text-primary" />
+                                <div className="relative flex-shrink-0">
+                                  <GlassTile art={artForItem(item.name)} size={32} />
+                                  <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#DCF24A] flex items-center justify-center">
+                                    <Check className="w-2 h-2 text-[#1C1C1E]" strokeWidth={3} />
+                                  </span>
                                 </div>
                                 <span className="flex-1 text-sm text-foreground truncate">{item.name}</span>
                                 <span className="text-xs text-muted-foreground flex-shrink-0 mr-2">
@@ -468,16 +467,16 @@ export function ReceiptHistorySection({
                                   {formatMoney(item.price)}
                                 </span>
                               </div>
-                              {idx < receipt.items.length - 1 && <div className="h-px bg-border/50 ml-7" />}
+                              {idx < receipt.items.length - 1 && <div className="h-px bg-[var(--glass-border)] ml-[42px]" />}
                             </div>
                           ))}
                         </div>
                         {/* Footer */}
-                        <div className="px-4 py-2 border-t border-border/60 flex items-center justify-between">
+                        <div className="px-4 py-2 border-t border-[var(--glass-border)] flex items-center justify-between">
                           <span className="text-[11px] text-muted-foreground">
                             {t('receipt.scannedBy', language)} {receipt.user_name}
                           </span>
-                          <span className="text-sm font-bold text-foreground">
+                          <span className="font-display text-lg text-foreground">
                             {formatMoney(receipt.total)}
                           </span>
                         </div>
@@ -486,7 +485,7 @@ export function ReceiptHistorySection({
                           <button
                             onClick={(e) => { e.stopPropagation(); onReAddReceipt(receipt); }}
                             className="flex-1 h-9 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-[0.97]"
-                            style={{ background: 'color-mix(in srgb, var(--primary) 10%, transparent)', border: '1px solid color-mix(in srgb, var(--primary) 30%, transparent)', color: 'var(--primary)' }}
+                            style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
                           >
                             <RefreshCw className="w-3.5 h-3.5" />
                             {t('receipt.reAddToList', language)}

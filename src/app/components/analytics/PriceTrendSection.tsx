@@ -10,9 +10,10 @@ import {
 } from 'recharts';
 
 const tooltipStyle = {
-  borderRadius: '12px',
-  border: '1px solid var(--border)',
-  backgroundColor: 'var(--card)',
+  borderRadius: '16px',
+  border: '1px solid var(--glass-border)',
+  backgroundColor: 'var(--glass-solid)',
+  boxShadow: 'var(--glass-shadow)',
   color: 'var(--foreground)',
   fontSize: '12px',
 };
@@ -133,10 +134,10 @@ export function PriceTrendSection({ purchasedItems, language }: PriceTrendSectio
   if (priceData.length === 0) return null;
 
   return (
-    <div className="bg-card rounded-2xl p-5 shadow-sm border border-border mb-6">
+    <div className="glass rounded-[28px] p-5 mb-6">
       <div className="flex items-center gap-2 mb-4">
-        <TrendingUp className="w-5 h-5 text-primary" />
-        <h3 className="font-semibold text-foreground">{t('analytics.price_history', language)}</h3>
+        <TrendingUp className="w-5 h-5 text-foreground" />
+        <h3 className="font-display text-xl text-foreground">{t('analytics.price_history', language)}</h3>
       </div>
 
       {/* Search bar */}
@@ -147,7 +148,7 @@ export function PriceTrendSection({ purchasedItems, language }: PriceTrendSectio
           value={searchQuery}
           onChange={e => { setSearchQuery(e.target.value); setSelectedItem(null); }}
           placeholder="Search items..."
-          className="w-full pl-9 pr-4 py-2.5 text-sm rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+          className="w-full pl-9 pr-4 py-2.5 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:ring-2 focus:ring-foreground/10 outline-none transition-all"
         />
       </div>
 
@@ -159,15 +160,15 @@ export function PriceTrendSection({ purchasedItems, language }: PriceTrendSectio
             onClick={() => setSelectedItem(
               selectedItem === item.canonicalName ? null : item.canonicalName
             )}
-            className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+            className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
               selectedItem === item.canonicalName
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'bg-muted/60 text-foreground hover:bg-muted'
+                ? 'bg-foreground text-background shadow-sm'
+                : 'glass-tile bg-[var(--glass-tile)] text-foreground hover:bg-foreground/10'
             }`}
           >
             <span className="truncate max-w-[120px]">{item.localizedName}</span>
-            {item.trend === 'up' && <ArrowUpRight className="w-3 h-3 text-red-400 flex-shrink-0" />}
-            {item.trend === 'down' && <ArrowDownRight className="w-3 h-3 text-green-400 flex-shrink-0" />}
+            {item.trend === 'up' && <ArrowUpRight className="w-3 h-3 text-destructive flex-shrink-0" />}
+            {item.trend === 'down' && <ArrowDownRight className="w-3 h-3 text-success flex-shrink-0" />}
             {item.trend === 'stable' && <Minus className="w-3 h-3 text-muted-foreground flex-shrink-0" />}
           </button>
         ))}
@@ -185,29 +186,29 @@ export function PriceTrendSection({ purchasedItems, language }: PriceTrendSectio
           >
             {/* Stats row */}
             <div className="grid grid-cols-4 gap-2 mb-4">
-              <div className="text-center p-2 bg-muted/40 rounded-lg">
+              <div className="text-center p-2 glass-tile bg-[var(--glass-tile)] rounded-2xl">
                 <p className="text-[10px] text-muted-foreground">Latest</p>
-                <p className="text-xs font-bold text-foreground">
+                <p className="font-display text-sm text-foreground">
                   {'\u20B9'} {selectedItemData.latestPrice.toLocaleString('en-IN')}
                 </p>
               </div>
-              <div className="text-center p-2 bg-muted/40 rounded-lg">
+              <div className="text-center p-2 glass-tile bg-[var(--glass-tile)] rounded-2xl">
                 <p className="text-[10px] text-muted-foreground">Average</p>
-                <p className="text-xs font-bold text-foreground">
+                <p className="font-display text-sm text-foreground">
                   {'\u20B9'} {selectedItemData.avgPrice.toLocaleString('en-IN')}
                 </p>
               </div>
-              <div className="text-center p-2 bg-muted/40 rounded-lg">
+              <div className="text-center p-2 glass-tile bg-[var(--glass-tile)] rounded-2xl">
                 <p className="text-[10px] text-muted-foreground">Min / Max</p>
-                <p className="text-xs font-bold text-foreground">
+                <p className="font-display text-sm text-foreground">
                   {'\u20B9'} {selectedItemData.minPrice} - {selectedItemData.maxPrice}
                 </p>
               </div>
-              <div className="text-center p-2 bg-muted/40 rounded-lg">
+              <div className="text-center p-2 glass-tile bg-[var(--glass-tile)] rounded-2xl">
                 <p className="text-[10px] text-muted-foreground">Change</p>
                 <p className={`text-xs font-bold flex items-center justify-center gap-0.5 ${
-                  selectedItemData.trend === 'up' ? 'text-red-500' :
-                  selectedItemData.trend === 'down' ? 'text-green-500' :
+                  selectedItemData.trend === 'up' ? 'text-destructive' :
+                  selectedItemData.trend === 'down' ? 'text-success' :
                   'text-muted-foreground'
                 }`}>
                   {selectedItemData.trend === 'up' && <ArrowUpRight className="w-3 h-3" />}
@@ -221,7 +222,7 @@ export function PriceTrendSection({ purchasedItems, language }: PriceTrendSectio
             <div className="h-44">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={selectedItemData.dataPoints}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis
                     dataKey="dateLabel"
                     tick={{ fontSize: 10 }}
@@ -242,13 +243,13 @@ export function PriceTrendSection({ purchasedItems, language }: PriceTrendSectio
                     type="monotone"
                     dataKey="price"
                     stroke={
-                      selectedItemData.trend === 'up' ? '#ef4444' :
-                      selectedItemData.trend === 'down' ? '#22c55e' :
-                      'var(--primary)'
+                      selectedItemData.trend === 'up' ? 'var(--destructive)' :
+                      selectedItemData.trend === 'down' ? 'var(--success)' :
+                      'var(--foreground)'
                     }
                     strokeWidth={2.5}
-                    dot={{ fill: 'var(--card)', strokeWidth: 2, r: 4, stroke: selectedItemData.trend === 'up' ? '#ef4444' : selectedItemData.trend === 'down' ? '#22c55e' : 'var(--primary)' }}
-                    activeDot={{ r: 6 }}
+                    dot={{ fill: '#DCF24A', strokeWidth: 2, r: 4, stroke: selectedItemData.trend === 'up' ? 'var(--destructive)' : selectedItemData.trend === 'down' ? 'var(--success)' : 'var(--foreground)' }}
+                    activeDot={{ r: 6, fill: '#DCF24A' }}
                   />
                 </LineChart>
               </ResponsiveContainer>

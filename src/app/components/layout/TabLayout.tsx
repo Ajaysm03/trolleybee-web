@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import React from 'react';
 import { Home, BarChart2, ScanLine, Sparkles, Settings, Bell } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import trolleyBeeLogo from 'figma:asset/b6430b3fab5e6241c0b16cd1d758c1cb8ef14200.png';
+import { GlassArt } from '../glass/GlassArt';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
@@ -21,7 +21,7 @@ type TabConfig = {
 const TAB_CONFIG: TabConfig[] = [
   { id: 'lists',     path: '/lists',     Icon: Home      },
   { id: 'analytics', path: '/analytics', Icon: BarChart2 },
-  { id: 'receipt',   path: '/receipt',   Icon: ScanLine  },
+  { id: 'receipt',   path: '/receipt',   Icon: ScanLine, center: true },
   { id: 'ai',        path: '/ai',        Icon: Sparkles  },
   { id: 'activity',  path: '/activity',  Icon: Bell      },
   // Settings is opened from the profile button in the header (more room in the bottom bar).
@@ -54,19 +54,17 @@ export function TabLayout() {
   };
 
   return (
-    <div className="h-dvh flex bg-background relative">
+    <div className="h-dvh flex relative">
       {/* ── Desktop sidebar (xl+) ── */}
       <DesktopSideNav />
 
       {/* ── Right-side column: header + content + mobile nav ── */}
       <div className="flex flex-col flex-1 xl:ml-60 min-w-0">
       {/* ── Global app header ── */}
-      <header className="flex-shrink-0 bg-card/80 backdrop-blur-sm border-b border-border px-4 py-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] flex items-center justify-between sticky top-0 z-40">
-        <div className="flex items-center gap-2 xl:hidden">
-          <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-7 h-7 object-contain" />
-          <span className="text-base font-bold bg-gradient-to-r from-primary/80 to-primary bg-clip-text text-transparent select-none">
-            TrolleyBee
-          </span>
+      <header className="flex-shrink-0 px-4 py-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] flex items-center justify-between sticky top-0 z-40 bg-[var(--glass)] backdrop-blur-2xl border-b border-[var(--glass-border)] xl:bg-transparent xl:backdrop-blur-none xl:border-transparent">
+        <div className="flex items-center gap-1.5 xl:hidden">
+          <GlassArt art="trolley" size={28} />
+          <span className="wordmark text-[22px] leading-none text-foreground select-none">trolleybee</span>
         </div>
         {/* On desktop, header left side is empty (logo is in sidebar) */}
         <div className="hidden xl:block" />
@@ -80,13 +78,13 @@ export function TabLayout() {
         >
           <span
             className={`block w-8 h-8 rounded-full overflow-hidden ring-2 transition-colors ${
-              activeTab === 'settings' ? 'ring-primary' : 'ring-secondary'
+              activeTab === 'settings' ? 'ring-highlight' : 'ring-[var(--glass-border)]'
             }`}
           >
             {user?.avatar ? (
               <img src={user.avatar} alt="" className="w-full h-full object-cover" />
             ) : (
-              <span className="w-full h-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-primary-foreground text-xs font-bold">
+              <span className="w-full h-full bg-[#F8D9C4] flex items-center justify-center text-[#1C1C1E] font-display text-sm">
                 {user?.name?.charAt(0)?.toUpperCase() || 'U'}
               </span>
             )}
@@ -94,7 +92,7 @@ export function TabLayout() {
           {/* Gear badge on the bottom-right corner */}
           <span
             aria-hidden="true"
-            className="absolute bottom-0 right-0 w-[18px] h-[18px] rounded-full bg-card border border-border flex items-center justify-center shadow-sm"
+            className="absolute bottom-0 right-0 w-[18px] h-[18px] rounded-full glass-strong flex items-center justify-center shadow-sm"
           >
             <Settings className="w-3 h-3 text-foreground" strokeWidth={2.25} />
           </span>
@@ -111,14 +109,14 @@ export function TabLayout() {
       <div
         // z-40: dialogs and bottom sheets (z-50) must cover the nav bar
         className="fixed left-1/2 -translate-x-1/2 z-40 xl:hidden"
-        style={{ width: 'min(calc(100% - 24px), 420px)', bottom: 'calc(12px + env(safe-area-inset-bottom))' }}
+        style={{ width: 'min(calc(100% - 32px), 420px)', bottom: 'calc(16px + env(safe-area-inset-bottom))' }}
       >
         <div
-          className="flex items-center justify-around px-1.5 py-1.5 rounded-full"
+          className="flex items-center justify-between px-2 py-2 rounded-full"
           style={{
             background: 'var(--nav-glass-bg)',
-            backdropFilter: 'blur(22px) saturate(170%)',
-            WebkitBackdropFilter: 'blur(22px) saturate(170%)',
+            backdropFilter: 'blur(24px) saturate(1.4)',
+            WebkitBackdropFilter: 'blur(24px) saturate(1.4)',
             border: '1px solid var(--nav-glass-border)',
             boxShadow: 'var(--nav-glass-shadow)',
           }}
@@ -127,79 +125,47 @@ export function TabLayout() {
             const isActive = activeTab === id;
 
             if (center) {
-              /* ── Center Scan button — elevated circle ── */
+              /* ── Centre Scan button: dark circle with a lime icon ── */
               return (
                 <button
                   key={id}
                   onClick={() => navigate(path)}
-                  className="relative flex-auto min-w-0 flex flex-col items-center justify-end gap-0.5 px-0.5"
-                  style={{ height: 58 }}
+                  className="flex-none flex items-center justify-center rounded-full transition-transform duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  style={{
+                    width: 58,
+                    height: 58,
+                    background: '#1C1C1E',
+                    color: '#DCF24A',
+                    boxShadow: isActive
+                      ? '0 0 0 3px rgba(220,242,74,0.9), 0 10px 24px rgba(28,28,30,0.28)'
+                      : '0 10px 24px rgba(28,28,30,0.28)',
+                  }}
                   aria-label={tabLabels[id]}
                   aria-current={isActive ? 'page' : undefined}
+                  title={tabLabels[id]}
                 >
-                  {/* Floating circle above the pill */}
-                  <div
-                    className="absolute flex items-center justify-center rounded-full transition-all duration-200"
-                    style={{
-                      top: -14,
-                      width: 46,
-                      height: 46,
-                      background: isActive
-                        ? 'linear-gradient(145deg, #38A845, #245E2B)'
-                        : 'linear-gradient(145deg, #327F39, #1B4620)',
-                      boxShadow: isActive
-                        ? '0 0 0 3px rgba(50,127,57,0.25), 0 6px 20px rgba(50,127,57,0.55)'
-                        : '0 4px 16px rgba(50,127,57,0.45)',
-                      border: '2.5px solid rgba(255,255,255,0.55)',
-                    }}
-                  >
-                    <Icon size={22} color="#fff" strokeWidth={2} />
-                  </div>
-                  <span
-                    className="block text-[10px] leading-none font-semibold truncate max-w-full"
-                    style={{ color: 'var(--primary)', paddingBottom: 6 }}
-                  >
-                    {tabLabels[id]}
-                  </span>
+                  <Icon size={24} strokeWidth={2} />
                 </button>
               );
             }
 
-            /* ── Regular tab ── */
+            /* ── Regular tab: icon in a pill that turns lime when active ── */
             return (
               <button
                 key={id}
                 onClick={() => navigate(path)}
-                className="relative flex-auto min-w-0 flex flex-col items-center justify-center gap-0.5 px-0.5"
-                style={{ height: 52 }}
+                className="flex-none flex items-center justify-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                style={{
+                  width: 50,
+                  height: 50,
+                  background: isActive ? '#DCF24A' : 'transparent',
+                  color: isActive ? '#1C1C1E' : 'var(--muted-foreground)',
+                }}
                 aria-label={tabLabels[id]}
                 aria-current={isActive ? 'page' : undefined}
+                title={tabLabels[id]}
               >
-                <div
-                  className="flex items-center justify-center rounded-full transition-all duration-200"
-                  style={{
-                    width: 34,
-                    height: 34,
-                    background: isActive
-                      ? 'color-mix(in srgb, var(--primary) 12%, transparent)'
-                      : 'transparent',
-                  }}
-                >
-                  <Icon
-                    size={20}
-                    strokeWidth={isActive ? 2.5 : 2}
-                    style={{ color: isActive ? 'var(--primary)' : 'var(--muted-foreground)' }}
-                  />
-                </div>
-                <span
-                  className="block text-[10px] leading-none transition-all duration-200 truncate max-w-full"
-                  style={{
-                    fontWeight: isActive ? 700 : 400,
-                    color: isActive ? 'var(--primary)' : 'var(--muted-foreground)',
-                  }}
-                >
-                  {tabLabels[id]}
-                </span>
+                <Icon size={22} strokeWidth={isActive ? 2.2 : 1.8} />
               </button>
             );
           })}

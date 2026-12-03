@@ -59,9 +59,9 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 bg-black/30 z-50" />
+        <Drawer.Overlay className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50" />
         <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>
-          <div className="bg-card rounded-t-2xl shadow-2xl pb-[env(safe-area-inset-bottom)]">
+          <div className="glass-strong rounded-t-[28px] shadow-2xl pb-[env(safe-area-inset-bottom)]">
             {/* Handle */}
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
@@ -72,7 +72,7 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
             <div className="px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
               {/* Title */}
               <div className="flex items-center justify-between mb-5">
-                <h3 className="text-base font-semibold text-foreground">
+                <h3 className="font-display text-2xl text-foreground">
                   {t('items.edit_quantity', language)}
                 </h3>
                 <span className="text-sm text-muted-foreground">{item.display_name}</span>
@@ -83,7 +83,7 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
                 <button
                   onClick={decrementQty}
                   aria-label={t('items.decrease_quantity', language)}
-                  className="w-11 h-11 rounded-full bg-muted hover:bg-muted/80 flex items-center justify-center transition-colors active:scale-95"
+                  className="w-11 h-11 rounded-full glass-tile bg-[var(--glass-tile)] hover:bg-highlight/40 flex items-center justify-center transition-colors active:scale-95"
                 >
                   <Minus className="w-5 h-5 text-foreground" />
                 </button>
@@ -95,12 +95,12 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
                   min="0.1"
                   step="0.1"
                   aria-label={t('items.quantity', language)}
-                  className="w-24 text-center text-2xl font-bold text-foreground border-b-2 border-primary outline-none bg-transparent py-1"
+                  className="w-24 text-center font-display text-4xl text-foreground border-b-2 border-highlight outline-none bg-transparent py-1"
                 />
                 <button
                   onClick={incrementQty}
                   aria-label={t('items.increase_quantity', language)}
-                  className="w-11 h-11 rounded-full bg-muted hover:bg-muted/80 flex items-center justify-center transition-colors active:scale-95"
+                  className="w-11 h-11 rounded-full glass-tile bg-[var(--glass-tile)] hover:bg-highlight/40 flex items-center justify-center transition-colors active:scale-95"
                 >
                   <Plus className="w-5 h-5 text-foreground" />
                 </button>
@@ -114,10 +114,10 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
                     <button
                       key={u}
                       onClick={() => setUnit(u)}
-                      className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+                      className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
                         unit === u
-                          ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20 dark:shadow-primary/20'
-                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                          ? 'bg-highlight text-highlight-foreground shadow-sm'
+                          : 'glass-tile bg-[var(--glass-tile)] text-foreground/80 hover:text-foreground'
                       }`}
                     >
                       {getLocalizedUnit(u, language)}
@@ -130,7 +130,7 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary-hover disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg shadow-primary/20 dark:shadow-primary/20 transition-all active:scale-[0.98]"
+                className="w-full py-3.5 rounded-full bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98]"
               >
                 <Check className="w-4 h-4" />
                 {saving ? t('items.saving', language) : t('items.save_changes', language)}

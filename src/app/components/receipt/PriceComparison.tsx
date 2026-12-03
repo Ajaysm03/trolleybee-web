@@ -4,6 +4,7 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
 import { useCurrency } from '../../lib/currencyContext';
 import { motion, AnimatePresence } from 'motion/react';
+import { GlassTile, artForItem } from '../glass/GlassArt';
 
 interface ReceiptHistoryRecord {
   id: string;
@@ -168,8 +169,8 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
     sym + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
   const TrendIcon = ({ trend }: { trend: 'up' | 'down' | 'stable' }) => {
-    if (trend === 'up') return <TrendingUp className="w-3.5 h-3.5 text-red-500" />;
-    if (trend === 'down') return <TrendingDown className="w-3.5 h-3.5 text-green-500" />;
+    if (trend === 'up') return <TrendingUp className="w-3.5 h-3.5 text-destructive" />;
+    if (trend === 'down') return <TrendingDown className="w-3.5 h-3.5 text-success" />;
     return <Minus className="w-3.5 h-3.5 text-muted-foreground" />;
   };
 
@@ -187,14 +188,14 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
   };
 
   return (
-    <div className="mt-6">
+    <div className="mt-6 glass rounded-[28px] p-4">
       <button
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
-        className="w-full flex items-center gap-2 mb-3"
+        className="w-full flex items-center gap-2"
       >
-        <BarChart3 className="w-4 h-4 text-primary" />
-        <h2 className="font-semibold text-foreground">{t('receipt.priceComparison', language)}</h2>
+        <BarChart3 className="w-4 h-4 text-foreground" />
+        <h2 className="font-display text-xl text-foreground">{t('receipt.priceComparison', language)}</h2>
         <span className="text-xs text-muted-foreground ml-1">({itemPriceMap.length} items)</span>
         <ChevronDown className={`w-4 h-4 text-muted-foreground ml-auto transition-transform ${expanded ? 'rotate-180' : ''}`} />
       </button>
@@ -209,14 +210,14 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
             className="overflow-hidden"
           >
             {/* Search */}
-            <div className="relative mb-3">
+            <div className="relative mb-3 mt-3">
               <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder={t('receipt.searchItems', language)}
                 aria-label={t('receipt.searchItems', language)}
-                className="w-full pl-8 pr-3 py-2 text-sm rounded-xl border border-border bg-input-background text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-primary"
+                className="w-full pl-8 pr-3 py-2 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground placeholder:text-muted-foreground/70 outline-none focus:border-foreground/40"
               />
             </div>
 
@@ -230,14 +231,15 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
                   <div key={item.name}>
                     <button
                       onClick={() => setSelectedItem(isSelected ? null : item.name)}
-                      className={`w-full px-3 py-2.5 rounded-xl border text-left transition-all ${
+                      className={`w-full px-3 py-2.5 rounded-[20px] border text-left transition-all ${
                         isSelected
-                          ? 'bg-primary/5 border-primary/30'
-                          : 'bg-card border-border hover:bg-muted/30'
+                          ? 'bg-highlight/30 border-[#DCF24A]'
+                          : 'bg-[var(--glass-tile)] border-[var(--glass-border)] hover:bg-foreground/5'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 min-w-0">
+                          <GlassTile art={artForItem(item.name)} size={32} />
                           <TrendIcon trend={item.trend} />
                           <span className="font-medium text-sm text-foreground truncate">{displayName}</span>
                           <span className="text-xs text-muted-foreground">({item.pricePoints.length}x)</span>
@@ -249,7 +251,7 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
                         </div>
                       </div>
                       {!isSelected && item.bestStore && (
-                        <p className="text-xs text-muted-foreground mt-0.5 ml-5.5">
+                        <p className="text-xs text-muted-foreground mt-0.5 ml-[62px]">
                           {t('receipt.bestAt', language)} {item.bestStore}
                         </p>
                       )}
@@ -265,7 +267,7 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
                           transition={{ duration: 0.2 }}
                           className="overflow-hidden"
                         >
-                          <div className="mx-2 mt-1 mb-2 bg-muted/30 rounded-lg p-3 space-y-2">
+                          <div className="mx-2 mt-1 mb-2 glass-tile bg-[var(--glass-tile)] rounded-[20px] p-3 space-y-2">
                             {/* Summary bar */}
                             <div className="flex items-center justify-between text-xs text-muted-foreground">
                               <span>{t('receipt.avgPrice', language)}: <span className="text-foreground font-medium">{formatPerUnit(selectedData.avgPrice, selectedData.baseUnit)}</span></span>
@@ -283,10 +285,10 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
                                 return (
                                   <div key={idx} className="flex items-center gap-2 text-xs">
                                     <span className="w-14 text-muted-foreground truncate flex-shrink-0">{formatDate(p.date)}</span>
-                                    <div className="flex-1 h-5 bg-border/30 rounded overflow-hidden relative">
+                                    <div className="flex-1 h-5 bg-foreground/5 rounded-full overflow-hidden relative">
                                       <div
-                                        className={`h-full rounded transition-all ${
-                                          isMin ? 'bg-green-500/60' : isMax ? 'bg-red-500/40' : 'bg-primary/30'
+                                        className={`h-full rounded-full transition-all ${
+                                          isMin ? 'bg-[#DCF24A]' : isMax ? 'bg-destructive/35' : 'bg-foreground/15'
                                         }`}
                                         style={{ width: `${width}%` }}
                                       />

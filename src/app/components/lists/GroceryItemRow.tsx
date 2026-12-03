@@ -10,12 +10,12 @@ import {
 import { useCurrency } from '../../lib/currencyContext';
 import { formatCurrency } from '../../lib/formatCurrency';
 import type { GroceryItem, SupportedLanguage } from '../../lib/types';
-import { getItemIcon } from '../../lib/unitDetection';
 import { useData } from '../../lib/DataContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { InlineEditSheet } from './InlineEditSheet';
 import { FullEditSheet } from './FullEditSheet';
 import { NutritionBadge } from './NutritionBadge';
+import { GlassTile, artForItem } from '../glass/GlassArt';
 
 interface GroceryItemRowProps {
   item: GroceryItem;
@@ -29,12 +29,12 @@ function expiryBadge(expiresAt: string, language: SupportedLanguage): { label: s
   const exp = new Date(expiresAt);
   exp.setHours(0, 0, 0, 0);
   const diffDays = Math.round((exp.getTime() - now.getTime()) / 86400000);
-  if (diffDays < 0) return { label: t('items.expired', language), color: 'text-gray-500 border-gray-300 dark:border-gray-600' };
-  if (diffDays === 0) return { label: t('items.expires_today', language), color: 'text-red-600 border-red-300 dark:border-red-700' };
+  if (diffDays < 0) return { label: t('items.expired', language), color: 'text-muted-foreground border-border' };
+  if (diffDays === 0) return { label: t('items.expires_today', language), color: 'text-destructive border-destructive/40' };
   if (diffDays <= 3) {
     return {
       label: t('items.days_left', language).replace('{days}', String(diffDays)),
-      color: diffDays === 1 ? 'text-red-600 border-red-300 dark:border-red-700' : 'text-orange-600 border-orange-300 dark:border-orange-700',
+      color: diffDays === 1 ? 'text-destructive border-destructive/40' : 'text-warning border-warning/40',
     };
   }
   return null;
@@ -97,7 +97,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
 
     const displayName = resolveDisplayName(item, language);
     const displayUnit = getLocalizedUnit(item.unit, language);
-    const categoryIcon = getItemIcon(item.canonical_name, item.display_name, item.category) || '📦';
+    const itemArt = artForItem(item.canonical_name || item.display_name, item.category);
 
     // Resolve display names: use getMemberName for "Former Member" support
     const resolvedCreatorName = item.created_by ? getMemberName(item.created_by) : item.created_by_name || '';
@@ -209,12 +209,12 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
         <div className="relative">
           {/* Edit background (left side, revealed on swipe right) */}
           {swipeRightX > 0 && (
-            <div className="absolute inset-y-0 left-0 flex items-center pl-5 pointer-events-none rounded-2xl overflow-hidden"
+            <div className={`absolute inset-y-0 left-0 flex items-center pl-5 pointer-events-none rounded-3xl overflow-hidden transition-colors ${
+                swipeRightX > SWIPE_THRESHOLD ? 'bg-highlight' : 'bg-highlight/40'
+              }`}
               style={{ width: `${swipeRightX}px` }}
             >
-              <div className={`flex items-center gap-1.5 text-sm font-medium transition-colors ${
-                swipeRightX > SWIPE_THRESHOLD ? 'text-primary' : 'text-muted-foreground'
-              }`}>
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-[#1C1C1E]">
                 <Pencil className="w-4 h-4" />
                 {swipeRightX > SWIPE_THRESHOLD ? t('voice.edit', language) : ''}
               </div>
@@ -223,12 +223,12 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
 
           {/* Delete background (right side, revealed on swipe left) */}
           {swipeX > 0 && (
-            <div className="absolute inset-y-0 right-0 flex items-center justify-end pr-5 pointer-events-none rounded-2xl overflow-hidden"
+            <div className={`absolute inset-y-0 right-0 flex items-center justify-end pr-5 pointer-events-none rounded-3xl overflow-hidden transition-colors ${
+                swipeX > SWIPE_THRESHOLD ? 'bg-destructive' : 'bg-destructive/40'
+              }`}
               style={{ width: `${swipeX}px` }}
             >
-              <div className={`flex items-center gap-1.5 text-sm font-medium transition-colors ${
-                swipeX > SWIPE_THRESHOLD ? 'text-red-500' : 'text-muted-foreground'
-              }`}>
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-white">
                 {swipeX > SWIPE_THRESHOLD ? t('common.delete', language) : ''}
                 <Trash2 className="w-4 h-4" />
               </div>
@@ -252,12 +252,12 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               opacity: { duration: 0.3 },
               x: swiping ? { duration: 0 } : { type: 'spring', stiffness: 300, damping: 30 },
             }}
-            className={`group relative flex items-center gap-3 p-3.5 rounded-2xl transition-colors ${
+            className={`group relative flex items-center gap-3 p-3 rounded-3xl transition-colors glass ${
               justEdited
-                ? 'ring-2 ring-primary/50 bg-primary/10 dark:bg-primary/10'
+                ? 'ring-2 ring-highlight'
                 : isPurchased
-                  ? 'bg-muted/50'
-                  : 'bg-card shadow-[0_1px_4px_rgba(0,0,0,0.06)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.2)] hover:shadow-[0_2px_8px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_2px_8px_rgba(0,0,0,0.3)] hover:bg-primary/5 dark:hover:bg-primary/5'
+                  ? 'shadow-none'
+                  : ''
             }`}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
@@ -271,8 +271,8 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               // after:-inset-2.5 = a 44px invisible tap area around the 28px circle (measured inside the 2px border)
               className={`relative after:absolute after:content-[''] after:-inset-2.5 flex-shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all ${
                 isPurchased
-                  ? 'bg-green-500 border-green-500'
-                  : 'border-muted-foreground/30 hover:border-primary hover:bg-primary/10 dark:hover:bg-primary/10'
+                  ? 'bg-highlight border-highlight'
+                  : 'border-foreground/25 hover:border-foreground/60 hover:bg-highlight/30'
               }`}
               whileTap={{ scale: 0.85 }}
             >
@@ -285,14 +285,14 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                     exit={{ scale: 0 }}
                     transition={{ type: 'spring', stiffness: 500, damping: 20 }}
                   >
-                    <Check className="w-4 h-4 text-white" />
+                    <Check className="w-4 h-4 text-[#1C1C1E]" strokeWidth={3} />
                   </motion.div>
                 )}
               </AnimatePresence>
             </motion.button>
 
             {/* Category icon */}
-            <span className="text-lg flex-shrink-0">{categoryIcon}</span>
+            <GlassTile art={itemArt} size={42} className={isPurchased ? 'opacity-70 grayscale-[0.3]' : undefined} />
 
             {/* Item info */}
             <div className="flex-1 min-w-0">
@@ -319,10 +319,10 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                 <button
                   onClick={handleQuantityTap}
                   aria-label={t('items.edit_quantity_of', language).replace('{name}', displayName)}
-                  className={`relative after:absolute after:content-[''] after:-inset-y-2.5 after:-inset-x-1 inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-md transition-colors ${
+                  className={`relative after:absolute after:content-[''] after:-inset-y-2.5 after:-inset-x-1 inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full transition-colors ${
                     isPurchased
                       ? 'text-muted-foreground'
-                      : 'text-primary bg-primary/10 dark:bg-primary/10 hover:bg-primary/15 dark:hover:bg-primary/20 active:bg-primary/25 dark:active:bg-primary/30'
+                      : 'text-foreground bg-[var(--glass-tile)] border border-[var(--glass-border)] hover:bg-highlight/40 active:bg-highlight'
                   }`}
                 >
                   <span className="font-semibold">{item.quantity}</span>
@@ -332,7 +332,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                   <span className="text-xs text-muted-foreground">| {item.brand}</span>
                 )}
                 {item.price != null && item.price > 0 && (
-                  <span className="text-xs text-green-600 dark:text-green-400 font-semibold">{formatCurrency(item.price, currency)}</span>
+                  <span className="text-xs text-success font-semibold">{formatCurrency(item.price, currency)}</span>
                 )}
               </div>
 
@@ -352,7 +352,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                   </span>
                 )}
                 {isPurchased && (item.purchased_by || item.purchased_by_name) && (
-                  <span className="text-[11px] text-green-600 dark:text-green-400 flex items-center gap-0.5 whitespace-nowrap">
+                  <span className="text-[11px] text-success flex items-center gap-0.5 whitespace-nowrap">
                     <Check className="w-2.5 h-2.5" />
                     {resolvedPurchaserName}
                     {item.purchased_at && (
@@ -365,7 +365,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
 
             {/* Notes indicator */}
             {item.notes && (
-              <span className="text-[11px] text-primary bg-primary/10 dark:bg-primary/10 px-2 py-0.5 rounded-full flex-shrink-0 font-medium">
+              <span className="text-[11px] text-highlight-foreground bg-highlight px-2 py-0.5 rounded-full flex-shrink-0 font-medium">
                 {t('items.note_badge', language)}
               </span>
             )}
@@ -379,7 +379,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                 aria-haspopup="menu"
                 // Always visible on phones/touch screens and on keyboard focus; on
                 // wide mouse-driven screens it fades in when the row is hovered/focused.
-                className={`p-2.5 -m-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all opacity-100 focus-visible:opacity-100 ${
+                className={`p-2.5 -m-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-all opacity-100 focus-visible:opacity-100 ${
                   showMenu ? '' : 'sm:pointer-fine:[.group:not(:hover):not(:focus-within)_&]:opacity-0'
                 }`}
               >
@@ -393,7 +393,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.9, y: -4 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute right-0 top-10 bg-card rounded-xl shadow-xl border border-border py-1 z-20 min-w-[160px]"
+                    className="absolute right-0 top-10 glass-strong rounded-2xl shadow-xl py-1.5 z-20 min-w-[160px]"
                   >
                     <button
                       onClick={handleOpenFullEdit}
@@ -403,7 +403,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                     </button>
                     <button
                       onClick={handleDelete}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
+                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-destructive/10"
                     >
                       <Trash2 className="w-4 h-4" /> {t('common.delete', language)}
                     </button>
@@ -423,18 +423,18 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-500/10 rounded-xl border border-red-100 dark:border-red-500/20">
-                <Trash2 className="w-4 h-4 text-red-500 flex-shrink-0" />
-                <span className="text-sm text-red-700 dark:text-red-400 flex-1">{t('items.delete_confirm', language).replace('{name}', displayName)}</span>
+              <div className="flex items-center gap-2 p-3 glass rounded-3xl !border-destructive/30">
+                <Trash2 className="w-4 h-4 text-destructive flex-shrink-0" />
+                <span className="text-sm text-destructive flex-1">{t('items.delete_confirm', language).replace('{name}', displayName)}</span>
                 <button
                   onClick={() => setShowDeleteConfirm(false)}
-                  className="px-3 py-1 text-xs font-medium text-muted-foreground hover:bg-card rounded-lg transition-colors"
+                  className="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted rounded-full transition-colors"
                 >
                   {t('common.cancel', language)}
                 </button>
                 <button
                   onClick={confirmDelete}
-                  className="px-3 py-1 text-xs font-medium text-white bg-red-500 hover:bg-red-600 rounded-lg transition-colors"
+                  className="px-3 py-1.5 text-xs font-medium text-white bg-destructive hover:opacity-90 rounded-full transition-colors"
                 >
                   {t('common.delete', language)}
                 </button>

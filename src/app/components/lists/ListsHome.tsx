@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { BudgetIndicator } from './BudgetTracker';
 import { OnboardingTutorial, useOnboarding } from '../onboarding/OnboardingTutorial';
 import { PredictiveListCard } from './PredictiveListCard';
+import { GlassArt, GlassTile, artForListIcon } from '../glass/GlassArt';
 
 export function ListsHome() {
   const { user } = useAuth();
@@ -118,7 +119,7 @@ export function ListsHome() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t('lists.title', language)}</h1>
+          <h1 className="font-display text-[34px] leading-tight text-foreground">{t('lists.title', language)}</h1>
           <p className="text-sm text-muted-foreground">
             {listsLoaded
               ? t(activeLists.length === 1 ? 'lists.active_count_one' : 'lists.active_count', language).replace('{count}', String(activeLists.length))
@@ -128,9 +129,9 @@ export function ListsHome() {
         <button
           onClick={handleOpenCreate}
           aria-label={t('lists.create', language)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground font-medium rounded-xl hover:bg-primary-hover transition-all shadow-md"
+          className="flex items-center gap-2 h-12 min-w-12 justify-center px-3 sm:px-5 bg-[#1C1C1E] text-white font-medium rounded-full hover:opacity-90 transition-all shadow-[0_10px_24px_rgba(28,28,30,0.25)] dark:ring-1 dark:ring-white/10"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-5 h-5 text-[#DCF24A]" strokeWidth={2.5} />
           <span className="hidden sm:inline">{t('lists.create', language)}</span>
         </button>
       </div>
@@ -140,12 +141,12 @@ export function ListsHome() {
 
       {/* Family-of-one nudge */}
       {familyMembers.length === 1 && family?.invite_code && (
-        <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-xl p-3 mb-4">
-          <p className="text-sm font-semibold text-green-800 dark:text-green-300 mb-0.5">
+        <div className="glass rounded-3xl p-4 mb-4">
+          <p className="text-sm font-semibold text-foreground mb-0.5">
             👨‍👩‍👧 {t('lists.invite_nudge_title', language)}
           </p>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs text-green-700 dark:text-green-400">
+            <p className="text-xs text-muted-foreground">
               {t('lists.invite_nudge_desc', language)} <span className="font-mono font-bold">{family.invite_code}</span>
             </p>
             <button
@@ -157,7 +158,7 @@ export function ListsHome() {
                   toast.error(t('lists.copy_failed', language));
                 }
               }}
-              className="flex-shrink-0 flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 rounded-lg hover:bg-green-200 dark:hover:bg-green-900/60 transition-colors"
+              className="flex-shrink-0 flex items-center gap-1 px-3.5 py-2 text-xs font-semibold bg-highlight text-highlight-foreground rounded-full hover:opacity-90 transition-opacity"
             >
               <Copy className="w-3.5 h-3.5" /> {t('lists.copy', language)}
             </button>
@@ -169,16 +170,16 @@ export function ListsHome() {
       {!listsLoaded ? (
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-2" role="status" aria-live="polite" aria-busy="true" aria-label={t('common.loading', language)}>
           {[0, 1, 2].map(i => (
-            <div key={i} className="h-[88px] rounded-2xl bg-card border border-border animate-pulse" />
+            <div key={i} className="h-[92px] rounded-[28px] glass animate-pulse" />
           ))}
         </div>
       ) : activeLists.length === 0 && !showCreate ? (
         <div className="text-center py-20">
-          <div className="text-6xl mb-4">🛒</div>
-          <p className="text-lg font-medium text-muted-foreground">{t('lists.empty', language)}</p>
+          <div className="flex justify-center mb-4"><GlassTile art="trolley" size={96} /></div>
+          <p className="font-display text-2xl text-foreground">{t('lists.empty', language)}</p>
           <button
             onClick={handleOpenCreate}
-            className="mt-4 px-6 py-3 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary-hover transition-all"
+            className="mt-5 px-6 py-3 bg-primary text-primary-foreground rounded-full font-medium hover:opacity-90 transition-all"
           >
             {t('lists.create', language)}
           </button>
@@ -197,20 +198,18 @@ export function ListsHome() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: -100 }}
                   onClick={() => navigate(`/lists/${list.id}`)}
-                  className="w-full flex items-center gap-4 p-4 bg-card rounded-2xl shadow-sm border border-border hover:shadow-md hover:border-primary/30 transition-all text-left group"
+                  className="glass w-full flex items-center gap-4 p-4 rounded-[28px] hover:-translate-y-0.5 transition-all text-left group"
                 >
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 dark:bg-primary/10 flex items-center justify-center text-2xl flex-shrink-0">
-                    {list.icon}
-                  </div>
+                  <GlassTile art={artForListIcon(list.icon)} size={56} />
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-foreground truncate">{list.name}</h3>
+                    <h3 className="font-display text-xl leading-tight text-foreground truncate">{list.name}</h3>
                     {/* whitespace-nowrap: each fact stays on one line; the row wraps between facts on narrow phones */}
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground mt-0.5 [&>span]:whitespace-nowrap">
                       <span>{list.item_count || 0} {itemsLabel(list.item_count || 0)}</span>
                       {(list.purchased_count || 0) > 0 && (
                         <>
                           <span className="text-border">|</span>
-                          <span className="text-green-500">{list.purchased_count} {t('lists.complete', language)}</span>
+                          <span className="text-success font-medium">{list.purchased_count} {t('lists.complete', language)}</span>
                         </>
                       )}
                       {memberCount && memberCount > 1 && (
@@ -230,15 +229,17 @@ export function ListsHome() {
                       )}
                     </div>
                     {(list.item_count || 0) > 0 && (
-                      <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
+                      <div className="mt-2.5 h-2 bg-muted rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-green-400 to-emerald-500 rounded-full transition-all"
+                          className="h-full bg-highlight rounded-full transition-all"
                           style={{ width: `${Math.round(((list.purchased_count || 0) / (list.item_count || 1)) * 100)}%` }}
                         />
                       </div>
                     )}
                   </div>
-                  <ChevronRight className="w-5 h-5 text-muted-foreground/50 group-hover:text-primary transition-colors flex-shrink-0" />
+                  <span className="glass-tile w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 bg-[var(--glass-tile)]">
+                    <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+                  </span>
                 </motion.button>
               );
             })}
@@ -264,9 +265,9 @@ export function ListsHome() {
                 <button
                   key={list.id}
                   onClick={() => navigate(`/lists/${list.id}`)}
-                  className="w-full flex items-center gap-3 p-3 bg-muted/50 rounded-xl hover:bg-muted transition-all text-left opacity-70"
+                  className="glass w-full flex items-center gap-3 p-3 rounded-3xl hover:opacity-90 transition-all text-left opacity-70"
                 >
-                  <span className="text-lg">{list.icon}</span>
+                  <GlassTile art={artForListIcon(list.icon)} size={36} />
                   <div className="flex-1">
                     <span className="text-sm font-medium text-muted-foreground">{list.name}</span>
                     <span className="text-xs text-muted-foreground/70 ml-2">{list.item_count || 0} {itemsLabel(list.item_count || 0)}</span>
@@ -285,28 +286,28 @@ export function ListsHome() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-4"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 backdrop-blur-sm p-4"
             onClick={() => setShowCreate(false)}
           >
             <motion.div
               initial={{ y: 100 }}
               animate={{ y: 0 }}
               exit={{ y: 100 }}
-              className="bg-card rounded-2xl shadow-2xl w-full max-w-md border border-border max-h-[85dvh] flex flex-col"
+              className="glass-strong rounded-[28px] shadow-2xl w-full max-w-md max-h-[85dvh] flex flex-col"
               onClick={e => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
-                <h3 className="text-lg font-semibold text-foreground">{t('lists.create', language)}</h3>
+              <div className="flex items-center justify-between p-5 pb-3 flex-shrink-0">
+                <h3 className="font-display text-2xl text-foreground">{t('lists.create', language)}</h3>
                 <button
                   onClick={() => setShowCreate(false)}
                   aria-label={t('common.close', language)}
-                  className="p-1 rounded-lg hover:bg-muted"
+                  className="glass-tile w-9 h-9 flex items-center justify-center rounded-full bg-[var(--glass-tile)] hover:opacity-80"
                 >
                   <X className="w-5 h-5 text-muted-foreground" />
                 </button>
               </div>
 
-              <form onSubmit={handleCreate} className="p-4 space-y-4 overflow-y-auto flex-1">
+              <form onSubmit={handleCreate} className="p-5 pt-2 space-y-4 overflow-y-auto flex-1">
                 <div>
                   <label htmlFor="new-list-name" className="block text-sm font-medium text-foreground/80 mb-1">{t('lists.name', language)}</label>
                   <input
@@ -314,7 +315,7 @@ export function ListsHome() {
                     type="text"
                     value={newListName}
                     onChange={e => setNewListName(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary outline-none"
+                    className="w-full px-5 py-3 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground focus:border-foreground/40 outline-none"
                     placeholder={t('lists.name_placeholder', language)}
                     autoFocus
                   />
@@ -328,13 +329,15 @@ export function ListsHome() {
                         key={icon}
                         type="button"
                         onClick={() => setSelectedIcon(icon)}
-                        className={`w-10 h-10 rounded-lg text-xl flex items-center justify-center transition-all ${
+                        aria-pressed={selectedIcon === icon}
+                        className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all glass-tile ${
                           selectedIcon === icon
-                            ? 'bg-primary/20 dark:bg-primary/20 ring-2 ring-primary'
-                            : 'bg-muted/50 hover:bg-muted'
+                            ? 'bg-highlight ring-2 ring-[#1C1C1E] dark:ring-[#DCF24A]'
+                            : 'bg-[var(--glass-tile)] hover:opacity-80'
                         }`}
                       >
-                        {icon}
+                        <GlassArt art={artForListIcon(icon)} size={34} />
+                        <span className="sr-only">{icon}</span>
                       </button>
                     ))}
                   </div>
@@ -351,7 +354,7 @@ export function ListsHome() {
                       <button
                         type="button"
                         onClick={() => setShowMemberPicker(!showMemberPicker)}
-                        className="text-xs text-primary font-medium hover:text-primary-hover"
+                        className="text-xs text-foreground font-medium underline-offset-2 hover:underline"
                       >
                         {showMemberPicker
                           ? t('lists.hide', language)
@@ -371,13 +374,13 @@ export function ListsHome() {
                               type="button"
                               onClick={() => toggleMember(id)}
                               aria-label={`${t('lists.remove_from_list', language)}: ${member.name}`}
-                              className="flex items-center gap-1.5 px-2.5 py-1 bg-primary/10 dark:bg-primary/10 rounded-full text-xs font-medium text-primary hover:bg-primary/20 transition-colors"
+                              className="flex items-center gap-1.5 px-2.5 py-1 bg-highlight rounded-full text-xs font-medium text-highlight-foreground hover:opacity-90 transition-colors"
                             >
                               <div className="w-5 h-5 rounded-full overflow-hidden flex-shrink-0">
                                 {member.avatar ? (
                                   <img src={member.avatar} alt="" className="w-full h-full object-cover" loading="lazy" />
                                 ) : (
-                                  <div className="w-full h-full bg-primary/30 flex items-center justify-center text-primary text-[10px] leading-none font-bold">
+                                  <div className="w-full h-full bg-[#1C1C1E]/15 flex items-center justify-center text-[#1C1C1E] text-[10px] leading-none font-bold">
                                     {member.name?.charAt(0)?.toUpperCase()}
                                   </div>
                                 )}
@@ -399,9 +402,9 @@ export function ListsHome() {
                           transition={{ duration: 0.2 }}
                           className="overflow-hidden"
                         >
-                          <div className="border border-border rounded-xl overflow-hidden mt-2">
+                          <div className="glass-tile bg-[var(--glass-tile)] rounded-3xl overflow-hidden mt-2">
                             {/* Select all / none */}
-                            <div className="flex items-center justify-between px-3 py-2 bg-muted/30 border-b border-border">
+                            <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--glass-border)]">
                               <span className="text-xs text-muted-foreground">{t('lists.all_members', language)}</span>
                               <button
                                 type="button"
@@ -420,14 +423,14 @@ export function ListsHome() {
                                   type="button"
                                   onClick={() => toggleMember(member.id)}
                                   className={`w-full flex items-center gap-3 px-3 py-2.5 transition-colors ${
-                                    isSelected ? 'bg-primary/5 dark:bg-primary/10' : 'hover:bg-muted/30'
+                                    isSelected ? 'bg-highlight/25' : 'hover:bg-muted/30'
                                   }`}
                                 >
                                   <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0">
                                     {member.avatar ? (
                                       <img src={member.avatar} alt="" className="w-full h-full object-cover" loading="lazy" />
                                     ) : (
-                                      <div className="w-full h-full bg-gradient-to-br from-gray-300 to-gray-400 dark:from-gray-600 dark:to-gray-700 flex items-center justify-center text-white text-xs font-bold">
+                                      <div className="w-full h-full bg-muted flex items-center justify-center text-foreground text-xs font-bold">
                                         {member.name?.charAt(0)?.toUpperCase()}
                                       </div>
                                     )}
@@ -436,12 +439,12 @@ export function ListsHome() {
                                     <p className="text-sm font-medium text-foreground truncate">{member.name}</p>
                                     <p className="text-xs text-muted-foreground truncate">{member.email}</p>
                                   </div>
-                                  <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all ${
+                                  <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${
                                     isSelected
-                                      ? 'bg-primary border-primary'
+                                      ? 'bg-highlight border-highlight'
                                       : 'border-border'
                                   }`}>
-                                    {isSelected && <Check className="w-3.5 h-3.5 text-primary-foreground" />}
+                                    {isSelected && <Check className="w-3.5 h-3.5 text-highlight-foreground" strokeWidth={3} />}
                                   </div>
                                 </button>
                               );
@@ -456,7 +459,7 @@ export function ListsHome() {
                 <button
                   type="submit"
                   disabled={!newListName.trim() || creating}
-                  className="w-full py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary-hover disabled:opacity-60"
+                  className="w-full py-3.5 bg-primary text-primary-foreground font-semibold rounded-full hover:opacity-90 disabled:opacity-60"
                 >
                   {creating ? t('common.loading', language) : t('lists.create', language)}
                 </button>

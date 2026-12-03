@@ -42,16 +42,16 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
   const isNearBudget = hasBudget && !isOverBudget && percentage >= 80;
 
   const budgetColor = isOverBudget
-    ? 'text-red-500 dark:text-red-400'
+    ? 'text-destructive'
     : isNearBudget
-      ? 'text-amber-500 dark:text-amber-400'
-      : 'text-green-600 dark:text-green-400';
+      ? 'text-warning'
+      : 'text-success';
 
   const barColor = isOverBudget
-    ? 'from-red-400 to-red-500'
+    ? 'bg-destructive'
     : isNearBudget
-      ? 'from-amber-400 to-amber-500'
-      : 'from-green-400 to-emerald-500';
+      ? 'bg-warning'
+      : 'bg-highlight';
 
   const handleOpenSheet = () => {
     if (!canManage) return;
@@ -118,9 +118,9 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
               )}
             </span>
           </div>
-          <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+          <div className="h-2 bg-muted rounded-full overflow-hidden">
             <motion.div
-              className={`h-full bg-gradient-to-r ${barColor} rounded-full`}
+              className={`h-full ${barColor} rounded-full`}
               initial={{ width: 0 }}
               animate={{ width: `${Math.min(percentage, 100)}%` }}
               transition={{ duration: 0.6, ease: 'easeOut' }}
@@ -140,7 +140,7 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
       ) : canManage ? (
         <button
           onClick={handleOpenSheet}
-          className="mt-0.5 flex items-center gap-1.5 py-2 pr-3 text-xs text-primary hover:text-primary-hover font-medium transition-colors"
+          className="mt-0.5 flex items-center gap-1.5 py-2 pr-3 text-xs text-foreground underline-offset-2 hover:underline font-medium transition-colors"
         >
           <Wallet className="w-3 h-3" />
           {t('budget.set', language)}
@@ -156,9 +156,9 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
             exit={{ opacity: 0, height: 0 }}
             className="mt-2 overflow-hidden"
           >
-            <div className="flex items-center gap-2 px-3 py-2 bg-red-50 dark:bg-red-500/10 rounded-xl border border-red-100 dark:border-red-500/20">
-              <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0" />
-              <span className="text-xs text-red-700 dark:text-red-400 font-medium">
+            <div className="flex items-center gap-2 px-4 py-2 bg-destructive/10 rounded-full border border-destructive/25">
+              <AlertTriangle className="w-4 h-4 text-destructive flex-shrink-0" />
+              <span className="text-xs text-destructive font-medium">
                 {t('budget.exceeded_by', language).replace('{amount}', money(Math.abs(remaining)))}
               </span>
             </div>
@@ -169,14 +169,14 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
       {/* Budget edit sheet */}
       <Drawer.Root open={canManage && showBudgetSheet} onOpenChange={setShowBudgetSheet}>
         <Drawer.Portal>
-          <Drawer.Overlay className="fixed inset-0 bg-black/30 z-50" />
+          <Drawer.Overlay className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50" />
           <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>
-            <div className="bg-card rounded-t-2xl shadow-2xl pb-[env(safe-area-inset-bottom)]">
+            <div className="glass-strong rounded-t-[28px] shadow-2xl pb-[env(safe-area-inset-bottom)]">
               <div className="flex justify-center pt-3 pb-1">
                 <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
               </div>
 
-              <Drawer.Title className="text-center text-lg font-bold text-foreground pb-2">
+              <Drawer.Title className="text-center font-display text-2xl text-foreground pb-2">
                 {hasBudget ? t('budget.edit', language) : t('budget.set', language)}
               </Drawer.Title>
 
@@ -195,7 +195,7 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
                     aria-label={t('budget.label', language)}
                     min="0"
                     step="50"
-                    className="w-full pl-10 pr-4 py-4 text-2xl font-bold text-center rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 dark:focus:ring-primary/20 outline-none transition-all"
+                    className="w-full pl-10 pr-4 py-4 font-display text-3xl text-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground focus:ring-2 focus:ring-highlight outline-none transition-all"
                     autoFocus
                   />
                 </div>
@@ -207,10 +207,10 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
                       key={amount}
                       type="button"
                       onClick={() => setBudgetInput(String(amount))}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                      className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-all ${
                         budgetInput === String(amount)
-                          ? 'bg-primary/15 dark:bg-primary/20 text-primary ring-1 ring-primary/30'
-                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                          ? 'bg-highlight text-highlight-foreground'
+                          : 'glass-tile bg-[var(--glass-tile)] text-foreground/80 hover:text-foreground'
                       }`}
                     >
                       {currencySymbol}{amount.toLocaleString()}
@@ -221,7 +221,7 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
                 <button
                   onClick={handleSave}
                   disabled={saving || !budgetInput || parseFloat(budgetInput) <= 0}
-                  className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary-hover disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg shadow-primary/20 dark:shadow-primary/20 transition-all active:scale-[0.98] mb-2"
+                  className="w-full py-3.5 rounded-full bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98] mb-2"
                 >
                   <Check className="w-4 h-4" />
                   {saving ? t('items.saving', language) : t('budget.save', language)}
@@ -231,7 +231,7 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
                   <button
                     onClick={handleRemoveBudget}
                     disabled={saving}
-                    className="w-full py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
+                    className="w-full py-2.5 rounded-full text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
                   >
                     {t('budget.remove', language)}
                   </button>

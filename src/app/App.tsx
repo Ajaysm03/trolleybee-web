@@ -6,7 +6,8 @@ import { AuthProvider, useAuth } from './lib/AuthContext';
 import { CurrencyProvider } from './lib/currencyContext';
 import { router } from './routes';
 import { Loader2 } from 'lucide-react';
-import trolleyBeeLogo from 'figma:asset/b6430b3fab5e6241c0b16cd1d758c1cb8ef14200.png';
+import { GlassArt, GlassArtSprite } from './components/glass/GlassArt';
+import { GlassBlobs } from './components/glass/GlassField';
 
 // Apply cached theme immediately on module load (before React renders)
 // This prevents a flash of wrong theme on page refresh
@@ -45,15 +46,15 @@ class AppErrorBoundary extends Component<
     if (this.state.hasError) {
       return (
         <div className="h-dvh flex flex-col items-center justify-center bg-background">
-          <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-20 h-20 object-contain mb-6" />
-          <h1 className="text-2xl font-bold text-foreground mb-2">TrolleyBee</h1>
+          <GlassArt art="trolley" size={80} className="mb-6" />
+          <h1 className="wordmark text-4xl text-foreground mb-2">trolleybee</h1>
           <p className="text-muted-foreground mb-4">Something went wrong</p>
           <button
             onClick={() => {
               this.setState({ hasError: false });
               window.location.reload();
             }}
-            className="px-6 py-2 bg-primary text-primary-foreground rounded-xl font-medium"
+            className="h-11 px-6 bg-primary text-primary-foreground rounded-full font-medium"
           >
             Reload
           </button>
@@ -83,10 +84,12 @@ function AuthGate() {
 
   if (!ready) {
     return (
-      <div className="h-dvh flex flex-col items-center justify-center bg-background">
-        <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-20 h-20 object-contain mb-6" />
-        <h1 className="text-2xl font-bold text-foreground mb-2">TrolleyBee</h1>
-        <Loader2 className="w-6 h-6 text-primary animate-spin mt-4" />
+      <div className="h-dvh flex flex-col items-center justify-center relative">
+        <div className="glass-strong w-28 h-28 rounded-[36px] flex items-center justify-center mb-6 glass-rise">
+          <GlassArt art="trolley" size={84} />
+        </div>
+        <h1 className="wordmark text-4xl text-foreground mb-2">trolleybee</h1>
+        <Loader2 className="w-6 h-6 text-foreground/70 animate-spin mt-4" aria-label="Loading" />
       </div>
     );
   }
@@ -115,7 +118,7 @@ function ThemedToaster() {
       position="top-center"
       toastOptions={{
         style: {
-          borderRadius: '12px',
+          borderRadius: '18px',
           fontSize: '14px',
         },
       }}
@@ -126,6 +129,11 @@ function ThemedToaster() {
 export default function App() {
   return (
     <AppErrorBoundary>
+      <GlassArtSprite />
+      {/* Orchard Glass colour field behind every screen */}
+      <div aria-hidden="true" className="fixed inset-0 -z-10" style={{ background: 'var(--background)' }}>
+        <GlassBlobs />
+      </div>
       <AuthProvider>
         <CurrencyProvider>
           <ThemedToaster />

@@ -114,10 +114,10 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
       <>
         <button
           onClick={handleOpenSheet}
-          className="w-full flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-muted/50 transition-colors"
+          className="w-full flex items-center gap-3 px-3 py-3 rounded-[20px] glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] transition-colors"
         >
-          <div className="w-9 h-9 rounded-xl bg-amber-500/10 flex items-center justify-center flex-shrink-0">
-            <Target className="w-5 h-5 text-amber-500" />
+          <div className="w-9 h-9 rounded-full bg-[#DCF24A] flex items-center justify-center flex-shrink-0">
+            <Target className="w-[18px] h-[18px] text-[#1C1C1E]" />
           </div>
           <div className="flex-1 text-left min-w-0">
             <p className="text-sm font-medium text-foreground">
@@ -156,20 +156,20 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
   // Full card mode for Analytics page
   return (
     <>
-      <div className="bg-card rounded-2xl p-5 shadow-sm border border-border mb-6">
+      <div className="glass rounded-[28px] p-5 mb-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center">
-              <Target className="w-4 h-4 text-amber-500" />
+            <div className="w-9 h-9 rounded-full bg-[#DCF24A] flex items-center justify-center">
+              <Target className="w-4 h-4 text-[#1C1C1E]" />
             </div>
-            <h3 className="font-semibold text-foreground">
+            <h3 className="font-display text-lg text-foreground">
               {t('budget.family_monthly', language)}
             </h3>
           </div>
           {isAdmin && (
             <button
               onClick={handleOpenSheet}
-              className="text-xs text-primary font-semibold hover:text-primary-hover transition-colors flex items-center gap-1"
+              className="text-xs text-foreground font-semibold h-8 px-3 rounded-full glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] transition-colors flex items-center gap-1"
             >
               <Pencil className="w-3 h-3" />
               {hasBudget ? t('budget.edit_monthly_goal', language) : t('budget.set_monthly_goal', language)}
@@ -186,20 +186,20 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
                   {' '}/ {fmt(monthlyBudget!)}
                 </span>
               </span>
-              <span className={`text-sm font-bold ${
-                isOver ? 'text-red-500' : isNear ? 'text-amber-500' : 'text-green-600 dark:text-green-400'
+              <span className={`font-display text-lg ${
+                isOver ? 'text-destructive' : isNear ? 'text-warning' : 'text-success'
               }`}>
                 {percentage}%
               </span>
             </div>
-            <div className="h-3 bg-muted rounded-full overflow-hidden mb-3">
+            <div className="h-3 bg-foreground/10 rounded-full overflow-hidden mb-3">
               <motion.div
                 className={`h-full rounded-full bg-gradient-to-r ${
                   isOver
-                    ? 'from-red-400 to-red-500'
+                    ? 'from-destructive to-destructive'
                     : isNear
-                      ? 'from-amber-400 to-amber-500'
-                      : 'from-green-400 to-emerald-500'
+                      ? 'from-warning to-warning'
+                      : 'from-[#DCF24A] to-[#DCF24A]'
                 }`}
                 initial={{ width: 0 }}
                 animate={{ width: `${Math.min(percentage, 100)}%` }}
@@ -207,15 +207,15 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="text-center p-2.5 bg-muted/50 rounded-xl">
+              <div className="text-center p-2.5 glass-tile bg-[var(--glass-tile)] rounded-[18px]">
                 <p className="text-xs text-muted-foreground">{t('budget.this_month_spending', language)}</p>
-                <p className={`text-sm font-bold ${isOver ? 'text-red-500' : 'text-foreground'}`}>
+                <p className={`font-display text-base ${isOver ? 'text-destructive' : 'text-foreground'}`}>
                   {fmt(thisMonthSpent)}
                 </p>
               </div>
-              <div className="text-center p-2.5 bg-muted/50 rounded-xl">
+              <div className="text-center p-2.5 glass-tile bg-[var(--glass-tile)] rounded-[18px]">
                 <p className="text-xs text-muted-foreground">{isOver ? 'Over budget' : t('analytics.remaining', language)}</p>
-                <p className={`text-sm font-bold ${isOver ? 'text-red-500' : 'text-green-600 dark:text-green-400'}`}>
+                <p className={`font-display text-base ${isOver ? 'text-destructive' : 'text-success'}`}>
                   {isOver
                     ? `Over by ${fmt(thisMonthSpent - monthlyBudget!)}`
                     : fmt(monthlyBudget! - thisMonthSpent)}
@@ -231,7 +231,7 @@ export function FamilyBudgetGoal({ compact = false, thisMonthSpent = 0 }: Family
             {isAdmin ? (
               <button
                 onClick={handleOpenSheet}
-                className="px-4 py-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold text-sm hover:bg-amber-500/20 transition-colors"
+                className="h-10 px-5 rounded-full bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary-hover transition-colors"
               >
                 {t('budget.set_monthly_goal', language)}
               </button>
@@ -288,14 +288,14 @@ function BudgetGoalSheet({
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 bg-black/30 z-50" />
+        <Drawer.Overlay className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50" />
         <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>
-          <div className="bg-card rounded-t-2xl shadow-2xl pb-[env(safe-area-inset-bottom)]">
+          <div className="glass-strong rounded-t-[32px] shadow-2xl pb-[env(safe-area-inset-bottom)]">
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
+              <div className="w-10 h-1.5 rounded-full bg-foreground/20" />
             </div>
 
-            <Drawer.Title className="text-center text-lg font-bold text-foreground pb-2">
+            <Drawer.Title className="font-display text-center text-2xl text-foreground pb-2">
               {hasBudget ? t('budget.edit_monthly_goal', language) : t('budget.set_monthly_goal', language)}
             </Drawer.Title>
 
@@ -308,7 +308,7 @@ function BudgetGoalSheet({
                 <label htmlFor="family-monthly-budget-input" className="sr-only">
                   {t('budget.family_monthly', language)} ({currencySymbol})
                 </label>
-                <span aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
+                <span aria-hidden="true" className="absolute left-5 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
                   {currencySymbol}
                 </span>
                 <input
@@ -320,7 +320,7 @@ function BudgetGoalSheet({
                   placeholder="0"
                   min="0"
                   step="500"
-                  className="w-full pl-10 pr-4 py-4 text-2xl font-bold text-center rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                  className="w-full pl-10 pr-4 py-4 font-display text-3xl text-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground focus:bg-[var(--glass-strong)] focus:border-foreground/30 focus:ring-2 focus:ring-ring/30 outline-none transition-all"
                   autoFocus
                 />
               </div>
@@ -332,10 +332,10 @@ function BudgetGoalSheet({
                     key={amount}
                     type="button"
                     onClick={() => setBudgetInput(String(amount))}
-                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                    className={`px-3.5 h-9 rounded-full text-sm font-medium transition-all ${
                       budgetInput === String(amount)
-                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/30'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                        ? 'bg-[#DCF24A] text-[#1C1C1E] shadow-sm'
+                        : 'glass-tile bg-[var(--glass-tile)] text-muted-foreground hover:text-foreground hover:bg-[var(--glass-strong)]'
                     }`}
                   >
                     {currencySymbol}{amount.toLocaleString('en-IN')}
@@ -346,7 +346,7 @@ function BudgetGoalSheet({
               <button
                 onClick={onSave}
                 disabled={saving || !budgetInput || parseFloat(budgetInput) <= 0}
-                className="w-full py-3 rounded-xl bg-amber-500 text-white font-semibold text-sm hover:bg-amber-600 disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] mb-2"
+                className="w-full h-12 rounded-full bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary-hover disabled:opacity-60 flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(28,28,30,0.18)] dark:shadow-none transition-all active:scale-[0.98] mb-2"
               >
                 {saving ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -360,7 +360,7 @@ function BudgetGoalSheet({
                 <button
                   onClick={onRemove}
                   disabled={saving}
-                  className="w-full py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
+                  className="w-full h-11 rounded-full text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
                 >
                   {t('budget.remove_monthly_goal', language)}
                 </button>

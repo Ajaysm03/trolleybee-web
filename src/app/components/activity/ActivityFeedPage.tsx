@@ -4,6 +4,8 @@ import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
+import { Button } from '../ui/button';
+import { GlassTile, GlassArt, artForItem } from '../glass/GlassArt';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -65,10 +67,10 @@ function groupByDate(events: ActivityEvent[]): { bucket: string; events: Activit
 // ── Action styles ──────────────────────────────────────────────────────────────
 
 const ACTION_STYLES: Record<string, { dot: string; verb: string }> = {
-  added:        { dot: '#22c55e', verb: 'added' },
-  purchased:    { dot: '#3b82f6', verb: 'purchased' },
-  deleted:      { dot: '#ef4444', verb: 'removed' },
-  created_list: { dot: '#a855f7', verb: 'created list' },
+  added:        { dot: '#DCF24A', verb: 'added' },
+  purchased:    { dot: 'var(--success)', verb: 'purchased' },
+  deleted:      { dot: 'var(--destructive)', verb: 'removed' },
+  created_list: { dot: '#1C1C1E', verb: 'created list' },
 };
 
 function getActionStyle(action: string) {
@@ -77,9 +79,10 @@ function getActionStyle(action: string) {
 
 // ── Avatar ────────────────────────────────────────────────────────────────────
 
+// Soft Orchard Glass pastels; initials sit on them in ink.
 const AVATAR_COLORS = [
-  '#16a34a', '#2563eb', '#9333ea', '#dc2626',
-  '#d97706', '#0891b2', '#be185d', '#059669',
+  '#F8D9C4', '#DCF24A', '#C9D9FB', '#F7B4CB',
+  '#F8D27A', '#CFE2B0', '#E6DCF5', '#BFE0F7',
 ];
 
 function avatarColor(name: string): string {
@@ -133,17 +136,17 @@ function EventRow({ event }: { event: ActivityEvent }) {
   }
 
   return (
-    <div className="flex items-start gap-3 py-3">
+    <div className="flex items-center gap-3 py-3">
       {/* Avatar with action-coloured dot */}
       <div className="relative flex-shrink-0">
         <div
-          className="w-9 h-9 rounded-full flex items-center justify-center text-white text-sm font-bold"
+          className="w-10 h-10 rounded-full flex items-center justify-center text-[#1C1C1E] text-base font-display border border-[var(--glass-border)]"
           style={{ background: bg }}
         >
           {initial}
         </div>
         <span
-          className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-card"
+          className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[var(--glass-solid)]"
           style={{ background: dot }}
         />
       </div>
@@ -153,6 +156,9 @@ function EventRow({ event }: { event: ActivityEvent }) {
         <p className="text-sm leading-snug">{description}</p>
         <p className="text-xs text-muted-foreground mt-0.5">{relativeTime(event.created_at)}</p>
       </div>
+
+      {/* Item illustration */}
+      {event.item_name && <GlassTile art={artForItem(event.item_name)} size={38} />}
     </div>
   );
 }
@@ -217,11 +223,11 @@ export function ActivityFeedPage() {
     <div className="max-w-2xl mx-auto px-4 py-6">
       {/* Page header */}
       <div className="flex items-center justify-between mb-5">
-        <h1 className="text-xl font-bold text-foreground">{pageTitle}</h1>
+        <h1 className="font-display text-3xl text-foreground">{pageTitle}</h1>
         <button
           onClick={() => fetchActivity(true)}
           disabled={refreshing || loading}
-          className="flex items-center gap-1.5 p-2.5 -m-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50"
+          className="glass flex items-center gap-1.5 h-10 px-3 sm:px-4 rounded-full text-sm font-medium text-foreground hover:bg-[var(--glass-strong)] transition-colors disabled:opacity-50"
           aria-label="Refresh activity"
         >
           <RefreshCw
@@ -235,29 +241,27 @@ export function ActivityFeedPage() {
       {/* Loading state */}
       {loading && (
         <div className="flex items-center justify-center py-20">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-2 border-foreground border-t-transparent rounded-full animate-spin" />
         </div>
       )}
 
       {/* Error state */}
       {!loading && error && (
-        <div className="bg-card rounded-2xl shadow-sm border border-border p-8 text-center">
+        <div className="glass rounded-[28px] p-8 text-center">
           <p className="text-muted-foreground mb-4">{error}</p>
-          <button
-            onClick={() => fetchActivity()}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-primary-foreground"
-            style={{ background: 'var(--primary)' }}
-          >
+          <Button onClick={() => fetchActivity()}>
             Try Again
-          </button>
+          </Button>
         </div>
       )}
 
       {/* Empty state */}
       {!loading && !error && events.length === 0 && (
-        <div className="bg-card rounded-2xl shadow-sm border border-border p-10 text-center">
-          <div className="text-5xl mb-4">🛒</div>
-          <p className="font-semibold text-foreground mb-1">No activity yet</p>
+        <div className="glass rounded-[28px] p-10 text-center">
+          <div className="flex justify-center mb-4" aria-hidden="true">
+            <GlassArt art="trolley" size={88} />
+          </div>
+          <p className="font-display text-xl text-foreground mb-1">No activity yet</p>
           <p className="text-sm text-muted-foreground">
             Start shopping to see updates here!
           </p>
@@ -268,16 +272,16 @@ export function ActivityFeedPage() {
       {!loading && !error && events.length > 0 && (
         <div className="space-y-4">
           {groupByDate(events).map(({ bucket, events: bucketEvents }) => (
-            <div key={bucket} className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+            <div key={bucket} className="glass rounded-[28px] overflow-hidden">
               {/* Date header */}
-              <div className="px-4 py-2.5 border-b border-border/60">
+              <div className="px-4 pt-3.5 pb-1">
                 <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                   {bucket}
                 </span>
               </div>
 
               {/* Events */}
-              <div className="px-4 divide-y divide-border/40">
+              <div className="px-4 pb-1 divide-y divide-[var(--glass-border)]">
                 {bucketEvents.map(ev => (
                   <EventRow key={ev.id} event={ev} />
                 ))}

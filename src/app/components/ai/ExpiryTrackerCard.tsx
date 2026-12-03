@@ -5,6 +5,8 @@ import type { SupportedLanguage } from '../../lib/types';
 import { motion } from 'motion/react';
 import { useAiCache } from './AiCacheContext';
 import { toast } from 'sonner';
+import { Button } from '../ui/button';
+import { GlassTile, artForItem } from '../glass/GlassArt';
 
 interface Props {
   familyGroupId?: string;
@@ -225,24 +227,24 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
 
   const urgencyConfig: Record<string, { bg: string; border: string; badge: string; badgeText: string; dot: string }> = {
     expired: {
-      bg: 'bg-red-50 dark:bg-red-950/30', border: 'border-red-200 dark:border-red-800',
-      badge: 'bg-red-500', badgeText: t('ai.expired', language), dot: 'bg-red-500',
+      bg: 'glass bg-destructive/10', border: 'border-[var(--glass-border)]',
+      badge: 'bg-destructive text-white', badgeText: t('ai.expired', language), dot: 'bg-destructive',
     },
     critical: {
-      bg: 'bg-orange-50 dark:bg-orange-950/30', border: 'border-orange-200 dark:border-orange-800',
-      badge: 'bg-orange-500', badgeText: t('ai.critical', language), dot: 'bg-orange-500',
+      bg: 'glass bg-warning/15', border: 'border-[var(--glass-border)]',
+      badge: 'bg-warning text-white', badgeText: t('ai.critical', language), dot: 'bg-warning',
     },
     soon: {
-      bg: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-800',
-      badge: 'bg-amber-500', badgeText: t('ai.expiring_soon', language), dot: 'bg-amber-500',
+      bg: 'glass bg-warning/5', border: 'border-[var(--glass-border)]',
+      badge: 'bg-[#F8D27A] text-[#1C1C1E]', badgeText: t('ai.expiring_soon', language), dot: 'bg-[#F8D27A]',
     },
     fresh: {
-      bg: 'bg-green-50 dark:bg-green-950/30', border: 'border-green-200 dark:border-green-800',
-      badge: 'bg-green-500', badgeText: t('ai.fresh', language), dot: 'bg-green-500',
+      bg: 'glass', border: 'border-[var(--glass-border)]',
+      badge: 'bg-[#DCF24A] text-[#1C1C1E]', badgeText: t('ai.fresh', language), dot: 'bg-[#DCF24A]',
     },
     stable: {
-      bg: 'bg-blue-50 dark:bg-blue-950/30', border: 'border-blue-200 dark:border-blue-800',
-      badge: 'bg-blue-500', badgeText: t('ai.stable', language), dot: 'bg-blue-500',
+      bg: 'glass', border: 'border-[var(--glass-border)]',
+      badge: 'bg-primary text-primary-foreground', badgeText: t('ai.stable', language), dot: 'bg-foreground/40',
     },
   };
 
@@ -255,18 +257,19 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
   if (!data && !loading && !error) {
     return (
       <div className="mt-4 flex flex-col items-center justify-center py-12 sm:py-16 text-center">
-        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-orange-100 to-amber-100 dark:from-orange-900/30 dark:to-amber-900/30 flex items-center justify-center mb-4">
-          <Clock className="w-8 h-8 sm:w-10 sm:h-10 text-orange-500" />
+        <div className="glass w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center mb-4">
+          <Clock className="w-8 h-8 sm:w-10 sm:h-10 text-foreground" />
         </div>
-        <h3 className="font-semibold text-foreground mb-1 text-base sm:text-lg">{t('ai.expiry', language)}</h3>
+        <h3 className="font-display text-foreground mb-1 text-xl sm:text-2xl">{t('ai.expiry', language)}</h3>
         <p className="text-sm text-muted-foreground mb-6 max-w-xs sm:max-w-sm">{t('ai.expiry_desc', language)}</p>
-        <button
+        <Button
           onClick={analyze}
           disabled={!familyGroupId}
-          className="px-6 py-2.5 sm:px-8 sm:py-3 bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-xl font-medium text-sm shadow-lg shadow-orange-200 dark:shadow-orange-900/30 hover:opacity-90 transition-opacity disabled:opacity-50"
+          size="lg"
+          className="px-8"
         >
           {t('ai.analyze', language)}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -275,7 +278,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
   if (loading && !data) {
     return (
       <div className="mt-4 flex flex-col items-center justify-center py-16 sm:py-20">
-        <div className="w-12 h-12 rounded-full border-3 border-orange-200 border-t-orange-500 animate-spin mb-4" />
+        <div className="w-12 h-12 rounded-full border-3 border-foreground/15 border-t-foreground animate-spin mb-4" />
         <p className="text-sm text-muted-foreground">{t('ai.analyzing', language)}</p>
       </div>
     );
@@ -285,9 +288,9 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
   if (error && !data) {
     return (
       <div className="mt-4 flex flex-col items-center justify-center py-12 text-center">
-        <AlertTriangle className="w-10 h-10 text-red-400 mb-3" />
-        <p className="text-sm text-red-500 mb-4 max-w-xs sm:max-w-sm break-words">{error}</p>
-        <button onClick={analyze} className="text-sm text-orange-500 font-medium px-4 py-2.5 rounded-xl hover:bg-muted">{t('ai.refresh', language)}</button>
+        <AlertTriangle className="w-10 h-10 text-destructive mb-3" />
+        <p className="text-sm text-destructive mb-4 max-w-xs sm:max-w-sm break-words">{error}</p>
+        <Button variant="outline" onClick={analyze}>{t('ai.refresh', language)}</Button>
       </div>
     );
   }
@@ -311,7 +314,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
       <div className="flex items-center justify-between px-1 flex-wrap gap-1">
         <p className="text-[10px] sm:text-[11px] text-muted-foreground flex items-center">
           {formatCacheAge(cacheAge, language)}
-          {loading && <span className="ml-1.5 inline-flex items-center gap-1 text-orange-500"><RefreshCw className="w-2.5 h-2.5 animate-spin" /></span>}
+          {loading && <span className="ml-1.5 inline-flex items-center gap-1 text-foreground"><RefreshCw className="w-2.5 h-2.5 animate-spin" /></span>}
         </p>
         <p className="text-[10px] sm:text-[11px] text-muted-foreground/60">{t('ai.auto_refresh', language)}</p>
       </div>
@@ -320,18 +323,18 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-card rounded-2xl border border-border p-3 sm:p-4"
+        className="glass rounded-[28px] p-3 sm:p-4"
       >
         {/* Row layout on sm+, stacks controls below on very small screens */}
         <div className="flex items-start sm:items-center gap-3 flex-wrap sm:flex-nowrap">
           {/* Icon */}
-          <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
+          <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
             notifyEnabled && notifyPerm === 'granted'
-              ? 'bg-orange-100 dark:bg-orange-900/30'
-              : 'bg-muted/40'
+              ? 'bg-[#1C1C1E]'
+              : 'glass-tile bg-[var(--glass-tile)]'
           }`}>
             {notifyEnabled && notifyPerm === 'granted' ? (
-              <BellRing className="w-4 h-4 sm:w-5 sm:h-5 text-orange-500" />
+              <BellRing className="w-4 h-4 sm:w-5 sm:h-5 text-[#DCF24A]" />
             ) : notifyPerm === 'denied' ? (
               <BellOff className="w-4 h-4 sm:w-5 sm:h-5 text-muted-foreground" />
             ) : (
@@ -362,7 +365,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
             {notifyEnabled && notifyPerm === 'granted' && (
               <button
                 onClick={triggerManualCheck}
-                className="text-[10px] sm:text-[11px] px-2 py-1 text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-950/20 rounded-lg transition-colors whitespace-nowrap"
+                className="text-[10px] sm:text-[11px] px-3 py-1.5 glass-tile bg-[var(--glass-tile)] text-foreground font-medium hover:bg-[var(--glass-strong)] rounded-full transition-colors whitespace-nowrap"
               >
                 {t('ai.notify_check_now', language)}
               </button>
@@ -375,11 +378,11 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
               disabled={notifyPerm === 'denied' || notifyPerm === 'unsupported'}
               className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${
                 notifyEnabled && notifyPerm === 'granted'
-                  ? 'bg-orange-500'
-                  : 'bg-muted-foreground/20'
+                  ? 'bg-primary'
+                  : 'bg-foreground/15'
               } ${notifyPerm === 'denied' || notifyPerm === 'unsupported' ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
             >
-              <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+              <div className={`absolute top-0.5 left-0 w-5 h-5 rounded-full bg-white dark:bg-[#1C1C1E] shadow-sm transition-transform ${
                 notifyEnabled && notifyPerm === 'granted' ? 'translate-x-[22px]' : 'translate-x-0.5'
               }`} />
             </button>
@@ -391,20 +394,20 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-card rounded-2xl border border-border p-4 sm:p-5"
+        className="glass rounded-[28px] p-4 sm:p-5"
       >
-        <p className="text-sm sm:text-base font-medium text-foreground mb-3">{typeof data?.summary?.headline === 'string' ? data.summary.headline : ''}</p>
+        <p className="font-display text-base sm:text-lg text-foreground mb-3 leading-snug">{typeof data?.summary?.headline === 'string' ? data.summary.headline : ''}</p>
         {/* 2-col on tiny screens, 4-col otherwise */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
           {[
-            { label: t('ai.expired', language), count: hasItems ? liveCounts.expired : (Number(data?.summary?.expired) || 0), color: 'text-red-500', bg: 'bg-red-100 dark:bg-red-900/30' },
-            { label: t('ai.expiring_soon', language), count: hasItems ? liveCounts.expiringSoon : (Number(data?.summary?.expiring_soon) || 0), color: 'text-amber-500', bg: 'bg-amber-100 dark:bg-amber-900/30' },
-            { label: t('ai.fresh', language), count: hasItems ? items.filter((i: any) => i.urgency === 'fresh').length : (Number(data?.summary?.fresh) || 0), color: 'text-green-500', bg: 'bg-green-100 dark:bg-green-900/30' },
-            { label: t('ai.stable', language), count: Number(data?.summary?.total_tracked) || items.length, color: 'text-blue-500', bg: 'bg-blue-100 dark:bg-blue-900/30' },
+            { label: t('ai.expired', language), count: hasItems ? liveCounts.expired : (Number(data?.summary?.expired) || 0), color: 'text-destructive', bg: 'glass-tile bg-destructive/10' },
+            { label: t('ai.expiring_soon', language), count: hasItems ? liveCounts.expiringSoon : (Number(data?.summary?.expiring_soon) || 0), color: 'text-warning', bg: 'glass-tile bg-warning/10' },
+            { label: t('ai.fresh', language), count: hasItems ? items.filter((i: any) => i.urgency === 'fresh').length : (Number(data?.summary?.fresh) || 0), color: 'text-[#1C1C1E]', bg: 'bg-[#DCF24A]' },
+            { label: t('ai.stable', language), count: Number(data?.summary?.total_tracked) || items.length, color: 'text-foreground', bg: 'glass-tile bg-[var(--glass-tile)]' },
           ].map((stat, idx) => (
-            <div key={idx} className={`${stat.bg} rounded-xl p-2 sm:p-2.5 text-center`}>
-              <p className={`text-lg sm:text-xl font-bold ${stat.color}`}>{stat.count}</p>
-              <p className="text-[10px] sm:text-[11px] text-muted-foreground leading-tight break-words">{stat.label}</p>
+            <div key={idx} className={`${stat.bg} rounded-[18px] p-2 sm:p-2.5 text-center`}>
+              <p className={`font-display text-2xl sm:text-3xl leading-tight ${stat.color}`}>{stat.count}</p>
+              <p className={`text-[10px] sm:text-[11px] leading-tight break-words ${stat.color === 'text-[#1C1C1E]' ? 'text-[#1C1C1E]/70' : 'text-muted-foreground'}`}>{stat.label}</p>
             </div>
           ))}
         </div>
@@ -413,7 +416,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
       {/* ──── Item List — 2 columns on tablet+ ──── */}
       {hasItems ? (
         <div>
-          <h3 className="text-sm sm:text-base font-semibold text-foreground mb-2 px-1">{t('ai.expiry_summary', language)}</h3>
+          <h3 className="font-display text-lg sm:text-xl text-foreground mb-2 px-1">{t('ai.expiry_summary', language)}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {sortedItems.map((item: any, idx: number) => {
               const config = urgencyConfig[item.urgency] || urgencyConfig.stable;
@@ -430,14 +433,14 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
                   <button
                     onClick={() => setExpandedItem(isExpanded ? null : idx)}
                     aria-expanded={isExpanded}
-                    className={`w-full text-left border rounded-xl p-3 sm:p-3.5 transition-all ${config.bg} ${config.border}`}
+                    className={`w-full text-left border rounded-[22px] p-3 sm:p-3.5 transition-all ${config.bg} ${config.border}`}
                   >
                     <div className="flex items-center gap-2.5 sm:gap-3">
-                      <span className="text-xl sm:text-2xl flex-shrink-0">{item.emoji ?? ''}</span>
+                      <GlassTile art={artForItem(item.name, item.category)} size={44} label={item.emoji ?? undefined} />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 sm:gap-2 mb-0.5 flex-wrap">
                           <p className="text-sm font-semibold text-foreground truncate">{item.name ?? ''}</p>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full text-white font-medium flex-shrink-0 ${config.badge}`}>
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${config.badge}`}>
                             {config.badgeText}
                           </span>
                         </div>
@@ -458,10 +461,10 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
                       animate={{ height: 'auto', opacity: 1 }}
                       className="overflow-hidden"
                     >
-                      <div className="mx-1 sm:mx-2 mt-1 bg-card border border-border rounded-xl p-3 sm:p-4 space-y-2.5">
+                      <div className="mx-1 sm:mx-2 mt-1 glass-strong rounded-[22px] p-3 sm:p-4 space-y-2.5">
                         {item.storage_tip && (
                           <div className="flex gap-2">
-                            <Lightbulb className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                            <Lightbulb className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-warning mt-0.5 flex-shrink-0" />
                             <div className="min-w-0">
                               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground mb-0.5">{t('ai.storage_tip', language)}</p>
                               <p className="text-xs sm:text-sm text-foreground leading-relaxed">{item.storage_tip}</p>
@@ -470,7 +473,7 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
                         )}
                         {item.recipe_suggestion && (
                           <div className="flex gap-2">
-                            <ChefHat className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-500 mt-0.5 flex-shrink-0" />
+                            <ChefHat className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-foreground mt-0.5 flex-shrink-0" />
                             <div className="min-w-0">
                               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground mb-0.5">{t('ai.recipe_idea', language)}</p>
                               <p className="text-xs sm:text-sm text-foreground leading-relaxed">{item.recipe_suggestion}</p>
@@ -498,11 +501,13 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-950/20 dark:to-amber-950/20 border border-orange-200 dark:border-orange-800 rounded-2xl p-4 sm:p-5"
+          className="glass rounded-[28px] p-4 sm:p-5"
         >
           <div className="flex items-center gap-2 mb-2">
-            <Lightbulb className="w-4 h-4 text-orange-500" />
-            <h4 className="text-sm sm:text-base font-semibold text-foreground">{t('ai.weekly_tip', language)}</h4>
+            <span className="w-7 h-7 rounded-full bg-[#1C1C1E] flex items-center justify-center flex-shrink-0">
+              <Lightbulb className="w-3.5 h-3.5 text-[#DCF24A]" />
+            </span>
+            <h4 className="font-display text-base sm:text-lg text-foreground">{t('ai.weekly_tip', language)}</h4>
           </div>
           <p className="text-xs sm:text-sm text-foreground leading-relaxed">{data.weekly_tip}</p>
         </motion.div>
@@ -510,14 +515,14 @@ export function ExpiryTrackerCard({ familyGroupId, language }: Props) {
 
       {/* Refresh */}
       <div className="flex justify-center pt-2 pb-2">
-        <button
+        <Button
+          variant="outline"
           onClick={analyze}
           disabled={loading}
-          className="flex items-center gap-2 px-4 py-2 text-sm text-orange-500 hover:text-orange-600 font-medium transition-colors"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           {t('ai.refresh', language)}
-        </button>
+        </Button>
       </div>
     </div>
   );

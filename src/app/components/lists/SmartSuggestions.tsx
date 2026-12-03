@@ -115,9 +115,9 @@ export function SmartSuggestionsDropdown({ suggestions, onSelect, visible }: Sma
 
   const sourceIcon = (source: Suggestion['source']) => {
     switch (source) {
-      case 'recent': return <Clock className="w-3 h-3 text-blue-400" />;
-      case 'frequent': return <TrendingUp className="w-3 h-3 text-green-500" />;
-      case 'dictionary': return <BookOpen className="w-3 h-3 text-primary" />;
+      case 'recent': return <Clock className="w-3 h-3 text-muted-foreground" />;
+      case 'frequent': return <TrendingUp className="w-3 h-3 text-success" />;
+      case 'dictionary': return <BookOpen className="w-3 h-3 text-foreground" />;
     }
   };
 
@@ -130,13 +130,13 @@ export function SmartSuggestionsDropdown({ suggestions, onSelect, visible }: Sma
   };
 
   return (
-    <div className="absolute bottom-full left-0 right-0 mb-1 bg-card rounded-xl shadow-xl border border-border overflow-hidden z-30 max-h-[220px] overflow-y-auto">
+    <div className="absolute bottom-full left-0 right-0 mb-2 glass-strong rounded-3xl shadow-xl overflow-hidden z-30 max-h-[220px] overflow-y-auto">
       {suggestions.map((s, i) => (
         <button
           key={`${s.canonicalName}-${i}`}
           type="button"
           onClick={() => onSelect(s)}
-          className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-primary/10 dark:hover:bg-primary/10 transition-colors text-left border-b border-border/50 last:border-b-0"
+          className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-highlight/30 transition-colors text-left border-b border-[var(--glass-border)] last:border-b-0"
         >
           {sourceIcon(s.source)}
           <div className="flex-1 min-w-0">

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { t } from '../../lib/i18n';
 import type { SupportedLanguage } from '../../lib/types';
+import { GlassTile, artForListIcon } from '../glass/GlassArt';
 
 interface Particle {
   x: number;
@@ -17,8 +18,9 @@ interface Particle {
 }
 
 const COLORS = [
-  '#f59e0b', '#22c55e', '#3b82f6', '#ef4444', '#a855f7',
-  '#ec4899', '#06b6d4', '#f97316', '#84cc16', '#e879f9',
+  // Orchard Glass palette: lime, ink, blush, peach, lilac, sky
+  '#DCF24A', '#1C1C1E', '#F7B4CB', '#F8C79A', '#E6DCF5',
+  '#BFD3FF', '#F8D27A', '#DCF24A', '#F2B9A0', '#C9D9FB',
 ];
 
 interface CompletionCelebrationProps {
@@ -235,16 +237,16 @@ export function CompletionCelebration({ show, language, listIcon = '🎉', onCom
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.8, opacity: 0 }}
               transition={{ type: 'spring', damping: 12, stiffness: 200, delay: 0.1 }}
-              className="bg-card/95 backdrop-blur-md rounded-3xl shadow-2xl border border-border px-8 py-6 text-center max-w-xs mx-4"
+              className="glass-strong rounded-[28px] shadow-2xl px-8 py-7 text-center max-w-xs mx-4"
             >
               <motion.div
                 animate={{ scale: [1, 1.2, 1], rotate: [0, 10, -10, 0] }}
                 transition={{ duration: 0.6, delay: 0.3 }}
-                className="text-5xl mb-3"
+                className="flex justify-center mb-4"
               >
-                {listIcon}
+                <GlassTile art={artForListIcon(listIcon)} size={88} glow="#DCF24A" />
               </motion.div>
-              <h3 className="text-xl font-bold text-foreground mb-1">
+              <h3 className="font-display text-[28px] leading-tight text-foreground mb-1">
                 {t('lists.all_done', language)}
               </h3>
               <p className="text-sm text-muted-foreground">

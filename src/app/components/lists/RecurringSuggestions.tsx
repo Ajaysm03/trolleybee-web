@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { RefreshCw, Plus, Clock, AlertCircle, ChevronRight, X } from 'lucide-react';
 import { useData, type RecurringSuggestion } from '../../lib/DataContext';
 import { getLocalizedItemName, t } from '../../lib/i18n';
-import { getItemIcon } from '../../lib/unitDetection';
+import { GlassTile, artForItem } from '../glass/GlassArt';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import type { SupportedLanguage, ItemCategory } from '../../lib/types';
@@ -61,16 +61,16 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-1.5">
-          <RefreshCw className="w-3.5 h-3.5 text-amber-500" />
+          <RefreshCw className="w-3.5 h-3.5 text-foreground" />
           <span className="text-xs font-semibold text-foreground uppercase tracking-wide">{t('recurring.buy_again', language)}</span>
-          <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">
+          <span className="text-[10px] text-highlight-foreground bg-highlight font-semibold px-1.5 py-0.5 rounded-full">
             {visibleSuggestions.length}
           </span>
         </div>
         {visibleSuggestions.length > 5 && (
           <button
             onClick={() => setExpanded(!expanded)}
-            className="text-[10px] text-primary font-medium flex items-center gap-0.5 hover:text-primary-hover transition-colors"
+            className="text-[10px] text-foreground font-medium flex items-center gap-0.5 hover:opacity-80 transition-colors"
           >
             {expanded
               ? t('recurring.show_less', language)
@@ -85,7 +85,7 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
         <AnimatePresence mode="popLayout">
           {displaySuggestions.map((suggestion) => {
             const displayName = getLocalizedItemName(suggestion.canonicalName, language);
-            const icon = getItemIcon(suggestion.canonicalName, suggestion.displayName, suggestion.category as ItemCategory);
+            const art = artForItem(suggestion.canonicalName || suggestion.displayName, suggestion.category as ItemCategory);
             const isOverdue = suggestion.overdueDays > 0;
             const isAdding = adding === suggestion.canonicalName;
 
@@ -96,17 +96,15 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.8, x: -20 }}
-                className={`flex-shrink-0 flex items-center gap-2 pl-2.5 pr-1.5 py-1.5 rounded-xl border transition-all ${
-                  isOverdue
-                    ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20'
-                    : 'bg-card border-border hover:border-primary/30'
+                className={`glass flex-shrink-0 flex items-center gap-2 pl-1.5 pr-1.5 py-1.5 rounded-full transition-all ${
+                  isOverdue ? '!border-warning/40' : ''
                 }`}
               >
-                <span className="text-base">{icon}</span>
+                <GlassTile art={art} size={32} radius={16} />
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-foreground truncate max-w-[90px]">{displayName}</p>
                   <p className={`text-[11px] whitespace-nowrap flex items-center gap-0.5 ${
-                    isOverdue ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'
+                    isOverdue ? 'text-warning' : 'text-muted-foreground'
                   }`}>
                     {isOverdue ? (
                       <>
@@ -127,10 +125,10 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
                   onClick={() => handleAdd(suggestion)}
                   disabled={isAdding}
                   aria-label={t('recurring.add_aria', language).replace('{name}', displayName)}
-                  className="w-6 h-6 rounded-lg bg-primary/10 dark:bg-primary/15 hover:bg-primary/20 flex items-center justify-center text-primary transition-colors flex-shrink-0 active:scale-90"
+                  className="w-7 h-7 rounded-full bg-[#1C1C1E] hover:opacity-90 flex items-center justify-center text-[#DCF24A] transition-colors flex-shrink-0 active:scale-90 dark:ring-1 dark:ring-white/10"
                 >
                   {isAdding ? (
-                    <div className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                    <div className="w-3 h-3 border-2 border-[#DCF24A] border-t-transparent rounded-full animate-spin" />
                   ) : (
                     <Plus className="w-3.5 h-3.5" />
                   )}
@@ -140,7 +138,7 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
                 <button
                   onClick={() => handleDismiss(suggestion.canonicalName)}
                   aria-label={t('recurring.dismiss_aria', language).replace('{name}', displayName)}
-                  className="w-5 h-5 rounded-md hover:bg-muted flex items-center justify-center text-muted-foreground/50 hover:text-muted-foreground transition-colors flex-shrink-0"
+                  className="w-6 h-6 rounded-full hover:bg-muted flex items-center justify-center text-muted-foreground/50 hover:text-muted-foreground transition-colors flex-shrink-0"
                 >
                   <X className="w-3 h-3" />
                 </button>

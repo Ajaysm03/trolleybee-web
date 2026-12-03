@@ -3,9 +3,20 @@ import { getPendingInvite, clearPendingInvite } from '../../lib/pendingInvite';
 import { useAuth } from '../../lib/AuthContext';
 import { useData } from '../../lib/DataContext';
 import { t } from '../../lib/i18n';
-import { Users, Plus, LogIn, Copy, Check } from 'lucide-react';
-import trolleyBeeLogo from 'figma:asset/b6430b3fab5e6241c0b16cd1d758c1cb8ef14200.png';
+import { Users, Plus, LogIn, Copy, Check, ArrowRight, ArrowLeft } from 'lucide-react';
+import { GlassArt } from '../glass/GlassArt';
+import { GlassField } from '../glass/GlassField';
 import { toast } from 'sonner';
+
+/* Orchard Glass styling shared by the fields and buttons on this page. */
+const FIELD =
+  'w-full h-12 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground placeholder:text-muted-foreground focus:border-foreground/25 focus:ring-[3px] focus:ring-ring/30 outline-none transition-all';
+const CTA =
+  'w-full h-14 pl-6 pr-2 rounded-full bg-primary text-primary-foreground font-medium flex items-center justify-between gap-3 hover:bg-primary-hover active:scale-[0.99] transition-all shadow-[0_10px_24px_rgba(28,28,30,0.18)] dark:shadow-none disabled:opacity-60 disabled:cursor-not-allowed';
+const CTA_ARROW =
+  'w-8 h-8 rounded-full bg-[#DCF24A] text-[#1C1C1E] dark:bg-[#1C1C1E] dark:text-[#DCF24A] flex items-center justify-center shrink-0';
+const BACK =
+  'inline-flex items-center gap-1.5 h-9 pl-2.5 pr-4 rounded-full bg-[var(--glass-tile)] border border-[var(--glass-border)] text-sm text-muted-foreground hover:text-foreground transition-colors mb-2';
 
 export function FamilySetup() {
   const { user } = useAuth();
@@ -47,17 +58,23 @@ export function FamilySetup() {
   };
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#EDF0E7] via-[#E5EBD8] to-[#DCE4CB] dark:from-[#171D1D] dark:via-[#171D1D] dark:to-[#1A2222] p-4">
-      <div className="w-full max-w-md">
+    <div className="relative overflow-hidden min-h-dvh">
+      {/* Animated colour field behind the page */}
+      <GlassField />
+      <div className="relative z-10 min-h-dvh flex items-center justify-center px-4 py-8">
+      <div className="w-full max-w-md glass-rise">
         <div className="text-center mb-8">
-          <img src={trolleyBeeLogo} alt="TrolleyBee" className="w-20 h-20 object-contain mx-auto mb-4" />
-          <h1 className="text-2xl font-bold text-foreground">
+          <div className="flex items-center justify-center gap-2 mb-5">
+            <GlassArt art="trolley" size={36} label="TrolleyBee" />
+            <span className="wordmark text-[30px] leading-none text-foreground">trolleybee</span>
+          </div>
+          <h1 className="font-display text-[34px] leading-tight text-foreground">
             Welcome, {user?.name}!
           </h1>
           <p className="text-muted-foreground mt-1">{t('family.setup')}</p>
         </div>
 
-        <div className="bg-card rounded-2xl shadow-xl dark:shadow-black/30 p-8 border border-border">
+        <div className="glass rounded-[28px] p-6 sm:p-8">
           {mode === 'choose' && (
             <div className="space-y-4">
               <p className="text-center text-muted-foreground mb-6">
@@ -66,10 +83,10 @@ export function FamilySetup() {
 
               <button
                 onClick={() => setMode('create')}
-                className="w-full p-4 rounded-xl border-2 border-primary/30 dark:border-primary/30 bg-primary/10 dark:bg-primary/10 hover:bg-primary/15 dark:hover:bg-primary/20 transition-all flex items-center gap-4"
+                className="w-full p-4 rounded-[22px] border border-[var(--glass-border)] bg-[var(--glass-strong)] hover:bg-[var(--glass-tile)] active:scale-[0.99] transition-all flex items-center gap-4 shadow-[0_8px_20px_rgba(120,70,80,0.08)] dark:shadow-none"
               >
-                <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center">
-                  <Plus className="w-6 h-6 text-primary-foreground" />
+                <div className="w-12 h-12 rounded-full bg-highlight text-highlight-foreground flex items-center justify-center shrink-0">
+                  <Plus className="w-6 h-6" />
                 </div>
                 <div className="text-left">
                   <div className="font-semibold text-foreground">{t('family.create')}</div>
@@ -79,10 +96,10 @@ export function FamilySetup() {
 
               <button
                 onClick={() => setMode('join')}
-                className="w-full p-4 rounded-xl border-2 border-border hover:border-primary/30 dark:hover:border-primary/30 hover:bg-primary/5 dark:hover:bg-primary/10 transition-all flex items-center gap-4"
+                className="w-full p-4 rounded-[22px] border border-[var(--glass-border)] bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] active:scale-[0.99] transition-all flex items-center gap-4"
               >
-                <div className="w-12 h-12 rounded-xl bg-muted-foreground flex items-center justify-center">
-                  <LogIn className="w-6 h-6 text-white" />
+                <div className="w-12 h-12 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                  <LogIn className="w-6 h-6" />
                 </div>
                 <div className="text-left">
                   <div className="font-semibold text-foreground">{t('family.join')}</div>
@@ -97,20 +114,21 @@ export function FamilySetup() {
               <button
                 type="button"
                 onClick={() => setMode('choose')}
-                className="text-sm text-muted-foreground hover:text-foreground mb-2"
+                className={BACK}
               >
-                &larr; {t('common.back')}
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                {t('common.back')}
               </button>
-              <h3 className="text-lg font-semibold text-foreground">{t('family.create')}</h3>
+              <h3 className="font-display text-2xl leading-tight text-foreground">{t('family.create')}</h3>
               <div>
-                <label className="block text-sm font-medium text-foreground/80 mb-1">{t('family.name')}</label>
+                <label className="block text-sm font-medium text-foreground/80 mb-1.5 ml-1">{t('family.name')}</label>
                 <div className="relative">
-                  <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                  <Users className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-muted-foreground" />
                   <input
                     type="text"
                     value={familyName}
                     onChange={e => setFamilyName(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 dark:focus:ring-primary/20 outline-none transition-all"
+                    className={`${FIELD} pl-11 pr-4`}
                     placeholder="The Smiths"
                     autoFocus
                   />
@@ -119,9 +137,10 @@ export function FamilySetup() {
               <button
                 type="submit"
                 disabled={loading || !familyName.trim()}
-                className="w-full py-3 px-4 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary-hover transition-all shadow-md disabled:opacity-60"
+                className={CTA}
               >
-                {loading ? t('common.loading') : t('family.create')}
+                <span>{loading ? t('common.loading') : t('family.create')}</span>
+                <span className={CTA_ARROW}><ArrowRight className="w-4 h-4" /></span>
               </button>
             </form>
           )}
@@ -131,18 +150,19 @@ export function FamilySetup() {
               <button
                 type="button"
                 onClick={() => setMode('choose')}
-                className="text-sm text-muted-foreground hover:text-foreground mb-2"
+                className={BACK}
               >
-                &larr; {t('common.back')}
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                {t('common.back')}
               </button>
-              <h3 className="text-lg font-semibold text-foreground">{t('family.join')}</h3>
+              <h3 className="font-display text-2xl leading-tight text-foreground">{t('family.join')}</h3>
               <div>
-                <label className="block text-sm font-medium text-foreground/80 mb-1">{t('family.invite_code')}</label>
+                <label className="block text-sm font-medium text-foreground/80 mb-1.5 ml-1">{t('family.invite_code')}</label>
                 <input
                   type="text"
                   value={inviteCode}
                   onChange={e => setInviteCode(e.target.value.toUpperCase())}
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 dark:focus:ring-primary/20 outline-none transition-all text-center tracking-[0.5em] text-lg font-mono"
+                  className={`${FIELD} h-14 px-4 text-center tracking-[0.5em] text-lg font-mono`}
                   placeholder="ABC123"
                   maxLength={6}
                   autoFocus
@@ -151,13 +171,15 @@ export function FamilySetup() {
               <button
                 type="submit"
                 disabled={loading || inviteCode.length < 6}
-                className="w-full py-3 px-4 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary-hover transition-all shadow-md disabled:opacity-60"
+                className={CTA}
               >
-                {loading ? t('common.loading') : t('family.join')}
+                <span>{loading ? t('common.loading') : t('family.join')}</span>
+                <span className={CTA_ARROW}><ArrowRight className="w-4 h-4" /></span>
               </button>
             </form>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

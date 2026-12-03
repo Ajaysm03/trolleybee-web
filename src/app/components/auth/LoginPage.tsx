@@ -2,10 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../../lib/AuthContext';
 import { t } from '../../lib/i18n';
-import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
-import trolleyBeeLogo from 'figma:asset/b6430b3fab5e6241c0b16cd1d758c1cb8ef14200.png';
+import { Mail, Lock, Eye, EyeOff, Loader2, ArrowRight } from 'lucide-react';
+import { GlassArt } from '../glass/GlassArt';
+import { GlassBasket } from '../glass/GlassBasket';
+import { GlassField } from '../glass/GlassField';
 import { toast } from 'sonner';
 import { useAuthConfig, oauthErrorMessage } from './useAuthConfig';
+
+/* Orchard Glass styling shared by the fields and buttons on this page. */
+const FIELD =
+  'w-full h-12 pl-11 pr-4 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground placeholder:text-muted-foreground focus:border-foreground/25 focus:ring-[3px] focus:ring-ring/30 outline-none transition-all disabled:opacity-60';
+const CTA =
+  'w-full h-14 pl-6 pr-2 rounded-full bg-primary text-primary-foreground font-medium flex items-center justify-between gap-3 hover:bg-primary-hover active:scale-[0.99] transition-all shadow-[0_10px_24px_rgba(28,28,30,0.18)] dark:shadow-none disabled:opacity-60 disabled:cursor-not-allowed';
+const CTA_ARROW =
+  'w-8 h-8 rounded-full bg-[#DCF24A] text-[#1C1C1E] dark:bg-[#1C1C1E] dark:text-[#DCF24A] flex items-center justify-center shrink-0';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -54,29 +64,41 @@ export function LoginPage() {
   const isAnyLoading = submitting || loading || googleLoading;
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#EDF0E7] via-[#E5EBD8] to-[#DCE4CB] dark:from-[#171D1D] dark:via-[#171D1D] dark:to-[#1A2222] p-4">
-      <div className="w-full max-w-md">
-        {/* Logo */}
+    <div className="relative overflow-hidden min-h-dvh">
+      {/* Animated colour field behind the page */}
+      <GlassField />
+
+      <div className="relative z-10 min-h-dvh flex flex-col xl:flex-row items-center justify-center gap-2 sm:gap-4 xl:gap-20 px-4 py-8">
+        {/* Hero basket — above the card on phones/tablets, left of it on wide screens */}
+        <div className="shrink-0 flex justify-center">
+          <GlassBasket scale={0.7} className="sm:hidden" />
+          <GlassBasket scale={0.85} className="hidden sm:block xl:hidden" />
+          <GlassBasket scale={1.15} className="hidden xl:block" />
+        </div>
+
+      <div className="w-full max-w-md glass-rise">
         {/* Card — brand header sits inside, above the form title */}
-        <div className="bg-card rounded-2xl shadow-xl dark:shadow-black/30 p-6 sm:p-8 border border-border">
-          <div className="text-center mb-6 pb-6 border-b border-border">
-            <img src={trolleyBeeLogo} alt="" className="w-16 h-16 object-contain mx-auto mb-3" />
-            <h1 className="text-2xl font-bold text-foreground">TrolleyBee</h1>
-            <p className="text-sm text-muted-foreground mt-1">{t('app.tagline')}</p>
+        <div className="glass rounded-[28px] p-6 sm:p-8">
+          <div className="text-center mb-6 pb-6 border-b border-[var(--glass-border)]">
+            <div className="flex items-center justify-center gap-2">
+              <GlassArt art="trolley" size={36} />
+              <h1 className="wordmark text-[32px] leading-none text-foreground">trolleybee</h1>
+            </div>
+            <p className="text-sm text-muted-foreground mt-2">{t('app.tagline')}</p>
           </div>
-          <h2 className="text-xl font-semibold text-center text-foreground mb-6">{t('auth.login')}</h2>
+          <h2 className="font-display text-[28px] leading-tight text-center text-foreground mb-6">{t('auth.login')}</h2>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="login-email" className="block text-sm font-medium text-foreground/80 mb-1">{t('auth.email')}</label>
+              <label htmlFor="login-email" className="block text-sm font-medium text-foreground/80 mb-1.5 ml-1">{t('auth.email')}</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-muted-foreground" />
                 <input
                   id="login-email"
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 dark:focus:ring-primary/20 outline-none transition-all"
+                  className={FIELD}
                   placeholder="you@example.com"
                   autoComplete="email"
                   disabled={isAnyLoading}
@@ -85,15 +107,15 @@ export function LoginPage() {
             </div>
 
             <div>
-              <label htmlFor="login-password" className="block text-sm font-medium text-foreground/80 mb-1">{t('auth.password')}</label>
+              <label htmlFor="login-password" className="block text-sm font-medium text-foreground/80 mb-1.5 ml-1">{t('auth.password')}</label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-muted-foreground" />
                 <input
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-12 py-3 rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 dark:focus:ring-primary/20 outline-none transition-all"
+                  className={`${FIELD} pr-12`}
                   placeholder="Enter password"
                   autoComplete="current-password"
                   disabled={isAnyLoading}
@@ -103,7 +125,7 @@ export function LoginPage() {
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   aria-pressed={showPassword}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
@@ -115,7 +137,7 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => navigate('/forgot-password')}
-                className="text-sm text-primary hover:text-primary-hover font-medium"
+                className="text-sm text-foreground/80 hover:text-foreground font-medium underline underline-offset-4 decoration-foreground/25 hover:decoration-foreground"
                 disabled={isAnyLoading}
               >
                 {t('auth.forgot_password')}
@@ -125,9 +147,12 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={isAnyLoading}
-              className="w-full py-3 px-4 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary-hover transition-all shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
+              className={CTA}
             >
-              {submitting ? t('auth.logging_in') : t('auth.login')}
+              <span>{submitting ? t('auth.logging_in') : t('auth.login')}</span>
+              <span className={CTA_ARROW}>
+                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
+              </span>
             </button>
           </form>
 
@@ -135,17 +160,17 @@ export function LoginPage() {
             <>
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border" />
+              <div className="w-full border-t border-[var(--glass-border)]" />
             </div>
             <div className="relative flex justify-center text-sm">
-              <span className="px-4 bg-card text-muted-foreground">or</span>
+              <span className="px-3 py-0.5 rounded-full bg-[var(--glass-strong)] text-muted-foreground">or</span>
             </div>
           </div>
 
           <button
             onClick={handleGoogleLogin}
             disabled={isAnyLoading}
-            className="w-full py-3 px-4 bg-white dark:bg-[#202124] border border-border text-foreground font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-[#303134] transition-all flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
+            className="w-full h-12 px-4 bg-[var(--glass-strong)] border border-[var(--glass-border)] text-foreground font-medium rounded-full hover:bg-[var(--glass-tile)] transition-all flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {googleLoading ? (
               <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
@@ -164,11 +189,12 @@ export function LoginPage() {
 
           <p className="text-center mt-6 text-sm text-muted-foreground">
             {t('auth.no_account')}{' '}
-            <button onClick={() => navigate('/signup')} className="text-primary font-semibold hover:text-primary-hover" disabled={isAnyLoading}>
+            <button onClick={() => navigate('/signup')} className="text-foreground font-semibold underline underline-offset-4 decoration-[#DCF24A] decoration-2 hover:decoration-foreground" disabled={isAnyLoading}>
               {t('auth.signup')}
             </button>
           </p>
         </div>
+      </div>
       </div>
     </div>
   );

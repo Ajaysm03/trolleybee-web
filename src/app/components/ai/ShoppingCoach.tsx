@@ -82,55 +82,42 @@ export function ShoppingCoach() {
 
   return (
     <>
-      {/* Floating button */}
+      {/* Floating button — dark circle with a lime sparkle */}
       {!open && (
         <button
           onClick={() => setOpen(true)}
           aria-label="Open AI Shopping Coach"
           // z-40 so dialogs and bottom sheets (z-50) cover it; sits above the floating nav bar on mobile
-          className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-40 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shadow-lg transition-all hover:scale-105 active:scale-95 xl:bottom-6"
-          style={{
-            background: 'linear-gradient(135deg, #2E7D32, #43A047)',
-            boxShadow: '0 4px 20px rgba(46,125,50,0.45)',
-          }}
+          className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-40 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center bg-[#1C1C1E] border border-white/10 transition-all hover:scale-105 active:scale-95 xl:bottom-6"
+          style={{ boxShadow: '0 12px 30px rgba(28,28,30,0.30)' }}
         >
-          <Sparkles className="w-6 h-6 text-white" />
+          <Sparkles className="w-6 h-6 text-[#DCF24A]" />
         </button>
       )}
 
-      {/* Chat panel */}
+      {/* Chat panel — strong frosted glass bubble */}
       {open && (
         <div
           // Fits small phones: never wider than the screen minus margins, never taller than the space above the nav bar.
-          className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-3 sm:right-4 z-50 flex flex-col rounded-2xl overflow-hidden xl:bottom-6"
+          className="glass-strong fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-3 sm:right-4 z-50 flex flex-col rounded-[28px] overflow-hidden xl:bottom-6"
           style={{
             width: 'min(380px, calc(100vw - 24px))',
             height: 'min(520px, calc(100dvh - 9rem - env(safe-area-inset-bottom)))',
-            background: 'rgba(255,255,255,0.08)',
-            backdropFilter: 'blur(24px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-            border: '1px solid rgba(255,255,255,0.15)',
-            boxShadow: '0 8px 40px rgba(0,0,0,0.35)',
+            boxShadow: 'var(--glass-shadow)',
           }}
         >
           {/* Header */}
-          <div
-            className="flex items-center justify-between px-4 py-3 flex-shrink-0"
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.12)' }}
-          >
-            <div className="flex items-center gap-2">
-              <div
-                className="w-7 h-7 rounded-full flex items-center justify-center"
-                style={{ background: 'linear-gradient(135deg, #2E7D32, #43A047)' }}
-              >
-                <Sparkles className="w-3.5 h-3.5 text-white" />
+          <div className="flex items-center justify-between px-4 py-3 flex-shrink-0 border-b border-[var(--glass-border)]">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[#1C1C1E]">
+                <Sparkles className="w-4 h-4 text-[#DCF24A]" />
               </div>
-              <span className="font-semibold text-sm text-white">AI Shopping Coach</span>
+              <span className="font-display text-base text-foreground">AI Shopping Coach</span>
             </div>
             <button
               onClick={() => setOpen(false)}
               aria-label="Close AI Shopping Coach"
-              className="p-1 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+              className="w-8 h-8 rounded-full flex items-center justify-center glass-tile bg-[var(--glass-tile)] text-muted-foreground hover:text-foreground transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -148,21 +135,11 @@ export function ShoppingCoach() {
                 className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className="max-w-[85%] px-3 py-2 rounded-2xl text-sm leading-relaxed"
-                  style={
+                  className={`max-w-[85%] px-3.5 py-2 rounded-[20px] text-sm leading-relaxed ${
                     msg.role === 'user'
-                      ? {
-                          background: 'linear-gradient(135deg, #2E7D32, #43A047)',
-                          color: '#fff',
-                          borderBottomRightRadius: 4,
-                        }
-                      : {
-                          background: 'rgba(255,255,255,0.10)',
-                          color: 'rgba(255,255,255,0.92)',
-                          border: '1px solid rgba(255,255,255,0.12)',
-                          borderBottomLeftRadius: 4,
-                        }
-                  }
+                      ? 'bg-primary text-primary-foreground rounded-br-md'
+                      : 'glass-tile bg-[var(--glass-tile)] text-foreground rounded-bl-md'
+                  }`}
                 >
                   {msg.content}
                 </div>
@@ -172,19 +149,12 @@ export function ShoppingCoach() {
             {/* Typing indicator */}
             {loading && (
               <div className="flex justify-start">
-                <div
-                  className="px-3 py-2 rounded-2xl"
-                  style={{
-                    background: 'rgba(255,255,255,0.10)',
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    borderBottomLeftRadius: 4,
-                  }}
-                >
+                <div className="px-3.5 py-2.5 rounded-[20px] rounded-bl-md glass-tile bg-[var(--glass-tile)]">
                   <div className="flex items-center gap-1">
                     {[0, 1, 2].map(i => (
                       <div
                         key={i}
-                        className="w-1.5 h-1.5 rounded-full bg-white/50 animate-bounce"
+                        className="w-1.5 h-1.5 rounded-full bg-foreground/40 animate-bounce"
                         style={{ animationDelay: `${i * 0.15}s` }}
                       />
                     ))}
@@ -195,10 +165,7 @@ export function ShoppingCoach() {
           </div>
 
           {/* Input */}
-          <div
-            className="flex items-center gap-2 px-3 py-3 flex-shrink-0"
-            style={{ borderTop: '1px solid rgba(255,255,255,0.12)' }}
-          >
+          <div className="flex items-center gap-2 px-3 py-3 flex-shrink-0 border-t border-[var(--glass-border)]">
             <input
               ref={inputRef}
               type="text"
@@ -208,20 +175,15 @@ export function ShoppingCoach() {
               placeholder="Ask your shopping coach..."
               aria-label="Message to your shopping coach"
               disabled={loading}
-              className="flex-1 px-3 py-2 rounded-xl text-sm text-white placeholder-white/40 outline-none disabled:opacity-60"
-              style={{
-                background: 'rgba(255,255,255,0.08)',
-                border: '1px solid rgba(255,255,255,0.15)',
-              }}
+              className="flex-1 h-10 px-4 rounded-full text-sm text-foreground placeholder:text-muted-foreground outline-none disabled:opacity-60 glass-tile bg-[var(--glass-tile)] focus-visible:ring-2 focus-visible:ring-ring/40"
             />
             <button
               onClick={handleSend}
               disabled={!input.trim() || loading}
-              className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{ background: 'linear-gradient(135deg, #2E7D32, #43A047)' }}
+              className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 bg-[#DCF24A] text-[#1C1C1E] transition-all hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               aria-label="Send message"
             >
-              <Send className="w-4 h-4 text-white" />
+              <Send className="w-4 h-4" />
             </button>
           </div>
         </div>

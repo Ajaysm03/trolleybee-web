@@ -179,7 +179,7 @@ export function ZoomableImageViewer({ images, startIndex = 0, onClose }: Props) 
 
   const zoomBy = (factor: number) => zoomAt(viewRef.current, viewRef.current.scale * factor, { x: 0, y: 0 });
 
-  const btn = 'p-2.5 rounded-full bg-white/15 text-white hover:bg-white/25 disabled:opacity-30 disabled:hover:bg-white/15 transition-colors';
+  const btn = 'p-2.5 rounded-full bg-white/12 border border-white/15 text-white backdrop-blur-xl hover:bg-white/22 disabled:opacity-30 disabled:hover:bg-white/12 transition-colors';
 
   return createPortal(
     <div
@@ -187,11 +187,11 @@ export function ZoomableImageViewer({ images, startIndex = 0, onClose }: Props) 
       aria-modal="true"
       aria-label={count > 1 ? `Receipt page ${index + 1} of ${count}` : 'Receipt photo'}
       data-allow-zoom
-      className="fixed inset-0 z-[60] bg-black/95 flex flex-col select-none"
+      className="fixed inset-0 z-[60] bg-[#1C1C1E]/95 backdrop-blur-xl flex flex-col select-none"
     >
       {/* Top bar */}
       <div className="flex items-center justify-between px-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-2 text-white">
-        <span className="text-sm font-medium tabular-nums">
+        <span className="font-display text-lg tabular-nums">
           {count > 1 ? `${index + 1} / ${count}` : ''}
         </span>
         <div className="flex items-center gap-2">

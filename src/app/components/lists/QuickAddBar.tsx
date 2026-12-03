@@ -153,7 +153,7 @@ export function QuickAddBar({
             placeholder={placeholder ?? t('items.quick_add_placeholder', language)}
             aria-label={t('items.quick_add_label', language)}
             aria-busy={loading}
-            className="w-full pl-4 pr-4 py-3 rounded-xl border border-border bg-card text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 dark:focus:ring-primary/20 outline-none transition-all text-sm shadow-sm"
+            className="glass w-full pl-5 pr-4 h-12 rounded-full text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-highlight outline-none transition-all text-sm"
             enterKeyHint="done"
             data-quick-add
           />
@@ -162,12 +162,12 @@ export function QuickAddBar({
           type="submit"
           disabled={!text.trim() || loading}
           aria-label={t('items.add_submit', language)}
-          className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-md active:scale-95"
+          className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-full bg-[#1C1C1E] text-[#DCF24A] hover:opacity-90 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_8px_20px_rgba(28,28,30,0.25)] dark:ring-1 dark:ring-white/10 active:scale-95"
         >
           {loading ? (
             <Loader2 className="w-5 h-5 animate-spin" />
           ) : (
-            <Plus className="w-5 h-5" />
+            <Plus className="w-5 h-5" strokeWidth={2.5} />
           )}
         </button>
       </form>

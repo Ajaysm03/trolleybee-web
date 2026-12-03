@@ -2,11 +2,10 @@ import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react'
 import { Mic, MicOff, Loader2, Plus, RotateCcw, X, Check, Pencil, ChevronDown } from 'lucide-react';
 import { parseGroceryInput } from '../../lib/unitDetection';
 import { getLocalizedItemName, t, getLocalizedUnit } from '../../lib/i18n';
-import { getItemIcon } from '../../lib/unitDetection';
+import { GlassArt, GlassTile, CATEGORY_ART, artForItem } from '../glass/GlassArt';
 import { useData } from '../../lib/DataContext';
 import { toast } from 'sonner';
 import type { SupportedLanguage, ParsedItem } from '../../lib/types';
-import { CATEGORY_ICONS } from '../../lib/types';
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from 'motion/react';
 
 // Map app language codes to BCP 47 locale tags for speech recognition
@@ -275,28 +274,28 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
         disabled={isProcessing || !isSupported}
         aria-label={isListening ? t('voice.stop_aria', language) : isProcessing ? t('voice.processing', language) : t('voice.start_aria', language)}
         aria-pressed={isListening}
-        className={`relative flex items-center justify-center rounded-full shadow-lg transition-all ${
+        className={`relative flex items-center justify-center rounded-full bg-[#1C1C1E] shadow-[0_10px_24px_rgba(28,28,30,0.28)] dark:ring-1 dark:ring-white/10 transition-all ${
           isListening
-            ? 'bg-red-500 hover:bg-red-600 w-16 h-16'
+            ? 'w-16 h-16 ring-4 ring-[#DCF24A]'
             : isProcessing
-              ? 'bg-primary/70 w-14 h-14'
-              : 'bg-primary hover:bg-primary-hover w-14 h-14'
+              ? 'opacity-80 w-14 h-14'
+              : 'hover:opacity-90 w-14 h-14'
         } ${!isSupported ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
         whileTap={{ scale: 0.9 }}
         animate={isListening ? { scale: [1, 1.1, 1] } : {}}
         transition={isListening ? { repeat: Infinity, duration: 1.5 } : {}}
       >
         {isProcessing ? (
-          <Loader2 className="w-6 h-6 text-primary-foreground animate-spin" />
+          <Loader2 className="w-6 h-6 text-[#DCF24A] animate-spin" />
         ) : isListening ? (
-          <MicOff className="w-7 h-7 text-white" />
+          <MicOff className="w-7 h-7 text-[#DCF24A]" />
         ) : (
-          <Mic className="w-6 h-6 text-primary-foreground" />
+          <Mic className="w-6 h-6 text-[#DCF24A]" />
         )}
 
         {isListening && (
           <motion.div
-            className="absolute inset-0 rounded-full border-2 border-red-400"
+            className="absolute inset-0 rounded-full border-[3px] border-[#DCF24A]"
             animate={{ scale: [1, 1.5], opacity: [0.6, 0] }}
             transition={{ repeat: Infinity, duration: 1.2 }}
           />
@@ -312,9 +311,9 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
             exit={{ opacity: 0, y: 10 }}
             className="fixed bottom-28 left-4 right-4 z-50 flex justify-center pointer-events-none"
           >
-            <div className="bg-card/95 backdrop-blur-md rounded-2xl shadow-xl border border-border px-4 py-3 max-w-sm">
+            <div className="glass-strong rounded-full shadow-xl px-5 py-3 max-w-sm">
               <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse flex-shrink-0" />
+                <div className="w-2.5 h-2.5 rounded-full bg-highlight ring-2 ring-[#1C1C1E]/20 animate-pulse flex-shrink-0" />
                 <p className="text-sm text-muted-foreground italic truncate">
                   {interimTranscript}
                 </p>
@@ -335,7 +334,7 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
               exit={{ opacity: 0 }}
               style={{ opacity: backdropOpacity }}
               onClick={dismissPreview}
-              className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px]"
+              className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm"
             />
 
             {/* Bottom sheet — draggable via handle */}
@@ -348,7 +347,7 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
             >
               <motion.div
                 style={{ y: sheetY }}
-                className="bg-card rounded-t-3xl shadow-2xl pb-[env(safe-area-inset-bottom)] border-t border-border max-h-[75dvh] flex flex-col"
+                className="glass-strong rounded-t-[28px] shadow-2xl pb-[env(safe-area-inset-bottom)] max-h-[75dvh] flex flex-col"
               >
               {/* Drag handle — swipe down to dismiss */}
               <div
@@ -378,15 +377,17 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
               {/* Header */}
               <div className="flex items-center justify-between px-5 pb-3 pt-1">
                 <div className="flex items-center gap-2">
-                  <Mic className="w-4 h-4 text-primary" />
-                  <h3 className="font-semibold text-foreground text-base">
+                  <span className="w-8 h-8 rounded-full bg-[#1C1C1E] flex items-center justify-center dark:ring-1 dark:ring-white/10">
+                    <Mic className="w-4 h-4 text-[#DCF24A]" />
+                  </span>
+                  <h3 className="font-display text-2xl text-foreground">
                     {t('voice.heard', language)}
                   </h3>
                 </div>
                 <button
                   onClick={dismissPreview}
                   aria-label={t('voice.close_aria', language)}
-                  className="p-1.5 rounded-full hover:bg-muted transition-colors"
+                  className="w-9 h-9 flex items-center justify-center rounded-full glass-tile bg-[var(--glass-tile)] hover:opacity-80 transition-colors"
                 >
                   <X className="w-4 h-4 text-muted-foreground" />
                 </button>
@@ -407,20 +408,20 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
                       }}
                       autoFocus
                       aria-label={t('voice.edit', language)}
-                      className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      className="flex-1 px-4 py-2.5 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-highlight"
                     />
                     <button
                       onClick={applyEditedTranscript}
                       aria-label={t('voice.apply_aria', language)}
-                      className="p-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover transition-colors"
+                      className="w-10 h-10 flex items-center justify-center rounded-full bg-primary text-primary-foreground hover:opacity-90 transition-colors"
                     >
                       <Check className="w-4 h-4" />
                     </button>
                   </div>
                 ) : (
                   <div className="flex items-start gap-2">
-                    <div className="flex-1 bg-muted/50 rounded-xl px-3.5 py-2.5">
-                      <p className="text-sm text-foreground leading-relaxed">
+                    <div className="flex-1 glass-tile bg-[var(--glass-tile)] rounded-3xl px-4 py-3">
+                      <p className="font-display text-lg text-foreground leading-snug">
                         "{transcript}"
                       </p>
                     </div>
@@ -430,7 +431,7 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
                         setEditedTranscript(transcript);
                         setTimeout(() => editInputRef.current?.focus(), 50);
                       }}
-                      className="p-2 rounded-xl hover:bg-muted transition-colors flex-shrink-0 mt-0.5"
+                      className="p-2.5 rounded-full hover:bg-muted transition-colors flex-shrink-0 mt-0.5"
                       title={t('voice.edit', language)}
                       aria-label={t('voice.edit', language)}
                     >
@@ -450,7 +451,7 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
                     <div className="space-y-1.5">
                       {parsedItems.map((item, index) => {
                         const isRemoved = removedIndices.has(index);
-                        const icon = getItemIcon(item.canonical_name, item.name, item.category);
+                        const itemArt = artForItem(item.canonical_name || item.name, item.category);
                         const localizedName = getLocalizedItemName(item.canonical_name, language);
                         const localizedUnit = getLocalizedUnit(item.unit, language);
 
@@ -460,32 +461,32 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
                             initial={{ opacity: 0, x: -8 }}
                             animate={{ opacity: isRemoved ? 0.4 : 1, x: 0 }}
                             transition={{ duration: 0.2, delay: index * 0.05 }}
-                            className={`flex items-center gap-3 p-2.5 rounded-xl border transition-colors ${
+                            className={`flex items-center gap-3 p-2.5 rounded-3xl border transition-colors ${
                               isRemoved
-                                ? 'border-border/50 bg-muted/30'
-                                : 'border-border bg-background'
+                                ? 'border-[var(--glass-border)] bg-muted/30'
+                                : 'border-[var(--glass-border)] bg-[var(--glass-tile)]'
                             }`}
                           >
-                            <span className="text-lg flex-shrink-0">{icon}</span>
+                            <GlassTile art={itemArt} size={40} />
                             <div className="flex-1 min-w-0">
                               <p className={`text-sm font-medium truncate ${
                                 isRemoved ? 'line-through text-muted-foreground' : 'text-foreground'
                               }`}>
                                 {localizedName}
                               </p>
-                              <p className="text-xs text-muted-foreground">
+                              <p className="text-xs text-muted-foreground flex items-center">
                                 {item.quantity} {localizedUnit}
                                 <span className="mx-1.5">&middot;</span>
-                                {CATEGORY_ICONS[item.category]} {item.category}
+                                <GlassArt art={CATEGORY_ART[item.category] ?? 'box'} size={14} className="mr-1 inline-block" /> {item.category}
                               </p>
                             </div>
                             <button
                               onClick={() => toggleRemoveItem(index)}
                               aria-label={(isRemoved ? t('voice.restore_aria', language) : t('voice.remove_aria', language)).replace('{name}', localizedName)}
-                              className={`p-1.5 rounded-lg transition-colors flex-shrink-0 ${
+                              className={`p-2 rounded-full transition-colors flex-shrink-0 ${
                                 isRemoved
-                                  ? 'hover:bg-green-50 dark:hover:bg-green-500/10 text-green-600 dark:text-green-400'
-                                  : 'hover:bg-red-50 dark:hover:bg-red-500/10 text-red-500'
+                                  ? 'bg-highlight text-highlight-foreground hover:opacity-90'
+                                  : 'hover:bg-destructive/10 text-destructive'
                               }`}
                             >
                               {isRemoved ? (
@@ -509,10 +510,10 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
               </div>
 
               {/* Action buttons */}
-              <div className="px-5 py-4 border-t border-border flex gap-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <div className="px-5 py-4 border-t border-[var(--glass-border)] flex gap-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
                 <button
                   onClick={retryListening}
-                  className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-border text-foreground hover:bg-muted transition-colors text-sm font-medium"
+                  className="flex items-center justify-center gap-2 px-4 py-3 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground hover:opacity-80 transition-colors text-sm font-medium"
                 >
                   <RotateCcw className="w-4 h-4" />
                   {t('voice.try_again', language)}
@@ -520,7 +521,7 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
                 <button
                   onClick={confirmAdd}
                   disabled={activeItemCount === 0 || isProcessing}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
                 >
                   {isProcessing ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

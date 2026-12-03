@@ -6,7 +6,7 @@ import { useData } from '../../lib/DataContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
 import type { GroceryItem, ItemCategory } from '../../lib/types';
-import { CATEGORY_ICONS } from '../../lib/types';
+import { GlassArt, GlassTile, CATEGORY_ART, artForItem, type GlassArtKey } from '../glass/GlassArt';
 import { getLocalizedItemName } from '../../lib/i18n';
 import { motion } from 'motion/react';
 import {
@@ -21,46 +21,64 @@ import { useCurrency } from '../../lib/currencyContext';
 import { localMonthKey, purchaseMonth, itemSpend, monthLabel, round2 } from './budgetMath';
 
 const tooltipStyle = {
-  borderRadius: '12px', border: '1px solid var(--border)',
-  backgroundColor: 'var(--card)', color: 'var(--foreground)', fontSize: '12px',
+  borderRadius: '16px', border: '1px solid var(--glass-border)',
+  backgroundColor: 'var(--glass-solid)', color: 'var(--foreground)', fontSize: '12px',
+  boxShadow: 'var(--glass-shadow)',
 };
 
+/** Orchard Glass chart palette. "Ink" uses --foreground so it flips light in dark mode. */
+const INK = 'var(--foreground)';
+const LIME = '#DCF24A';
+const APRICOT = '#F7BE8A';
+const BLUSH = '#F2B6C6';
+const SAGE = '#CFE2B0';
+
 const CATEGORY_COLORS: Record<string, string> = {
-  dairy: '#3b82f6',
-  grains: '#f59e0b',
-  vegetables: '#22c55e',
-  fruits: '#ef4444',
-  meat: '#b91c1c',
-  seafood: '#06b6d4',
-  beverages: '#8b5cf6',
-  snacks: '#f97316',
-  spices: '#ec4899',
-  bakery: '#a16207',
-  frozen: '#0ea5e9',
-  household: '#6366f1',
-  personal_care: '#d946ef',
-  baby: '#fb923c',
-  other: '#94a3b8',
+  dairy: INK,
+  grains: LIME,
+  vegetables: SAGE,
+  fruits: BLUSH,
+  meat: APRICOT,
+  seafood: INK,
+  beverages: LIME,
+  snacks: APRICOT,
+  spices: BLUSH,
+  bakery: SAGE,
+  frozen: INK,
+  household: LIME,
+  personal_care: BLUSH,
+  baby: APRICOT,
+  other: SAGE,
 };
+
+/** Shared Orchard Glass card shell for each analytics section. */
+const SECTION_CARD = 'glass rounded-[28px] p-5 mb-6';
 
 /**
  * Custom Y-axis tick for the Top Items chart.
- * Renders a single line: rank/medal + category emoji + name (truncated with …),
- * right-aligned against the bars so long grocery names never wrap or overlap.
+ * Renders a single line: rank + glass item art + name (truncated with …),
+ * laid out inside the axis width so long grocery names never wrap or overlap.
  */
 function TopItemTick({ x, y, payload, data }: any) {
   const idx: number = payload?.index ?? 0;
   const item = (data && data[idx]) || {};
-  const medal = ['🥇', '🥈', '🥉'][idx] ?? `${idx + 1}.`;
-  const emoji: string = item.icon ?? '';
+  const art: GlassArtKey = item.art ?? 'box';
   const name: string = payload?.value ?? '';
   const MAX = 15;
   const shown = name.length > MAX ? name.slice(0, MAX - 1).trimEnd() + '…' : name;
+  const left = x - 160;
   return (
-    <text x={x} y={y} dy={4} textAnchor="end" style={{ fontSize: 12 }}>
-      <tspan style={{ fill: 'var(--muted-foreground)' }}>{medal} </tspan>
-      <tspan style={{ fill: 'var(--foreground)' }}>{emoji} {shown}</tspan>
-    </text>
+    <g>
+      <text x={left} y={y} dy={4} textAnchor="start" style={{ fontSize: 12, fontWeight: 600, fill: 'var(--muted-foreground)' }}>
+        {idx + 1}
+      </text>
+      <g transform={`translate(${left + 16}, ${y - 11})`}>
+        <GlassArt art={art} size={22} />
+      </g>
+      <text x={left + 44} y={y} dy={4} textAnchor="start" style={{ fontSize: 12, fill: 'var(--foreground)' }}>
+        {shown}
+      </text>
+    </g>
   );
 }
 
@@ -129,7 +147,7 @@ export function AnalyticsPage() {
       .map(([name, count]) => ({
         name: getLocalizedItemName(name, language),
         count,
-        icon: CATEGORY_ICONS[catByName[name]] ?? CATEGORY_ICONS.other,
+        art: artForItem(name, catByName[name]),
       }));
 
     // Average spend per item
@@ -180,9 +198,10 @@ export function AnalyticsPage() {
       .sort(([, a], [, b]) => b - a)
       .map(([cat, amount]) => ({
         name: cat,
-        displayName: `${CATEGORY_ICONS[cat as ItemCategory] || '📦'} ${cat.charAt(0).toUpperCase() + cat.slice(1).replace('_', ' ')}`,
+        displayName: `${cat.charAt(0).toUpperCase() + cat.slice(1).replace('_', ' ')}`,
+        art: (CATEGORY_ART[cat as ItemCategory] ?? 'box') as GlassArtKey,
         value: Math.round(amount * 100) / 100,
-        color: CATEGORY_COLORS[cat] || '#94a3b8',
+        color: CATEGORY_COLORS[cat] || SAGE,
       }));
 
     // ── This month spending (for family budget goal) ─
@@ -234,28 +253,28 @@ export function AnalyticsPage() {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="bg-card rounded-2xl p-3.5 sm:p-4 shadow-sm border border-border"
+      className="glass rounded-[28px] p-4"
     >
       {/* Narrow phones: icon above the text so labels aren't cut off; side by side from 420px */}
       <div className="flex flex-col items-start gap-2 min-[420px]:flex-row min-[420px]:items-center min-[420px]:gap-3">
-        <div className={`w-9 h-9 min-[420px]:w-10 min-[420px]:h-10 flex-shrink-0 rounded-xl flex items-center justify-center ${color}`}>{icon}</div>
+        <div className={`w-9 h-9 min-[420px]:w-10 min-[420px]:h-10 flex-shrink-0 rounded-full flex items-center justify-center ${color}`}>{icon}</div>
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground leading-tight line-clamp-2">{label}</p>
-          <p className="text-lg font-bold text-foreground break-words">{value}</p>
+          <p className="font-display text-2xl leading-tight text-foreground break-words">{value}</p>
           {sub}
         </div>
       </div>
     </motion.div>
   );
 
-  const CustomPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }: any) => {
+  const CustomPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }: any) => {
     if (percent < 0.05) return null;
     const RADIAN = Math.PI / 180;
     const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
     const x = cx + radius * Math.cos(-midAngle * RADIAN);
     const y = cy + radius * Math.sin(-midAngle * RADIAN);
     return (
-      <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central" fontSize={11} fontWeight={600}>
+      <text x={x} y={y} fill={analytics.categoryBreakdown[index]?.color === INK ? 'var(--background)' : '#1C1C1E'} textAnchor="middle" dominantBaseline="central" fontSize={11} fontWeight={600}>
         {`${(percent * 100).toFixed(0)}%`}
       </text>
     );
@@ -263,33 +282,33 @@ export function AnalyticsPage() {
 
   return (
     <div className="p-4 max-w-3xl mx-auto">
-      <h1 className="text-2xl font-bold text-foreground mb-6">{t('analytics.title', language)}</h1>
+      <h1 className="font-display text-4xl text-foreground mb-6">{t('analytics.title', language)}</h1>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-3 mb-8">
         <StatCard
-          icon={<Wallet className="w-5 h-5 text-green-600 dark:text-green-400" />}
+          icon={<Wallet className="w-5 h-5 text-[#1C1C1E]" />}
           label={t('analytics.total_spent', language)}
           value={money(analytics.totalSpent)}
-          color="bg-green-50 dark:bg-green-500/10"
+          color="bg-highlight"
         />
         <StatCard
-          icon={<ShoppingBag className="w-5 h-5 text-primary" />}
+          icon={<ShoppingBag className="w-5 h-5 text-foreground" />}
           label={t('analytics.items_bought', language)}
           value={String(analytics.totalBought)}
-          color="bg-primary/10"
+          color="glass-tile bg-[var(--glass-tile)]"
         />
         <StatCard
-          icon={<List className="w-5 h-5 text-blue-600 dark:text-blue-400" />}
+          icon={<List className="w-5 h-5 text-foreground" />}
           label={t('analytics.lists_completed', language)}
           value={String(analytics.archivedLists)}
-          color="bg-blue-50 dark:bg-blue-500/10"
+          color="glass-tile bg-[var(--glass-tile)]"
         />
         <StatCard
-          icon={<TrendingUp className="w-5 h-5 text-purple-600 dark:text-purple-400" />}
+          icon={<TrendingUp className="w-5 h-5 text-background" />}
           label={t('analytics.active_lists', language)}
           value={String(analytics.activeLists)}
-          color="bg-purple-50 dark:bg-purple-500/10"
+          color="bg-foreground"
         />
       </div>
 
@@ -302,12 +321,12 @@ export function AnalyticsPage() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="bg-card rounded-2xl p-4 shadow-sm border border-border mb-6"
+          className={SECTION_CARD}
         >
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Target className="w-4 h-4 text-amber-500" />
-              <h3 className="font-semibold text-foreground">{t('analytics.budget_vs_actual', language)}</h3>
+              <Target className="w-4 h-4 text-foreground" />
+              <h3 className="font-display text-xl text-foreground">{t('analytics.budget_vs_actual', language)}</h3>
             </div>
             {analytics.listBudgetData.length > 0 && (
               <BudgetReportExport
@@ -330,19 +349,19 @@ export function AnalyticsPage() {
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs text-muted-foreground">{t('analytics.budget_used', language)}</span>
               <span className={`text-xs font-bold ${
-                analytics.overallBudgetPercentage > 100 ? 'text-red-500'
-                  : analytics.overallBudgetPercentage > 80 ? 'text-amber-500'
-                    : 'text-green-600 dark:text-green-400'
+                analytics.overallBudgetPercentage > 100 ? 'text-destructive'
+                  : analytics.overallBudgetPercentage > 80 ? 'text-warning'
+                    : 'text-success'
               }`}>
                 {analytics.overallBudgetPercentage}%
               </span>
             </div>
-            <div className="h-2.5 bg-muted rounded-full overflow-hidden">
+            <div className="h-2.5 bg-foreground/10 rounded-full overflow-hidden">
               <motion.div
                 className={`h-full rounded-full ${
-                  analytics.overallBudgetPercentage > 100 ? 'bg-red-500'
-                    : analytics.overallBudgetPercentage > 80 ? 'bg-amber-500'
-                      : 'bg-green-500'
+                  analytics.overallBudgetPercentage > 100 ? 'bg-destructive'
+                    : analytics.overallBudgetPercentage > 80 ? 'bg-warning'
+                      : 'bg-highlight'
                 }`}
                 initial={{ width: 0 }}
                 animate={{ width: `${Math.min(analytics.overallBudgetPercentage, 100)}%` }}
@@ -363,7 +382,7 @@ export function AnalyticsPage() {
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={analytics.budgetVsActual} barGap={2}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} stroke="var(--muted-foreground)" />
                 <YAxis tick={{ fontSize: 10 }} stroke="var(--muted-foreground)" tickFormatter={v => `${currencySymbol}${v}`} />
                 <Tooltip
@@ -378,8 +397,8 @@ export function AnalyticsPage() {
                     value === 'budget' ? t('analytics.budget', language) : t('analytics.spent', language)
                   }
                 />
-                <Bar dataKey="budget" fill="var(--muted-foreground)" opacity={0.3} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="spent" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="budget" fill={LIME} radius={[8, 8, 0, 0]} />
+                <Bar dataKey="spent" fill={INK} radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -392,28 +411,28 @@ export function AnalyticsPage() {
               </h4>
               {analytics.listBudgetData.map((list) => (
                 <div key={list.id} className="flex items-center gap-3">
-                  <span className="text-sm flex-shrink-0">{list.icon}</span>
+                  <span className="w-8 h-8 rounded-full glass-tile bg-[var(--glass-tile)] flex items-center justify-center text-sm flex-shrink-0">{list.icon}</span>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between mb-0.5">
                       <span className="text-xs font-medium text-foreground truncate max-w-[60%]">
                         {list.name}
                       </span>
                       <span className={`text-[10px] font-bold ${
-                        list.isOver ? 'text-red-500' : list.percentage >= 80 ? 'text-amber-500' : 'text-green-600 dark:text-green-400'
+                        list.isOver ? 'text-destructive' : list.percentage >= 80 ? 'text-warning' : 'text-success'
                       }`}>
                         {list.percentage}%
                       </span>
                     </div>
-                    <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                    <div className="h-1.5 bg-foreground/10 rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all ${
-                          list.isOver ? 'bg-red-500' : list.percentage >= 80 ? 'bg-amber-500' : 'bg-green-500'
+                          list.isOver ? 'bg-destructive' : list.percentage >= 80 ? 'bg-warning' : 'bg-highlight'
                         }`}
                         style={{ width: `${Math.min(list.percentage, 100)}%` }}
                       />
                     </div>
                     <div className="flex justify-between gap-2 mt-0.5">
-                      <span className={`text-[11px] min-w-0 break-words ${list.isOver ? 'text-red-500 font-semibold' : 'text-muted-foreground'}`}>
+                      <span className={`text-[11px] min-w-0 break-words ${list.isOver ? 'text-destructive font-semibold' : 'text-muted-foreground'}`}>
                         {money(list.spent)}{list.isOver ? ` · over by ${money(list.spent - list.budget)}` : ''}
                       </span>
                       <span className="text-[11px] text-muted-foreground flex-shrink-0">{money(list.budget)}</span>
@@ -432,11 +451,11 @@ export function AnalyticsPage() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.15 }}
-          className="bg-card rounded-2xl p-4 shadow-sm border border-border mb-6"
+          className={SECTION_CARD}
         >
           <div className="flex items-center gap-2 mb-4">
-            <PieChartIcon className="w-4 h-4 text-primary" />
-            <h3 className="font-semibold text-foreground">{t('analytics.category_breakdown', language)}</h3>
+            <PieChartIcon className="w-4 h-4 text-foreground" />
+            <h3 className="font-display text-xl text-foreground">{t('analytics.category_breakdown', language)}</h3>
           </div>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
@@ -453,7 +472,7 @@ export function AnalyticsPage() {
                   label={CustomPieLabel}
                 >
                   {analytics.categoryBreakdown.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
+                    <Cell key={`cell-${index}`} fill={entry.color} stroke="var(--glass-border)" strokeWidth={1} />
                   ))}
                 </Pie>
                 <Tooltip
@@ -464,10 +483,11 @@ export function AnalyticsPage() {
             </ResponsiveContainer>
           </div>
           {/* Legend */}
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-2">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 mt-2">
             {analytics.categoryBreakdown.map((cat) => (
               <div key={cat.name} className="flex items-center gap-2 text-xs">
-                <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: cat.color }} />
+                <div className="w-2.5 h-2.5 rounded-full flex-shrink-0 border border-[var(--glass-border)]" style={{ backgroundColor: cat.color }} />
+                <GlassTile art={cat.art} size={26} />
                 <span className="truncate text-muted-foreground">{cat.displayName}</span>
                 <span className="ml-auto font-medium text-foreground">{money(cat.value)}</span>
               </div>
@@ -482,13 +502,13 @@ export function AnalyticsPage() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.2 }}
-          className="bg-card rounded-2xl p-4 shadow-sm border border-border mb-6"
+          className={SECTION_CARD}
         >
-          <h3 className="font-semibold text-foreground mb-4">{t('analytics.monthly_spend', language)}</h3>
+          <h3 className="font-display text-xl text-foreground mb-4">{t('analytics.monthly_spend', language)}</h3>
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={analytics.monthlySpend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" />
                 <YAxis tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" tickFormatter={v => `${currencySymbol}${v}`} />
                 <Tooltip
@@ -498,10 +518,10 @@ export function AnalyticsPage() {
                 <Line
                   type="monotone"
                   dataKey="amount"
-                  stroke="var(--primary)"
+                  stroke={INK}
                   strokeWidth={2.5}
-                  dot={{ fill: 'var(--primary)', strokeWidth: 2, r: 4 }}
-                  activeDot={{ r: 6, strokeWidth: 2 }}
+                  dot={{ fill: LIME, stroke: INK, strokeWidth: 2, r: 4 }}
+                  activeDot={{ r: 6, fill: LIME, stroke: INK, strokeWidth: 2 }}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -515,9 +535,9 @@ export function AnalyticsPage() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.25 }}
-          className="bg-card rounded-2xl p-4 shadow-sm border border-border mb-6"
+          className={SECTION_CARD}
         >
-          <h3 className="font-semibold text-foreground mb-4">{t('analytics.top_items', language)}</h3>
+          <h3 className="font-display text-xl text-foreground mb-4">{t('analytics.top_items', language)}</h3>
           <div style={{ height: Math.max(300, analytics.topItems.length * 38) }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
@@ -544,7 +564,7 @@ export function AnalyticsPage() {
                     entry?.payload?.name,
                   ]}
                 />
-                <Bar dataKey="count" fill="var(--primary)" radius={[0, 6, 6, 0]} barSize={16}>
+                <Bar dataKey="count" fill={INK} radius={[0, 999, 999, 0]} barSize={16}>
                   <LabelList
                     dataKey="count"
                     position="right"
@@ -565,8 +585,8 @@ export function AnalyticsPage() {
           animate={{ opacity: 1 }}
           className="text-center py-16 text-muted-foreground"
         >
-          <div className="text-5xl mb-4">📊</div>
-          <p className="text-lg font-medium">{t('analytics.no_data', language)}</p>
+          <div className="flex justify-center mb-4"><GlassTile art="trolley" size={84} /></div>
+          <p className="font-display text-2xl text-foreground">{t('analytics.no_data', language)}</p>
           <p className="text-sm">{t('analytics.no_data_desc', language)}</p>
         </motion.div>
       )}

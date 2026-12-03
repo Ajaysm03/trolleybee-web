@@ -77,13 +77,13 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
       ctx.drawImage(img, qrX, 40, qrSize, qrSize);
 
       // Draw text below
-      ctx.fillStyle = '#1a1a1a';
+      ctx.fillStyle = '#1C1C1E';
       ctx.font = 'bold 28px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(familyName, canvas.width / 2, 490);
 
       ctx.font = '600 36px monospace';
-      ctx.fillStyle = '#4f6f52';
+      ctx.fillStyle = '#1C1C1E';
       ctx.fillText(inviteCode, canvas.width / 2, 540);
 
       ctx.font = '16px system-ui, sans-serif';
@@ -106,7 +106,7 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
       {/* QR Code button */}
       <button
         onClick={() => setShowModal(true)}
-        className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
+        className="w-11 h-11 flex items-center justify-center rounded-full glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] text-foreground transition-colors flex-shrink-0"
         title="Show QR Code"
         aria-label="Show invite QR code"
       >
@@ -120,7 +120,7 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm px-6"
             onClick={() => setShowModal(false)}
           >
             <motion.div
@@ -128,19 +128,19 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-card rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-border"
+              className="glass-strong rounded-[28px] p-6 max-w-sm w-full shadow-2xl"
               onClick={e => e.stopPropagation()}
             >
               {/* Header */}
               <div className="flex items-center justify-between mb-5">
                 <div>
-                  <h3 className="text-lg font-bold text-foreground">Invite via QR Code</h3>
+                  <h3 className="font-display text-2xl text-foreground leading-tight">Invite via QR Code</h3>
                   <p className="text-xs text-muted-foreground mt-0.5">Scan with a phone camera to join {familyName}</p>
                 </div>
                 <button
                   onClick={() => setShowModal(false)}
                   aria-label="Close"
-                  className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground transition-colors"
+                  className="w-9 h-9 flex items-center justify-center rounded-full glass-tile bg-[var(--glass-tile)] text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -148,7 +148,7 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
 
               {/* QR Code */}
               <div className="flex justify-center mb-5">
-                <div className="bg-white p-4 rounded-2xl shadow-inner">
+                <div className="bg-white p-4 rounded-[24px] border border-[var(--glass-border)] shadow-[var(--glass-shadow)]">
                   <QRCodeSVG
                     id="invite-qr-code"
                     value={inviteUrl}
@@ -156,7 +156,7 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
                     level="M"
                     includeMargin={false}
                     bgColor="#ffffff"
-                    fgColor="#1a1a1a"
+                    fgColor="#1C1C1E"
                   />
                 </div>
               </div>
@@ -164,7 +164,7 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
               {/* Invite code display */}
               <div className="text-center mb-5">
                 <p className="text-xs text-muted-foreground mb-1">Invite Code</p>
-                <p className="text-2xl font-mono font-bold tracking-[0.3em] text-foreground">
+                <p className="inline-block text-2xl font-mono font-bold tracking-[0.3em] text-[#1C1C1E] bg-[#DCF24A] rounded-full px-5 py-1.5">
                   {inviteCode}
                 </p>
               </div>
@@ -173,10 +173,10 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
               <div className="grid grid-cols-3 gap-2">
                 <button
                   onClick={handleCopy}
-                  className="flex flex-col items-center gap-1.5 py-3 rounded-xl bg-muted/50 hover:bg-muted text-foreground transition-colors"
+                  className="flex flex-col items-center gap-1.5 py-3 rounded-[20px] glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] text-foreground transition-colors"
                 >
                   {copied ? (
-                    <Check className="w-5 h-5 text-green-500" />
+                    <Check className="w-5 h-5 text-success" />
                   ) : (
                     <Copy className="w-5 h-5 text-muted-foreground" />
                   )}
@@ -187,7 +187,7 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
 
                 <button
                   onClick={handleShare}
-                  className="flex flex-col items-center gap-1.5 py-3 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary transition-colors"
+                  className="flex flex-col items-center gap-1.5 py-3 rounded-[20px] bg-primary hover:bg-primary-hover text-primary-foreground transition-colors"
                 >
                   <Share2 className="w-5 h-5" />
                   <span className="text-[10px] font-medium">Share</span>
@@ -195,7 +195,7 @@ export function InviteQRButton({ inviteCode, familyName }: InviteQRCodeProps) {
 
                 <button
                   onClick={handleDownload}
-                  className="flex flex-col items-center gap-1.5 py-3 rounded-xl bg-muted/50 hover:bg-muted text-foreground transition-colors"
+                  className="flex flex-col items-center gap-1.5 py-3 rounded-[20px] glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] text-foreground transition-colors"
                 >
                   <Download className="w-5 h-5 text-muted-foreground" />
                   <span className="text-[10px] font-medium">Save Image</span>

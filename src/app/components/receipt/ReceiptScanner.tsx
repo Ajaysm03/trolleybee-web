@@ -20,6 +20,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ReceiptStats } from './ReceiptStats';
 import { ReceiptHistorySection } from './ReceiptHistorySection';
 import { PriceComparison } from './PriceComparison';
+import { GlassTile, artForItem } from '../glass/GlassArt';
 import { ZoomableImageViewer } from './ZoomableImageViewer';
 
 interface ScannedItem {
@@ -541,17 +542,17 @@ export function ReceiptScanner() {
 
   // ─── HOW IT WORKS STEPS ───
   const howItWorksSteps = [
-    { icon: ScanLine, label: t('receipt.howScan', language), color: 'text-blue-500 bg-blue-500/10' },
-    { icon: ClipboardCheck, label: t('receipt.howReview', language), color: 'text-amber-500 bg-amber-500/10' },
-    { icon: ChartNoAxesCombined, label: t('receipt.howTrack', language), color: 'text-green-500 bg-green-500/10' },
+    { icon: ScanLine, label: t('receipt.howScan', language), color: 'text-[#DCF24A] bg-[#1C1C1E]' },
+    { icon: ClipboardCheck, label: t('receipt.howReview', language), color: 'text-[#1C1C1E] bg-[#F7BE8A]' },
+    { icon: ChartNoAxesCombined, label: t('receipt.howTrack', language), color: 'text-[#1C1C1E] bg-[#DCF24A]' },
   ];
 
   // ─── FEATURE PREVIEW CARDS (for empty state) ───
   const featureCards = [
-    { icon: TrendingUp, title: t('receipt.featureStats', language), desc: t('receipt.featureStatsDesc', language), color: 'text-green-600 dark:text-green-400 bg-green-500/10' },
-    { icon: BarChart3, title: t('receipt.featurePrices', language), desc: t('receipt.featurePricesDesc', language), color: 'text-blue-600 dark:text-blue-400 bg-blue-500/10' },
-    { icon: Search, title: t('receipt.featureSearch', language), desc: t('receipt.featureSearchDesc', language), color: 'text-purple-600 dark:text-purple-400 bg-purple-500/10' },
-    { icon: Download, title: t('receipt.featureExport', language), desc: t('receipt.featureExportDesc', language), color: 'text-amber-600 dark:text-amber-400 bg-amber-500/10' },
+    { icon: TrendingUp, title: t('receipt.featureStats', language), desc: t('receipt.featureStatsDesc', language), color: 'text-[#1C1C1E] bg-[#DCF24A]' },
+    { icon: BarChart3, title: t('receipt.featurePrices', language), desc: t('receipt.featurePricesDesc', language), color: 'text-[#1C1C1E] bg-[#F7BE8A]' },
+    { icon: Search, title: t('receipt.featureSearch', language), desc: t('receipt.featureSearchDesc', language), color: 'text-[#1C1C1E] bg-[#F2B6C6]' },
+    { icon: Download, title: t('receipt.featureExport', language), desc: t('receipt.featureExportDesc', language), color: 'text-[#1C1C1E] bg-[#CFE2B0]' },
   ];
 
   return (
@@ -569,8 +570,8 @@ export function ReceiptScanner() {
         <div>
           {activeLists.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground">
-              <div className="text-5xl mb-4">📋</div>
-              <p className="text-lg font-medium">No lists available</p>
+              <div className="flex justify-center mb-4"><GlassTile art="trolley" size={84} /></div>
+              <p className="font-display text-2xl text-foreground">No lists available</p>
               <p className="text-sm mt-1">Create a grocery list first, then come back to scan receipts</p>
             </div>
           ) : (
@@ -580,57 +581,40 @@ export function ReceiptScanner() {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35 }}
-                className="relative mb-5 rounded-3xl overflow-hidden"
-                style={{
-                  background: 'radial-gradient(ellipse at 70% 20%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 60%), var(--card)',
-                  border: '1px solid color-mix(in srgb, var(--primary) 20%, var(--border))',
-                  boxShadow: '0 0 32px color-mix(in srgb, var(--primary) 10%, transparent), 0 4px 16px rgba(0,0,0,0.06)',
-                }}
+                className="glass relative mb-5 rounded-[28px] overflow-hidden"
               >
                 <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleImageUpload} className="hidden" />
                 <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageUpload} className="hidden" />
 
-                {/* Hero icon + text */}
-                <div className="flex items-start gap-4 p-5 pb-4">
-                  <div
-                    className="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0"
-                    style={{
-                      background: 'linear-gradient(135deg, color-mix(in srgb, var(--primary) 22%, transparent), color-mix(in srgb, var(--primary) 10%, transparent))',
-                      boxShadow: '0 0 20px color-mix(in srgb, var(--primary) 30%, transparent)',
-                      border: '1px solid color-mix(in srgb, var(--primary) 25%, transparent)',
-                    }}
-                  >
-                    <ScanLine className="w-8 h-8 text-primary" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h1 className="text-lg font-bold text-foreground">{t('receipt.title', language)}</h1>
-                    <p className="text-sm text-muted-foreground mt-0.5 leading-snug">
-                      {t('receipt.uploadDesc', language)}
-                    </p>
-                  </div>
+                {/* Hero text */}
+                <div className="px-5 pt-5 pb-2 text-center">
+                  <h1 className="font-display text-3xl text-foreground">{t('receipt.title', language)}</h1>
+                  <p className="text-sm text-muted-foreground mt-1 leading-snug max-w-xs mx-auto">
+                    {t('receipt.uploadDesc', language)}
+                  </p>
                 </div>
 
-                {/* CTA buttons */}
-                <div className="flex gap-3 px-5 pb-4">
+                {/* Scan frame with lime corners around the big capture button */}
+                <div className="relative mx-auto my-4 w-48 h-48 flex items-center justify-center">
+                  <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 w-9 h-9 border-t-[3px] border-l-[3px] border-[#DCF24A] rounded-tl-[22px]" />
+                  <span aria-hidden="true" className="pointer-events-none absolute top-0 right-0 w-9 h-9 border-t-[3px] border-r-[3px] border-[#DCF24A] rounded-tr-[22px]" />
+                  <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 w-9 h-9 border-b-[3px] border-l-[3px] border-[#DCF24A] rounded-bl-[22px]" />
+                  <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 w-9 h-9 border-b-[3px] border-r-[3px] border-[#DCF24A] rounded-br-[22px]" />
                   <button
                     onClick={() => cameraInputRef.current?.click()}
-                    className="flex-1 py-3 text-primary-foreground rounded-2xl font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-                    style={{
-                      background: 'linear-gradient(135deg, var(--primary), var(--primary-hover))',
-                      boxShadow: '0 4px 14px color-mix(in srgb, var(--primary) 40%, transparent)',
-                    }}
+                    aria-label={t('receipt.camera', language)}
+                    className="w-28 h-28 rounded-full bg-[#1C1C1E] text-[#DCF24A] flex flex-col items-center justify-center gap-1 shadow-[0_18px_40px_rgba(28,28,30,0.28)] ring-[6px] ring-[var(--glass-tile)] transition-all active:scale-[0.96] hover:scale-[1.02]"
                   >
-                    <Camera className="w-4 h-4" />
-                    {t('receipt.camera', language)}
+                    <Camera className="w-9 h-9" strokeWidth={1.8} />
+                    <span className="text-[11px] font-semibold text-white/85">{t('receipt.camera', language)}</span>
                   </button>
+                </div>
+
+                {/* Secondary: upload from gallery */}
+                <div className="flex justify-center px-5 pb-4">
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex-1 py-3 rounded-2xl font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-                    style={{
-                      background: 'color-mix(in srgb, var(--primary) 8%, var(--background))',
-                      border: '1px solid color-mix(in srgb, var(--primary) 25%, var(--border))',
-                      color: 'var(--foreground)',
-                    }}
+                    className="px-5 py-2.5 rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] glass-tile bg-[var(--glass-tile)] text-foreground hover:bg-foreground/10"
                   >
                     <Upload className="w-4 h-4" />
                     {t('receipt.gallery', language)}
@@ -639,10 +623,9 @@ export function ReceiptScanner() {
 
                 {/* Info note */}
                 <div
-                  className="flex items-center gap-2 mx-5 mb-4 px-3 py-2 rounded-xl"
-                  style={{ background: 'color-mix(in srgb, var(--primary) 7%, var(--background))' }}
+                  className="flex items-center gap-2 mx-5 mb-5 px-3.5 py-2 rounded-full bg-highlight/40"
                 >
-                  <ShoppingBag className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                  <ShoppingBag className="w-3.5 h-3.5 text-foreground flex-shrink-0" />
                   <p className="text-[11px] text-muted-foreground leading-tight">
                     {t('receipt.autoPurchased', language)}
                   </p>
@@ -660,23 +643,23 @@ export function ReceiptScanner() {
                 ) : (
                   /* Empty stats preview */
                   <div className="mb-5">
-                    <h2 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4 text-primary" />
+                    <h2 className="font-display text-xl text-foreground mb-3 flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-foreground" />
                       {t('receipt.statsTitle', language)}
                     </h2>
                     <div className="grid grid-cols-2 gap-2.5">
                       {[
-                        { label: t('receipt.statsMonthlySpend', language), color: 'bg-green-500/10' },
-                        { label: t('receipt.statsReceipts', language), color: 'bg-blue-500/10' },
-                        { label: t('receipt.statsAvgTrip', language), color: 'bg-amber-500/10' },
-                        { label: t('receipt.statsItems', language), color: 'bg-purple-500/10' },
+                        { label: t('receipt.statsMonthlySpend', language), color: 'bg-[#DCF24A]' },
+                        { label: t('receipt.statsReceipts', language), color: 'bg-[#F7BE8A]' },
+                        { label: t('receipt.statsAvgTrip', language), color: 'bg-[#F2B6C6]' },
+                        { label: t('receipt.statsItems', language), color: 'bg-[#CFE2B0]' },
                       ].map((s, i) => (
-                        <div key={i} className="bg-card rounded-xl border border-border/60 p-3 opacity-50">
+                        <div key={i} className="glass rounded-[24px] p-3.5 opacity-60">
                           <div className="flex items-center gap-2 mb-1">
-                            <div className={`w-6 h-6 rounded-lg ${s.color}`} />
+                            <div className={`w-6 h-6 rounded-full ${s.color}`} />
                             <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">{s.label}</span>
                           </div>
-                          <p className="text-lg font-bold text-muted-foreground/40">--</p>
+                          <p className="font-display text-2xl text-muted-foreground/50">--</p>
                         </div>
                       ))}
                     </div>
@@ -695,8 +678,8 @@ export function ReceiptScanner() {
                   transition={{ duration: 0.35, delay: 0.16 }}
                   className="mb-5"
                 >
-                  <h2 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-primary" />
+                  <h2 className="font-display text-xl text-foreground mb-3 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-foreground" />
                     {t('receipt.unlockFeatures', language)}
                   </h2>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -708,9 +691,9 @@ export function ReceiptScanner() {
                           initial={{ opacity: 0, scale: 0.95 }}
                           animate={{ opacity: 1, scale: 1 }}
                           transition={{ delay: 0.2 + i * 0.06 }}
-                          className="bg-card rounded-xl border border-border p-3"
+                          className="glass rounded-[24px] p-3.5"
                         >
-                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-2 ${card.color}`}>
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center mb-2 ${card.color}`}>
                             <CardIcon className="w-4 h-4" />
                           </div>
                           <p className="text-xs font-semibold text-foreground">{card.title}</p>
@@ -750,12 +733,12 @@ export function ReceiptScanner() {
                   /* Empty history state */
                   <div className="mt-2">
                     <div className="flex items-center gap-2 mb-3">
-                      <Receipt className="w-4 h-4 text-primary" />
-                      <h2 className="font-semibold text-foreground">{t('receipt.historyTitle', language)}</h2>
+                      <Receipt className="w-4 h-4 text-foreground" />
+                      <h2 className="font-display text-xl text-foreground">{t('receipt.historyTitle', language)}</h2>
                     </div>
-                    <div className="bg-card rounded-xl border border-dashed border-border/70 p-6 text-center">
-                      <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-3">
-                        <Receipt className="w-6 h-6 text-primary/40" />
+                    <div className="glass rounded-[28px] border-dashed p-6 text-center">
+                      <div className="w-12 h-12 rounded-full glass-tile bg-[var(--glass-tile)] flex items-center justify-center mx-auto mb-3">
+                        <Receipt className="w-6 h-6 text-foreground/50" />
                       </div>
                       <p className="text-sm font-medium text-muted-foreground">
                         {t('receipt.historyEmpty', language)}
@@ -784,11 +767,11 @@ export function ReceiptScanner() {
           <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageUpload} className="hidden" />
 
           <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-              <Layers className="w-5 h-5 text-primary" />
+            <h1 className="font-display text-3xl text-foreground flex items-center gap-2">
+              <Layers className="w-5 h-5 text-foreground" />
               {t('receipt.pagesCount', language).replace('{count}', String(images.length))}
             </h1>
-            <button onClick={handleReset} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1">
+            <button onClick={handleReset} className="text-xs px-3 py-1.5 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground hover:bg-foreground/10 flex items-center gap-1">
               <X className="w-3.5 h-3.5" />
               {t('receipt.clear', language)}
             </button>
@@ -799,11 +782,11 @@ export function ReceiptScanner() {
           {/* Thumbnail grid */}
           <div className="grid grid-cols-3 gap-2.5">
             {images.map((img, i) => (
-              <div key={i} className="relative aspect-[3/4] rounded-xl overflow-hidden border border-border">
+              <div key={i} className="relative aspect-[3/4] rounded-[20px] overflow-hidden border border-[var(--glass-border)] shadow-[var(--glass-shadow)]">
                 <button type="button" onClick={() => setViewerIndex(i)} aria-label={`View page ${i + 1} full screen`} className="block w-full h-full cursor-zoom-in">
                   <img src={img} alt={`Page ${i + 1}`} className="w-full h-full object-cover" loading="lazy" />
                 </button>
-                <span className="pointer-events-none absolute bottom-1 left-1 px-1.5 py-0.5 bg-black/60 text-white rounded text-[10px] font-medium">{i + 1}</span>
+                <span className="pointer-events-none absolute bottom-1.5 left-1.5 min-w-5 h-5 px-1.5 flex items-center justify-center bg-[#DCF24A] text-[#1C1C1E] rounded-full text-[10px] font-bold">{i + 1}</span>
                 <button onClick={() => removeImage(i)} aria-label={`Remove page ${i + 1}`} className="absolute top-1 right-1 p-1 bg-black/60 rounded-full text-white hover:bg-black/80">
                   <X className="w-3 h-3" />
                 </button>
@@ -813,7 +796,7 @@ export function ReceiptScanner() {
             <button onClick={() => fileInputRef.current?.click()}
               disabled={atPageLimit}
               aria-disabled={atPageLimit}
-              className="aspect-[3/4] rounded-xl border-2 border-dashed border-primary/50 flex flex-col items-center justify-center gap-1 text-primary hover:bg-primary/5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+              className="aspect-[3/4] rounded-[20px] border-2 border-dashed border-foreground/25 bg-[var(--glass-tile)] flex flex-col items-center justify-center gap-1 text-foreground hover:bg-foreground/5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent">
               <Plus className="w-6 h-6" />
               <span className="text-[10px] font-medium">
                 {atPageLimit ? `Max ${MAX_PAGES} pages` : t('receipt.addPage', language)}
@@ -825,14 +808,13 @@ export function ReceiptScanner() {
           <div className="flex gap-3">
             <button onClick={() => cameraInputRef.current?.click()}
               disabled={atPageLimit}
-              className="flex-1 py-3 rounded-2xl font-semibold flex items-center justify-center gap-2 border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+              className="flex-1 py-3 rounded-full font-semibold flex items-center justify-center gap-2 glass-tile bg-[var(--glass-tile)] text-foreground hover:bg-foreground/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
               <Camera className="w-4 h-4" />
               {t('receipt.camera', language)}
             </button>
             <button onClick={() => performScanAll(images)} disabled={images.length === 0}
-              className="flex-[2] py-3 text-primary-foreground rounded-2xl font-semibold flex items-center justify-center gap-2 disabled:opacity-60 transition-all active:scale-[0.98]"
-              style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-hover))' }}>
-              <ScanLine className="w-4 h-4" />
+              className="flex-[2] py-3 bg-[#1C1C1E] text-white rounded-full font-semibold flex items-center justify-center gap-2 disabled:opacity-60 transition-all active:scale-[0.98] shadow-[0_12px_28px_rgba(28,28,30,0.22)]">
+              <ScanLine className="w-4 h-4 text-[#DCF24A]" />
               {images.length > 1
                 ? t('receipt.scanPages', language).replace('{count}', String(images.length))
                 : t('receipt.scanReceipt', language)}
@@ -845,16 +827,20 @@ export function ReceiptScanner() {
       {isScanning && (
         <div className="text-center py-16">
           {images.length > 0 && (
-            <div className="mb-6 relative inline-block">
-              <img src={images[0]} alt="Receipt" className="w-48 h-64 object-cover rounded-xl opacity-60" loading="lazy" />
+            <div className="mb-6 relative inline-block p-3">
+              <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 w-8 h-8 border-t-[3px] border-l-[3px] border-[#DCF24A] rounded-tl-[20px]" />
+              <span aria-hidden="true" className="pointer-events-none absolute top-0 right-0 w-8 h-8 border-t-[3px] border-r-[3px] border-[#DCF24A] rounded-tr-[20px]" />
+              <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 w-8 h-8 border-b-[3px] border-l-[3px] border-[#DCF24A] rounded-bl-[20px]" />
+              <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 w-8 h-8 border-b-[3px] border-r-[3px] border-[#DCF24A] rounded-br-[20px]" />
+              <img src={images[0]} alt="Receipt" className="w-48 h-64 object-cover rounded-[18px] opacity-60" loading="lazy" />
               {images.length > 1 && (
-                <span className="absolute top-2 left-2 px-2 py-0.5 bg-primary/90 text-primary-foreground rounded-lg text-xs font-medium">
+                <span className="absolute top-5 left-5 px-2.5 py-0.5 bg-[#DCF24A] text-[#1C1C1E] rounded-full text-xs font-semibold">
                   {t('receipt.pagesCount', language).replace('{count}', String(images.length))}
                 </span>
               )}
               <div className="absolute inset-0 flex items-center justify-center">
-                <div className="bg-background/80 backdrop-blur-sm rounded-xl px-4 py-3">
-                  <Loader2 className="w-8 h-8 text-primary animate-spin mx-auto mb-2" />
+                <div className="glass-strong rounded-[22px] px-4 py-3">
+                  <Loader2 className="w-8 h-8 text-foreground animate-spin mx-auto mb-2" />
                   <p className="text-xs font-medium text-foreground">
                     {scanPhase === 'resizing' && t('receipt.resizing', language)}
                     {scanPhase === 'uploading' && t('receipt.scanning', language)}
@@ -866,8 +852,10 @@ export function ReceiptScanner() {
           )}
           {images.length === 0 && (
             <>
-              <Loader2 className="w-12 h-12 text-primary animate-spin mx-auto mb-4" />
-              <p className="font-medium text-foreground">{t('receipt.scanning', language)}</p>
+              <div className="w-20 h-20 rounded-full bg-[#1C1C1E] flex items-center justify-center mx-auto mb-4">
+                <Loader2 className="w-9 h-9 text-[#DCF24A] animate-spin" />
+              </div>
+              <p className="font-display text-2xl text-foreground">{t('receipt.scanning', language)}</p>
             </>
           )}
           <p className="text-sm text-muted-foreground mt-2">{t('receipt.processing', language)}</p>
@@ -879,7 +867,7 @@ export function ReceiptScanner() {
                 <div
                   key={step}
                   className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${
-                    i < currentIdx ? 'bg-primary' : i === currentIdx ? 'bg-primary animate-pulse' : 'bg-border'
+                    i < currentIdx ? 'bg-foreground' : i === currentIdx ? 'bg-[#DCF24A] ring-2 ring-foreground/70 animate-pulse' : 'bg-foreground/15'
                   }`}
                 />
               );
@@ -891,10 +879,10 @@ export function ReceiptScanner() {
       {/* ═══════════════════════════ NOT A RECEIPT ═══════════════════════════ */}
       {scanPhase === 'not_receipt' && (
         <div className="text-center py-12">
-          {images.length > 0 && <img src={images[0]} alt="Uploaded" className="w-32 h-40 object-cover rounded-xl mx-auto mb-4 opacity-50" loading="lazy" />}
-          <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto mb-4" />
-          <p className="font-medium text-foreground mb-2">{t('receipt.notReceipt', language)}</p>
-          <button onClick={handleReset} className="mt-4 px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary-hover flex items-center gap-2 mx-auto">
+          {images.length > 0 && <img src={images[0]} alt="Uploaded" className="w-32 h-40 object-cover rounded-[20px] mx-auto mb-4 opacity-50" loading="lazy" />}
+          <AlertTriangle className="w-12 h-12 text-warning mx-auto mb-4" />
+          <p className="font-display text-2xl text-foreground mb-2">{t('receipt.notReceipt', language)}</p>
+          <button onClick={handleReset} className="mt-4 px-6 py-2.5 bg-primary text-primary-foreground rounded-full font-medium hover:opacity-90 flex items-center gap-2 mx-auto">
             <RotateCcw className="w-4 h-4" />
             {t('receipt.retake', language)}
           </button>
@@ -905,16 +893,16 @@ export function ReceiptScanner() {
       {scanPhase === 'error' && (
         <div className="text-center py-12">
           <AlertTriangle className="w-12 h-12 text-destructive mx-auto mb-4" />
-          <p className="font-medium text-foreground mb-2">{t('receipt.error', language)}</p>
+          <p className="font-display text-2xl text-foreground mb-2">{t('receipt.error', language)}</p>
           <p className="text-sm text-muted-foreground mb-4 max-w-xs mx-auto">{errorMessage}</p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
             {images.length > 0 && (
-              <button onClick={handleRetry} className="px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary-hover flex items-center gap-2">
+              <button onClick={handleRetry} className="px-6 py-2.5 bg-primary text-primary-foreground rounded-full font-medium hover:opacity-90 flex items-center gap-2">
                 <RefreshCw className="w-4 h-4" />
                 Retry
               </button>
             )}
-            <button onClick={handleReset} className="px-6 py-2.5 border border-border text-foreground rounded-xl font-medium hover:bg-muted flex items-center gap-2">
+            <button onClick={handleReset} className="px-6 py-2.5 glass-tile bg-[var(--glass-tile)] text-foreground rounded-full font-medium hover:bg-foreground/10 flex items-center gap-2">
               <RotateCcw className="w-4 h-4" />
               {t('receipt.retake', language)}
             </button>
@@ -926,26 +914,26 @@ export function ReceiptScanner() {
       {scanPhase === 'done' && scannedItems.length > 0 && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
           {/* Title */}
-          <h1 className="text-xl font-bold text-foreground">{t('receipt.title', language)}</h1>
+          <h1 className="font-display text-3xl text-foreground">{t('receipt.title', language)}</h1>
 
           {/* Image preview — thumbnail strip of all scanned pages */}
           {images.length > 0 && (
             <div className="relative">
               {images.length === 1 ? (
                 <button type="button" onClick={() => setViewerIndex(0)} aria-label="View receipt full screen" className="block w-full cursor-zoom-in">
-                  <img src={images[0]} alt="Receipt" className="w-full h-40 object-cover rounded-xl" loading="lazy" />
+                  <img src={images[0]} alt="Receipt" className="w-full h-40 object-cover rounded-[24px] border border-[var(--glass-border)]" loading="lazy" />
                 </button>
               ) : (
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {images.map((img, i) => (
                     <button type="button" key={i} onClick={() => setViewerIndex(i)} aria-label={`View page ${i + 1} full screen`} className="relative flex-shrink-0 cursor-zoom-in">
-                      <img src={img} alt={`Page ${i + 1}`} className="w-28 h-40 object-cover rounded-xl" loading="lazy" />
-                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 bg-black/60 text-white rounded text-[10px] font-medium">{i + 1}</span>
+                      <img src={img} alt={`Page ${i + 1}`} className="w-28 h-40 object-cover rounded-[20px] border border-[var(--glass-border)]" loading="lazy" />
+                      <span className="absolute bottom-1.5 left-1.5 min-w-5 h-5 px-1.5 flex items-center justify-center bg-[#DCF24A] text-[#1C1C1E] rounded-full text-[10px] font-bold">{i + 1}</span>
                     </button>
                   ))}
                 </div>
               )}
-              <div className="pointer-events-none absolute bottom-2 left-2 px-2 py-1 bg-primary/90 text-primary-foreground rounded-lg text-xs font-medium flex items-center gap-1">
+              <div className="pointer-events-none absolute bottom-2.5 right-2.5 px-2.5 py-1 bg-[#1C1C1E] text-[#DCF24A] rounded-full text-xs font-semibold flex items-center gap-1">
                 <Sparkles className="w-3 h-3" />
                 {images.length > 1
                   ? t('receipt.mergedFrom', language).replace('{count}', String(images.length))
@@ -955,7 +943,7 @@ export function ReceiptScanner() {
           )}
 
           {/* Store info */}
-          <div className="bg-card rounded-xl p-4 border border-border">
+          <div className="glass rounded-[28px] p-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="receipt-store-name" className="text-xs text-muted-foreground">{t('receipt.store', language)}</label>
@@ -972,16 +960,16 @@ export function ReceiptScanner() {
 
           {/* Purchased badge (scans) / reminder note (re-adding from history) */}
           {reviewSource === 'scan' ? (
-            <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-500/10 rounded-xl border border-green-100 dark:border-green-500/20">
-              <Check className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0" />
-              <span className="text-xs text-green-700 dark:text-green-400 font-medium">
+            <div className="flex items-center gap-2 px-3.5 py-2 bg-highlight text-highlight-foreground rounded-full">
+              <Check className="w-4 h-4 flex-shrink-0" />
+              <span className="text-xs font-medium">
                 {t('receipt.autoPurchased', language)}
               </span>
             </div>
           ) : (
-            <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-500/10 rounded-xl border border-blue-100 dark:border-blue-500/20">
-              <ShoppingBag className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-              <span className="text-xs text-blue-700 dark:text-blue-400 font-medium">
+            <div className="flex items-center gap-2 px-3.5 py-2.5 glass rounded-[20px]">
+              <ShoppingBag className="w-4 h-4 text-foreground flex-shrink-0" />
+              <span className="text-xs text-foreground font-medium">
                 These items will be added to your list to buy again. They won't count as spending until you buy them.
               </span>
             </div>
@@ -990,9 +978,9 @@ export function ReceiptScanner() {
           {/* Duplicate warning */}
           {duplicateCount > 0 && (
             <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}
-              className="flex items-center gap-2 px-3 py-2 bg-amber-50 dark:bg-amber-500/10 rounded-xl border border-amber-200 dark:border-amber-500/20">
-              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
-              <span className="text-xs text-amber-700 dark:text-amber-400 font-medium">
+              className="flex items-center gap-2 px-3.5 py-2 bg-[#F7BE8A]/35 rounded-[20px] border border-[#F7BE8A]/60">
+              <AlertCircle className="w-4 h-4 text-warning flex-shrink-0" />
+              <span className="text-xs text-warning font-medium">
                 {t('receipt.duplicateWarning', language).replace('{count}', String(duplicateCount))}
               </span>
             </motion.div>
@@ -1002,7 +990,7 @@ export function ReceiptScanner() {
           <div>
             <label htmlFor="receipt-target-list" className="block text-sm font-medium text-foreground/80 mb-1">Add to list</label>
             <select id="receipt-target-list" value={selectedListId} onChange={e => setSelectedListId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-border bg-input-background text-foreground focus:bg-card focus:border-primary outline-none">
+              className="w-full px-4 py-2.5 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground focus:border-foreground/40 outline-none">
               {activeLists.map(list => (
                 <option key={list.id} value={list.id}>{list.icon} {list.name}</option>
               ))}
@@ -1014,44 +1002,45 @@ export function ReceiptScanner() {
             <p className="text-sm font-medium text-foreground">
               {t('receipt.itemsFound', language).replace('{count}', String(scannedItems.length))}
             </p>
-            <button onClick={toggleAll} className="text-xs text-primary hover:text-primary-hover font-medium flex items-center gap-1">
+            <button onClick={toggleAll} className="text-xs px-3 py-1.5 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground hover:bg-foreground/10 font-medium flex items-center gap-1">
               {allSelected ? (<><Square className="w-3.5 h-3.5" />{t('receipt.deselectAll', language)}</>) :
                 (<><CheckCheck className="w-3.5 h-3.5" />{t('receipt.selectAll', language)}</>)}
             </button>
           </div>
 
           {/* Items */}
-          <div className="space-y-2">
+          <div className="glass rounded-[28px] p-2 space-y-1.5">
             <AnimatePresence>
               {scannedItems.map((item, i) => (
                 <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 10 }} transition={{ delay: i * 0.03 }}
-                  className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${
+                  className={`flex items-center gap-3 p-2.5 rounded-[22px] border transition-all ${
                     item.selected
-                      ? item.isDuplicate ? 'bg-amber-50/50 dark:bg-amber-500/5 border-amber-200 dark:border-amber-500/20'
-                        : 'bg-card border-border'
-                      : 'bg-muted/50 border-border/50 opacity-50'
+                      ? item.isDuplicate ? 'bg-[#F7BE8A]/20 border-[#F7BE8A]/60'
+                        : 'bg-[var(--glass-tile)] border-[var(--glass-border)]'
+                      : 'bg-transparent border-transparent opacity-50'
                   }`}>
                   <button onClick={() => toggleItem(i)}
                     role="checkbox"
                     aria-checked={item.selected}
                     aria-label={`Include ${item.name || 'item'}`}
-                    className={`w-6 h-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${
-                      item.selected ? 'bg-primary border-primary' : 'border-gray-300 dark:border-gray-600'
+                    className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
+                      item.selected ? 'bg-[#DCF24A] border-[#1C1C1E]' : 'border-foreground/25'
                     }`}>
-                    {item.selected && <Check className="w-4 h-4 text-primary-foreground" />}
+                    {item.selected && <Check className="w-3.5 h-3.5 text-[#1C1C1E]" strokeWidth={3} />}
                   </button>
+                  <GlassTile art={artForItem(item.name)} size={40} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
                       <input value={item.name} onChange={e => updateScannedItem(i, 'name', e.target.value)}
                         placeholder="Item name" aria-label="Item name" className="font-medium text-sm w-full bg-transparent outline-none text-foreground" />
                       {item.isDuplicate && (
-                        <span className="flex-shrink-0 px-1.5 py-0.5 text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 rounded">
+                        <span className="flex-shrink-0 px-2 py-0.5 text-[10px] font-semibold bg-[#F7BE8A] text-[#1C1C1E] rounded-full">
                           {t('receipt.duplicate', language)}
                         </span>
                       )}
                       {item.lowConfidence && (
-                        <span className="flex-shrink-0 px-1.5 py-0.5 text-[10px] font-semibold bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-400 rounded flex items-center gap-0.5">
+                        <span className="flex-shrink-0 px-2 py-0.5 text-[10px] font-semibold bg-[#F2B6C6] text-[#1C1C1E] rounded-full flex items-center gap-0.5">
                           <AlertCircle className="w-2.5 h-2.5" />
                           {t('receipt.review', language)}
                         </span>
@@ -1062,10 +1051,10 @@ export function ReceiptScanner() {
                       <input type="number" value={item.quantity}
                         onChange={e => updateScannedItem(i, 'quantity', parseFloat(e.target.value) || 0)}
                         aria-label={`Quantity of ${item.name || 'item'}`}
-                        className="w-14 text-xs px-2 py-1 rounded-md bg-muted outline-none text-foreground" step="0.1" min="0" />
+                        className="w-14 text-xs px-2.5 py-1 rounded-full bg-foreground/[0.06] outline-none text-foreground" step="0.1" min="0" />
                       <select value={item.unit} onChange={e => updateScannedItem(i, 'unit', e.target.value)}
                         aria-label={`Unit of ${item.name || 'item'}`}
-                        className="text-xs px-2 py-1 rounded-md bg-muted outline-none text-foreground">
+                        className="text-xs px-2.5 py-1 rounded-full bg-foreground/[0.06] outline-none text-foreground">
                         <option value="pieces">pieces</option>
                         <option value="kg">kg</option>
                         <option value="g">g</option>
@@ -1085,7 +1074,7 @@ export function ReceiptScanner() {
                           onChange={e => updateScannedItem(i, 'price', parseFloat(e.target.value) || 0)}
                           aria-label={`Total price of ${item.name || 'item'}`}
                           title="Line total for the whole quantity"
-                          className="w-16 text-sm font-medium text-right px-1 py-1 rounded-md bg-muted outline-none text-foreground"
+                          className="w-16 text-sm font-medium text-right px-2 py-1 rounded-full bg-foreground/[0.06] outline-none text-foreground"
                           step="0.01" min="0" />
                       </div>
                     </div>
@@ -1100,13 +1089,13 @@ export function ReceiptScanner() {
 
           {/* Auto-matched to active lists */}
           {matchedItems.length > 0 && (
-            <div className="mt-4 rounded-xl bg-green-500/10 border border-green-500/20 p-4">
-              <p className="text-sm font-medium text-green-700 dark:text-green-400 mb-2">
+            <div className="mt-4 rounded-[28px] glass p-4">
+              <p className="text-sm font-medium text-success mb-2">
                 ✓ {matchedItems.length} item{matchedItems.length > 1 ? 's' : ''} found on your list
               </p>
               {matchedItems.map((m, idx) => (
                 <div key={m?.itemId ?? idx} className="flex items-center gap-2 text-sm text-foreground/80 py-1">
-                  <span className="text-green-600 dark:text-green-400">✓</span>
+                  <span className="text-success">✓</span>
                   <span>{m?.itemName}</span>
                   <span className="text-muted-foreground">→ {m?.listName}</span>
                   <span className="ml-auto text-xs text-muted-foreground/70">{Math.round((Number(m?.confidence) || 0) * 100)}% match</span>
@@ -1118,14 +1107,14 @@ export function ReceiptScanner() {
 
           {/* Add manual */}
           <button onClick={addManualItem}
-            className="w-full py-2.5 border-2 border-dashed border-border rounded-xl text-sm text-muted-foreground hover:text-foreground hover:border-primary/50 flex items-center justify-center gap-2 transition-colors">
+            className="w-full py-2.5 border-2 border-dashed border-foreground/20 rounded-full text-sm text-muted-foreground hover:text-foreground hover:border-foreground/40 flex items-center justify-center gap-2 transition-colors">
             <Plus className="w-4 h-4" />
             {t('receipt.addManual', language)}
           </button>
 
           {/* Breakdown: subtotal / tax / receipt total */}
           {(receiptSubtotal != null || receiptTax != null || receiptTotal != null) && (
-            <div className="bg-card rounded-xl border border-border p-4 space-y-1.5">
+            <div className="glass rounded-[28px] p-4 space-y-1.5">
               {receiptSubtotal != null && (
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">{t('receipt.subtotal', language)}</span>
@@ -1139,7 +1128,7 @@ export function ReceiptScanner() {
                 </div>
               )}
               {receiptTotal != null && (
-                <div className="flex items-center justify-between text-sm font-semibold border-t border-border/60 pt-1.5">
+                <div className="flex items-center justify-between text-sm font-semibold border-t border-[var(--glass-border)] pt-1.5">
                   <span className="text-foreground">{t('receipt.receiptTotal', language)}</span>
                   <span className="text-foreground">{fmtMoney(receiptTotal)}</span>
                 </div>
@@ -1152,11 +1141,11 @@ export function ReceiptScanner() {
             const amount = receiptTotal ?? selectedTotal;
             const pct = (amount / monthlyBudget) * 100;
             const over = amount > monthlyBudget;
-            const tone = over ? 'text-red-600 dark:text-red-400 bg-red-500/10'
-              : pct >= 80 ? 'text-amber-600 dark:text-amber-400 bg-amber-500/10'
-              : 'text-green-600 dark:text-green-400 bg-green-500/10';
+            const tone = over ? 'text-destructive bg-destructive/10'
+              : pct >= 80 ? 'text-warning bg-[#F7BE8A]/30'
+              : 'text-highlight-foreground bg-highlight';
             return (
-              <div className={`flex items-center gap-2 px-3 py-2.5 rounded-xl ${tone}`}>
+              <div className={`flex items-center gap-2 px-3.5 py-2.5 rounded-[20px] ${tone}`}>
                 <Wallet className="w-4 h-4 flex-shrink-0" />
                 <span className="text-xs font-medium">
                   {t('receipt.budgetImpact', language)
@@ -1169,17 +1158,17 @@ export function ReceiptScanner() {
           })()}
 
           {/* Total + confirm */}
-          <div className="bg-primary/10 dark:bg-primary/10 rounded-xl p-4">
+          <div className="glass-strong rounded-[28px] p-4 shadow-[var(--glass-shadow)]">
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-sm text-muted-foreground">{t('receipt.itemsTotal', language)} ({selectedCount})</span>
-                <p className="text-xl font-bold text-foreground">{fmtMoney(selectedTotal)}</p>
+                <p className="font-display text-3xl text-foreground">{fmtMoney(selectedTotal)}</p>
                 {receiptTotal != null && Math.abs(receiptTotal - selectedTotal) > 1 && (
-                  <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">{t('receipt.totalMismatch', language)}</p>
+                  <p className="text-xs text-warning mt-0.5">{t('receipt.totalMismatch', language)}</p>
                 )}
               </div>
               <button onClick={handleAddItems} disabled={adding || selectedCount === 0}
-                className="px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary-hover disabled:opacity-60 flex items-center gap-2">
+                className="px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-full hover:opacity-90 disabled:opacity-60 flex items-center gap-2">
                 {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                 {t('receipt.confirm', language)}
               </button>

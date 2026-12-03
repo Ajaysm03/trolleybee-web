@@ -177,7 +177,7 @@ export function BudgetReportExport({
     <>
       <button
         onClick={() => setShowModal(true)}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors"
+        className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-highlight text-highlight-foreground text-xs font-semibold hover:brightness-95 transition-all"
       >
         <Share2 className="w-3.5 h-3.5" />
         {t('budget.export_report', language)}
@@ -189,25 +189,25 @@ export function BudgetReportExport({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
             onClick={() => setShowModal(false)}
           >
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-card rounded-2xl shadow-2xl border border-border max-w-md w-full max-h-[85dvh] overflow-y-auto"
+              className="glass-strong rounded-[28px] shadow-2xl max-w-md w-full max-h-[85dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-center justify-between p-4 border-b border-border sticky top-0 bg-card z-10 rounded-t-2xl">
-                <h3 className="font-bold text-foreground">
+              <div className="flex items-center justify-between p-4 border-b border-[var(--glass-border)] sticky top-0 bg-[var(--glass-solid)] z-10 rounded-t-[28px]">
+                <h3 className="font-display text-xl text-foreground">
                   {t('budget.export_report', language)}
                 </h3>
                 <button
                   onClick={() => setShowModal(false)}
                   aria-label="Close"
-                  className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+                  className="p-1.5 rounded-full hover:bg-foreground/10 transition-colors"
                 >
                   <X className="w-5 h-5 text-muted-foreground" />
                 </button>
@@ -217,25 +217,25 @@ export function BudgetReportExport({
               <div className="p-4">
                 <div
                   ref={reportRef}
-                  className="bg-white rounded-xl overflow-hidden"
+                  className="bg-white rounded-[20px] overflow-hidden"
                   style={lightThemeVars}
                 >
                   {/* Report Header */}
                   <div
                     className="px-6 pt-6 pb-4"
                     style={{
-                      background: 'linear-gradient(135deg, #f59e0b 0%, #f97316 100%)',
-                      color: 'white',
+                      background: '#1C1C1E',
+                      color: '#ffffff',
                     }}
                   >
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
                         <span className="text-2xl">🐝</span>
-                        <span className="text-lg font-bold">TrolleyBee</span>
+                        <span className="text-lg font-bold" style={{ color: '#DCF24A' }}>TrolleyBee</span>
                       </div>
                       <span className="text-xs opacity-80">{dateStr}</span>
                     </div>
-                    <h2 className="text-xl font-bold">{t('budget.report_title', language)}</h2>
+                    <h2 className="font-display text-2xl">{t('budget.report_title', language)}</h2>
                     <p className="text-sm opacity-90">{familyName}</p>
                   </div>
 
@@ -249,19 +249,19 @@ export function BudgetReportExport({
                         style={{
                           fontSize: '14px',
                           fontWeight: 700,
-                          color: overallPercentage > 100 ? '#ef4444' : overallPercentage > 80 ? '#f59e0b' : '#22c55e',
+                          color: overallPercentage > 100 ? '#ef4444' : overallPercentage > 80 ? '#B45A00' : '#3F7D1E',
                         }}
                       >
                         {overallPercentage}%
                       </span>
                     </div>
-                    <div style={{ height: '10px', background: '#f1f5f9', borderRadius: '8px', overflow: 'hidden' }}>
+                    <div style={{ height: '10px', background: '#EFEAE6', borderRadius: '999px', overflow: 'hidden' }}>
                       <div
                         style={{
                           width: `${Math.min(overallPercentage, 100)}%`,
                           height: '100%',
-                          borderRadius: '8px',
-                          background: overallPercentage > 100 ? '#ef4444' : overallPercentage > 80 ? '#f59e0b' : '#22c55e',
+                          borderRadius: '999px',
+                          background: overallPercentage > 100 ? '#ef4444' : overallPercentage > 80 ? '#B45A00' : '#DCF24A',
                         }}
                       />
                     </div>
@@ -272,19 +272,19 @@ export function BudgetReportExport({
 
                     {/* Stats */}
                     <div className="grid grid-cols-3 gap-3 mt-4">
-                      <div className="text-center p-3 rounded-lg" style={{ background: '#f8fafc' }}>
+                      <div className="text-center p-3 rounded-2xl" style={{ background: '#F6F1EE' }}>
                         <p style={{ fontSize: '11px', color: '#999' }}>{t('analytics.spent', language)}</p>
                         <p style={{ fontSize: '14px', fontWeight: 700, color: isOverall ? '#ef4444' : '#111' }}>{fmt(totalSpent)}</p>
                       </div>
-                      <div className="text-center p-3 rounded-lg" style={{ background: '#f8fafc' }}>
+                      <div className="text-center p-3 rounded-2xl" style={{ background: '#F6F1EE' }}>
                         <p style={{ fontSize: '11px', color: '#999' }}>{isOverall ? 'Over budget' : t('analytics.remaining', language)}</p>
-                        <p style={{ fontSize: '14px', fontWeight: 700, color: isOverall ? '#ef4444' : '#22c55e' }}>
+                        <p style={{ fontSize: '14px', fontWeight: 700, color: isOverall ? '#ef4444' : '#3F7D1E' }}>
                           {isOverall ? `Over by ${fmt(totalSpent - totalBudget)}` : fmt(totalBudget - totalSpent)}
                         </p>
                       </div>
-                      <div className="text-center p-3 rounded-lg" style={{ background: '#f8fafc' }}>
+                      <div className="text-center p-3 rounded-2xl" style={{ background: '#F6F1EE' }}>
                         <p style={{ fontSize: '11px', color: '#999' }}>{t('analytics.savings', language)}</p>
-                        <p style={{ fontSize: '14px', fontWeight: 700, color: '#22c55e' }}>{fmt(totalSavings)}</p>
+                        <p style={{ fontSize: '14px', fontWeight: 700, color: '#3F7D1E' }}>{fmt(totalSavings)}</p>
                       </div>
                     </div>
 
@@ -329,19 +329,19 @@ export function BudgetReportExport({
                                   style={{
                                     fontSize: '11px',
                                     fontWeight: 700,
-                                    color: list.isOver ? '#ef4444' : list.percentage >= 80 ? '#f59e0b' : '#22c55e',
+                                    color: list.isOver ? '#ef4444' : list.percentage >= 80 ? '#B45A00' : '#3F7D1E',
                                   }}
                                 >
                                   {list.percentage}%
                                 </span>
                               </div>
-                              <div style={{ height: '6px', background: '#f1f5f9', borderRadius: '4px', overflow: 'hidden' }}>
+                              <div style={{ height: '6px', background: '#EFEAE6', borderRadius: '4px', overflow: 'hidden' }}>
                                 <div
                                   style={{
                                     width: `${Math.min(list.percentage, 100)}%`,
                                     height: '100%',
                                     borderRadius: '4px',
-                                    background: list.isOver ? '#ef4444' : list.percentage >= 80 ? '#f59e0b' : '#22c55e',
+                                    background: list.isOver ? '#ef4444' : list.percentage >= 80 ? '#B45A00' : '#DCF24A',
                                   }}
                                 />
                               </div>
@@ -367,11 +367,11 @@ export function BudgetReportExport({
               </div>
 
               {/* Action Buttons */}
-              <div className="p-4 border-t border-border flex gap-3">
+              <div className="p-4 border-t border-[var(--glass-border)] flex gap-3">
                 <button
                   onClick={handleDownload}
                   disabled={generating}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary-hover disabled:opacity-60 transition-all"
+                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 disabled:opacity-60 transition-all"
                 >
                   {generating ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -383,7 +383,7 @@ export function BudgetReportExport({
                 <button
                   onClick={handleShare}
                   disabled={generating && !preparedBlob}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-muted text-foreground font-semibold text-sm hover:bg-muted/80 disabled:opacity-60 transition-all"
+                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground font-semibold text-sm hover:bg-foreground/10 disabled:opacity-60 transition-all"
                 >
                   <Share2 className="w-4 h-4" />
                   {t('budget.share_report', language)}

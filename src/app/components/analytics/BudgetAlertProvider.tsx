@@ -310,16 +310,14 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
             onClick={() => setShowPanel(true)}
             aria-label={`${t('budget.budget_alerts', language)} (${alerts.length})`}
             // Stacked above the AI button (bottom-[6.5rem], 48–56px tall) so they never overlap
-            className="fixed bottom-[calc(10.5rem+env(safe-area-inset-bottom))] xl:bottom-24 right-4 z-40 w-12 h-12 rounded-full shadow-lg flex items-center justify-center"
-            style={{
-              background: criticalCount > 0
-                ? 'linear-gradient(135deg, #ef4444, #dc2626)'
-                : 'linear-gradient(135deg, #f59e0b, #d97706)',
-            }}
+            className="fixed bottom-[calc(10.5rem+env(safe-area-inset-bottom))] xl:bottom-24 right-4 z-40 w-12 h-12 rounded-full shadow-lg flex items-center justify-center border border-white/10"
+            style={{ background: '#1C1C1E' }}
           >
-            <BellRing className="w-5 h-5 text-white" />
-            <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-white text-[10px] font-bold flex items-center justify-center"
-              style={{ color: criticalCount > 0 ? '#ef4444' : '#f59e0b' }}
+            <BellRing className="w-5 h-5 text-[#DCF24A]" />
+            <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ring-2 ring-background"
+              style={criticalCount > 0
+                ? { background: 'var(--destructive)', color: '#ffffff' }
+                : { background: '#F7BE8A', color: '#1C1C1E' }}
             >
               {alerts.length}
             </span>
@@ -334,7 +332,7 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm"
             onClick={() => setShowPanel(false)}
           >
             <motion.div
@@ -342,17 +340,17 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-card rounded-t-2xl shadow-2xl border border-border w-full max-w-lg max-h-[70dvh] overflow-hidden"
+              className="glass-strong rounded-t-[28px] shadow-2xl w-full max-w-lg max-h-[70dvh] overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Panel header */}
-              <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+              <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--glass-border)]">
                 <div className="flex items-center gap-2">
                   <Bell className="w-5 h-5 text-foreground" />
-                  <h3 className="font-bold text-foreground">
+                  <h3 className="font-display text-xl text-foreground">
                     {t('budget.budget_alerts', language)}
                   </h3>
-                  <span className="text-xs font-semibold bg-red-500/10 text-red-500 px-2 py-0.5 rounded-full">
+                  <span className="text-xs font-semibold bg-destructive/10 text-destructive px-2 py-0.5 rounded-full">
                     {alerts.length}
                   </span>
                 </div>
@@ -368,7 +366,7 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
                   <button
                     onClick={() => setShowPanel(false)}
                     aria-label="Close budget alerts"
-                    className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+                    className="p-1.5 rounded-full hover:bg-foreground/10 transition-colors"
                   >
                     <X className="w-5 h-5 text-muted-foreground" />
                   </button>
@@ -384,20 +382,20 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 20 }}
-                    className={`rounded-xl p-4 border ${
+                    className={`rounded-[22px] p-4 border ${
                       alert.severity === 'critical'
-                        ? 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/20'
-                        : 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20'
+                        ? 'bg-destructive/10 border-destructive/25'
+                        : 'bg-[#F7BE8A]/25 border-[#F7BE8A]/50'
                     }`}
                   >
                     <div className="flex items-start gap-3">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
                         alert.severity === 'critical'
-                          ? 'bg-red-100 dark:bg-red-500/20'
-                          : 'bg-amber-100 dark:bg-amber-500/20'
+                          ? 'bg-destructive/15'
+                          : 'bg-[#F7BE8A]/60'
                       }`}>
                         <AlertTriangle className={`w-4 h-4 ${
-                          alert.severity === 'critical' ? 'text-red-500' : 'text-amber-500'
+                          alert.severity === 'critical' ? 'text-destructive' : 'text-warning'
                         }`} />
                       </div>
                       <div className="flex-1 min-w-0">
@@ -405,8 +403,8 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
                           {alert.listIcon && <span className="text-sm">{alert.listIcon}</span>}
                           <h4 className={`text-sm font-semibold ${
                             alert.severity === 'critical'
-                              ? 'text-red-700 dark:text-red-400'
-                              : 'text-amber-700 dark:text-amber-400'
+                              ? 'text-destructive'
+                              : 'text-warning'
                           }`}>
                             {alert.type === 'list_over_budget' && t('budget.alert_over', language)}
                             {alert.type === 'list_near_budget' && t('budget.alert_near', language)}
@@ -416,8 +414,8 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
                         </div>
                         <p className={`text-xs ${
                           alert.severity === 'critical'
-                            ? 'text-red-600 dark:text-red-300'
-                            : 'text-amber-600 dark:text-amber-300'
+                            ? 'text-destructive/90'
+                            : 'text-warning/90'
                         }`}>
                           {alert.listName
                             ? `${alert.listName}: ${fmt(alert.spent)} / ${fmt(alert.budget)} (${alert.percentage}%)`
@@ -429,7 +427,7 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
                         <div className="mt-2 h-1.5 bg-white/60 dark:bg-white/10 rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
-                              alert.severity === 'critical' ? 'bg-red-500' : 'bg-amber-500'
+                              alert.severity === 'critical' ? 'bg-destructive' : 'bg-warning'
                             }`}
                             style={{ width: `${Math.min(alert.percentage, 100)}%` }}
                           />
@@ -438,7 +436,7 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
                       <button
                         onClick={() => handleDismiss(alert.id)}
                         aria-label="Dismiss alert"
-                        className="p-1 rounded-md hover:bg-white/60 dark:hover:bg-white/10 transition-colors flex-shrink-0"
+                        className="p-1 rounded-full hover:bg-white/60 dark:hover:bg-white/10 transition-colors flex-shrink-0"
                       >
                         <X className="w-3.5 h-3.5 text-muted-foreground" />
                       </button>
@@ -448,10 +446,10 @@ export function BudgetAlertProvider({ children }: { children: React.ReactNode })
               </div>
 
               {/* Footer */}
-              <div className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 border-t border-border">
+              <div className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 border-t border-[var(--glass-border)]">
                 <button
                   onClick={handleViewAnalytics}
-                  className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary-hover transition-colors"
+                  className="w-full py-3 rounded-full bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all"
                 >
                   <TrendingUp className="w-4 h-4" />
                   {t('budget.view_details', language)}

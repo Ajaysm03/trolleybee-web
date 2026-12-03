@@ -35,14 +35,14 @@ export function NutritionBadge({ canonicalName }: NutritionBadgeProps) {
       {/* Tooltip */}
       {showTooltip && (
         <span
-          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 text-[10px] font-medium text-white rounded-lg whitespace-nowrap z-50 pointer-events-none"
-          style={{ backgroundColor: color }}
+          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1 inline-flex items-center gap-1.5 text-[10px] font-medium text-white bg-[#1C1C1E] rounded-full whitespace-nowrap z-50 pointer-events-none shadow-lg"
         >
+          <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ backgroundColor: color }} />
           {label}
           {/* Tooltip arrow */}
           <span
             className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent"
-            style={{ borderTopColor: color }}
+            style={{ borderTopColor: '#1C1C1E' }}
           />
         </span>
       )}

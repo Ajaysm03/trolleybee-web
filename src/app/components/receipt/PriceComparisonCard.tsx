@@ -79,44 +79,44 @@ export function PriceComparisonCard({
   const visibleItems = expanded ? comparisons : comparisons.slice(0, 5);
 
   return (
-    <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-5">
+    <div className="glass rounded-[28px] p-5">
       <div className="flex items-center gap-2 mb-4">
-        <TrendingDown className="w-5 h-5 text-green-400" />
-        <h3 className="font-semibold text-white">Price Comparison</h3>
-        <span className="ml-auto text-xs text-white/50">
+        <TrendingDown className="w-5 h-5 text-success" />
+        <h3 className="font-display text-xl text-foreground">Price Comparison</h3>
+        <span className="ml-auto text-xs text-muted-foreground">
           {comparisons.length} items across stores
         </span>
       </div>
 
       <div className="space-y-3">
         {visibleItems.map((item) => (
-          <div key={item.itemName} className="bg-white/5 rounded-xl p-3">
+          <div key={item.itemName} className="glass-tile bg-[var(--glass-tile)] rounded-[20px] p-3">
             <div className="flex items-start justify-between mb-2">
-              <span className="text-sm font-medium text-white">{item.itemName}</span>
-              <span className="text-xs text-green-400 font-medium">
+              <span className="text-sm font-medium text-foreground">{item.itemName}</span>
+              <span className="text-[11px] font-semibold bg-highlight text-highlight-foreground px-2 py-0.5 rounded-full">
                 Save {currencySymbol}{item.savings.toFixed(0)}
               </span>
             </div>
             <div className="space-y-1">
               {item.stores.map((store, i) => (
                 <div key={store.storeName} className="flex items-center gap-2">
-                  <Store className="w-3 h-3 text-white/40 shrink-0" />
-                  <span className="text-xs text-white/70 flex-1 truncate">
+                  <Store className="w-3 h-3 text-muted-foreground shrink-0" />
+                  <span className="text-xs text-muted-foreground flex-1 truncate">
                     {store.storeName}
                   </span>
                   <span
                     className={`text-xs font-medium ${
                       i === 0
-                        ? 'text-green-400'
+                        ? 'text-success'
                         : i === item.stores.length - 1
-                        ? 'text-red-400'
-                        : 'text-white/70'
+                        ? 'text-destructive'
+                        : 'text-muted-foreground'
                     }`}
                   >
                     {currencySymbol}{store.price.toFixed(2)}
                   </span>
                   {i === 0 && (
-                    <span className="text-[10px] bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded-full">
+                    <span className="text-[10px] font-semibold bg-highlight text-highlight-foreground px-1.5 py-0.5 rounded-full">
                       Best
                     </span>
                   )}
@@ -130,7 +130,7 @@ export function PriceComparisonCard({
       {comparisons.length > 5 && (
         <button
           onClick={() => setExpanded(!expanded)}
-          className="mt-3 w-full flex items-center justify-center gap-1 text-xs text-white/50 hover:text-white/80 transition-colors"
+          className="mt-3 w-full flex items-center justify-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
           {expanded ? (
             <>

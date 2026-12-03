@@ -4,7 +4,7 @@ import {
   ArrowUpDown, UserCircle2, ChevronDown, SortAsc, Clock, AArrowDown, Users, GripVertical,
   Share2, Copy, Printer, ShoppingCart
 } from 'lucide-react';
-import { CATEGORY_ICONS, CATEGORY_LABELS } from '../../lib/types';
+import { CATEGORY_LABELS } from '../../lib/types';
 import type { ItemCategory } from '../../lib/types';
 import { useData } from '../../lib/DataContext';
 import { useAuth } from '../../lib/AuthContext';
@@ -16,6 +16,7 @@ import { ManageListMembers } from './ManageListMembers';
 import { BudgetTracker } from './BudgetTracker';
 import { RecurringSuggestions } from './RecurringSuggestions';
 import { CompletionCelebration } from './CompletionCelebration';
+import { GlassArt, GlassTile, CATEGORY_ART, artForListIcon } from '../glass/GlassArt';
 import type { GroceryItem, GroceryList, SupportedLanguage } from '../../lib/types';
 import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'motion/react';
@@ -116,7 +117,7 @@ function DraggableItem({ item, index, language, moveItem, onDragEnd, isDragMode 
   return (
     <div
       ref={ref}
-      className={`relative ${isDragging ? 'opacity-30 scale-95' : ''} ${isOver ? 'border-t-2 border-primary' : ''} transition-all`}
+      className={`relative ${isDragging ? 'opacity-30 scale-95' : ''} ${isOver ? 'border-t-2 border-highlight' : ''} transition-all`}
     >
       {isDragMode && (
         <div
@@ -124,7 +125,7 @@ function DraggableItem({ item, index, language, moveItem, onDragEnd, isDragMode 
           className="absolute left-0 top-0 bottom-0 z-10 flex items-center pl-1 cursor-grab active:cursor-grabbing touch-none"
           style={{ width: 32 }}
         >
-          <div aria-label={t('lists.drag_to_reorder', language)} className="w-7 h-10 flex items-center justify-center rounded-lg bg-muted/80 hover:bg-muted">
+          <div aria-label={t('lists.drag_to_reorder', language)} className="w-7 h-10 flex items-center justify-center rounded-full glass-tile bg-[var(--glass-tile)] hover:opacity-80">
             <GripVertical className="w-4 h-4 text-muted-foreground" />
           </div>
         </div>
@@ -439,20 +440,20 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
 
   return (
     <DndProvider backend={TouchBackend} options={{ enableMouseEvents: true, delayTouchStart: 150 }}>
-      <div className="flex flex-col h-full bg-background">
+      <div className="flex flex-col h-full">
         {/* Header */}
-        <div className="bg-card border-b border-border px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-4 shadow-sm">
+        <div className="px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3">
           <div className="flex items-center justify-between gap-2">
             {/* min-w-0 lets a long list name shrink instead of pushing the buttons off-screen */}
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-              <button onClick={onBack} aria-label={t('common.back', language)} className="p-2.5 -ml-2.5 flex-shrink-0 rounded-xl hover:bg-muted active:bg-muted/80 transition-colors">
+              <button onClick={onBack} aria-label={t('common.back', language)} className="glass size-11 flex-shrink-0 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition-all">
                 <ArrowLeft className="w-5 h-5 text-foreground" />
               </button>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xl flex-shrink-0">{list.icon}</span>
+                  <GlassTile art={artForListIcon(list.icon)} size={40} />
                   {/* At most two lines on phones; the full name is in the tooltip */}
-                  <h2 className="text-base sm:text-lg font-bold text-foreground leading-snug line-clamp-2 break-words" title={list.name}>{list.name}</h2>
+                  <h2 className="font-display text-2xl sm:text-[28px] text-foreground leading-tight line-clamp-2 break-words" title={list.name}>{list.name}</h2>
                 </div>
               </div>
             </div>
@@ -467,10 +468,10 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                     return next;
                   });
                 }}
-                className={`p-2.5 rounded-xl transition-colors ${
+                className={`size-11 flex items-center justify-center rounded-full transition-colors ${
                   shopMode
-                    ? 'bg-primary/15 dark:bg-primary/20 text-primary ring-1 ring-primary/30'
-                    : 'hover:bg-muted text-foreground'
+                    ? 'bg-highlight text-highlight-foreground shadow-sm'
+                    : 'glass text-foreground hover:opacity-90'
                 }`}
                 aria-label={shopMode ? t('shop.exit', language) : t('shop.mode', language)}
                 title={shopMode ? t('shop.exit', language) : t('shop.mode', language)}
@@ -482,7 +483,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
               <div className="relative">
                 <button
                   onClick={() => { setShowShareMenu(!showShareMenu); setShowListMenu(false); }}
-                  className="p-2.5 rounded-xl hover:bg-muted text-foreground"
+                  className="glass size-11 flex items-center justify-center rounded-full text-foreground hover:opacity-90"
                   aria-label={t('lists.share', language)}
                   aria-expanded={showShareMenu}
                   aria-haspopup="menu"
@@ -492,7 +493,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                 {showShareMenu && (
                   <>
                     <div className="fixed inset-0 z-10" onClick={() => setShowShareMenu(false)} />
-                    <div className="absolute right-0 top-10 bg-card rounded-xl shadow-lg border border-border py-1 z-20 min-w-[160px]">
+                    <div className="absolute right-0 top-12 glass-strong rounded-2xl shadow-xl py-1.5 z-20 min-w-[160px]">
                       <button
                         onClick={handleShareCopyText}
                         className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
@@ -521,7 +522,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
               <div className="relative">
               <button
                 onClick={() => { setShowListMenu(!showListMenu); setShowShareMenu(false); }}
-                className="p-2.5 rounded-xl hover:bg-muted text-foreground"
+                className="glass size-11 flex items-center justify-center rounded-full text-foreground hover:opacity-90"
                 aria-label={t('lists.more_options', language)}
                 aria-expanded={showListMenu}
                 aria-haspopup="menu"
@@ -532,7 +533,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
               {showListMenu && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setShowListMenu(false)} />
-                  <div className="absolute right-0 top-10 bg-card rounded-xl shadow-lg border border-border py-1 z-20 min-w-[180px]">
+                  <div className="absolute right-0 top-12 glass-strong rounded-2xl shadow-xl py-1.5 z-20 min-w-[180px]">
                     <button
                       onClick={() => { setShowMembersSheet(true); setShowListMenu(false); }}
                       className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
@@ -552,7 +553,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                     </button>
                     <button
                       onClick={handleDelete}
-                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
+                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-destructive hover:bg-destructive/10"
                     >
                       <Trash2 className="w-4 h-4" /> {t('lists.delete', language)}
                     </button>
@@ -565,22 +566,22 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
           </div>
 
           {/* Dynamic progress section */}
-          <div className="mt-3">
-            <div className="flex items-center justify-between mb-1.5">
+          <div className="mt-3 glass rounded-3xl p-4">
+            <div className="flex items-center justify-between mb-2">
               <span className="text-sm text-muted-foreground font-medium">
                 {t('lists.progress', language)
                   .replace('{purchased}', String(purchasedCount))
                   .replace('{total}', String(totalItems))}
               </span>
               {estimatedTotal !== null && !list.budget && (
-                <span className="text-sm font-semibold text-green-600 dark:text-green-400">
+                <span className="text-sm font-semibold text-success">
                   {t('lists.estimated_total', language).replace('{amount}', formatCurrency(estimatedTotal, currency))}
                 </span>
               )}
             </div>
             <div className="h-2.5 bg-muted rounded-full overflow-hidden">
               <motion.div
-                className="h-full bg-primary rounded-full"
+                className="h-full bg-highlight rounded-full"
                 initial={{ width: 0 }}
                 animate={{ width: `${progress}%` }}
                 transition={{ duration: 0.6, ease: 'easeOut' }}
@@ -597,10 +598,10 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-3 flex items-center gap-2 px-3 py-1.5 bg-primary/10 dark:bg-primary/10 rounded-lg"
+              className="mt-3 flex items-center gap-2 px-4 py-2 bg-highlight rounded-full"
             >
-              <ShoppingCart className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-              <span className="text-xs text-primary font-medium">
+              <ShoppingCart className="w-3.5 h-3.5 text-highlight-foreground flex-shrink-0" />
+              <span className="text-xs text-highlight-foreground font-medium">
                 {t('shop.hint', language)}
               </span>
             </motion.div>
@@ -613,10 +614,10 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
             <div className="relative">
               <button
                 onClick={() => { setShowSortMenu(!showSortMenu); setShowFilterMenu(false); }}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium transition-colors ${
                   isDragMode
-                    ? 'bg-primary/15 dark:bg-primary/20 text-primary ring-1 ring-primary/30'
-                    : 'bg-muted/50 hover:bg-muted text-muted-foreground'
+                    ? 'bg-highlight text-highlight-foreground'
+                    : 'glass text-foreground/80 hover:text-foreground'
                 }`}
               >
                 {isDragMode ? <GripVertical className="w-3.5 h-3.5" /> : <ArrowUpDown className="w-3.5 h-3.5" />}
@@ -632,7 +633,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                       initial={{ opacity: 0, y: -4 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -4 }}
-                      className="absolute left-0 top-9 bg-card rounded-xl shadow-xl border border-border py-1 z-20 min-w-[170px]"
+                      className="absolute left-0 top-10 glass-strong rounded-2xl shadow-xl py-1.5 z-20 min-w-[170px]"
                     >
                       {(['recent', 'az', 'purchased_last', 'custom'] as SortMode[]).map(mode => (
                         <button
@@ -640,7 +641,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                           onClick={() => { setSortMode(mode); setShowSortMenu(false); }}
                           className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors ${
                             sortMode === mode
-                              ? 'text-primary bg-primary/10 font-medium'
+                              ? 'text-highlight-foreground bg-highlight font-medium'
                               : 'text-foreground hover:bg-muted/50'
                           }`}
                         >
@@ -665,10 +666,10 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
               <div className="relative">
                 <button
                   onClick={() => { setShowFilterMenu(!showFilterMenu); setShowSortMenu(false); }}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium transition-colors ${
                     filterPerson
-                      ? 'bg-primary/15 dark:bg-primary/20 text-primary hover:bg-primary/25 dark:hover:bg-primary/30'
-                      : 'bg-muted/50 hover:bg-muted text-muted-foreground'
+                      ? 'bg-highlight text-highlight-foreground'
+                      : 'glass text-foreground/80 hover:text-foreground'
                   }`}
                 >
                   <UserCircle2 className="w-3.5 h-3.5" />
@@ -684,12 +685,12 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
-                        className="absolute left-0 top-9 bg-card rounded-xl shadow-xl border border-border py-1 z-20 min-w-[150px]"
+                        className="absolute left-0 top-10 glass-strong rounded-2xl shadow-xl py-1.5 z-20 min-w-[150px]"
                       >
                         <button
                           onClick={() => { setFilterPerson(null); setShowFilterMenu(false); }}
                           className={`w-full flex items-center gap-2 px-3 py-2 text-sm ${
-                            !filterPerson ? 'text-primary bg-primary/10 font-medium' : 'text-foreground hover:bg-muted/50'
+                            !filterPerson ? 'text-highlight-foreground bg-highlight font-medium' : 'text-foreground hover:bg-muted/50'
                           }`}
                         >
                           {t('lists.everyone', language)}
@@ -699,10 +700,10 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                             key={c.id}
                             onClick={() => { setFilterPerson(c.id); setShowFilterMenu(false); }}
                             className={`w-full flex items-center gap-2 px-3 py-2 text-sm ${
-                              filterPerson === c.id ? 'text-primary bg-primary/10 font-medium' : 'text-foreground hover:bg-muted/50'
+                              filterPerson === c.id ? 'text-highlight-foreground bg-highlight font-medium' : 'text-foreground hover:bg-muted/50'
                             }`}
                           >
-                            <div className="w-5 h-5 rounded-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-[10px] text-primary-foreground font-bold">
+                            <div className="w-5 h-5 rounded-full bg-[#1C1C1E] flex items-center justify-center text-[10px] text-[#DCF24A] font-bold">
                               {c.name.charAt(0).toUpperCase()}
                             </div>
                             {c.name}
@@ -721,7 +722,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
             {filterPerson && (
               <button
                 onClick={() => setFilterPerson(null)}
-                className="text-xs text-primary hover:text-primary-hover font-medium"
+                className="text-xs text-foreground underline underline-offset-2 hover:opacity-80 font-medium"
               >
                 {t('lists.clear_filter', language)}
               </button>
@@ -735,10 +736,10 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-2 flex items-center gap-2 px-3 py-1.5 bg-primary/10 dark:bg-primary/10 rounded-lg"
+              className="mt-2 flex items-center gap-2 px-4 py-2 bg-highlight rounded-full"
             >
-              <GripVertical className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-              <span className="text-xs text-primary font-medium">
+              <GripVertical className="w-3.5 h-3.5 text-highlight-foreground flex-shrink-0" />
+              <span className="text-xs text-highlight-foreground font-medium">
                 {t('lists.custom_hint', language)}
               </span>
             </motion.div>
@@ -752,9 +753,9 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
 
           {totalItems === 0 ? (
             <div className="text-center py-16 text-muted-foreground">
-              <div className="text-5xl mb-4">🛒</div>
-              <p className="text-lg font-medium">{t('lists.no_items', language)}</p>
-              <p className="text-sm">{t('lists.no_items_hint', language)}</p>
+              <div className="flex justify-center mb-4"><GlassTile art="trolley" size={88} /></div>
+              <p className="font-display text-2xl text-foreground">{t('lists.no_items', language)}</p>
+              <p className="text-sm mt-1">{t('lists.no_items_hint', language)}</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -764,11 +765,11 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                 shopAisles.map(({ category, items: aisleItems }) => (
                   <div key={category} className="space-y-2">
                     <div className="flex items-center gap-2 pt-3 pb-1">
-                      <span className="text-base">{CATEGORY_ICONS[category]}</span>
+                      <GlassArt art={CATEGORY_ART[category]} size={22} />
                       <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                         {CATEGORY_LABELS[category]}
                       </span>
-                      <span className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">
+                      <span className="text-[11px] text-highlight-foreground bg-highlight px-2 py-0.5 rounded-full font-semibold">
                         {aisleItems.length}
                       </span>
                       <div className="h-px flex-1 bg-border" />
@@ -830,7 +831,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
         </div>
 
         {/* Bottom bar: Quick Add + Voice */}
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-3xl bg-card/95 backdrop-blur-sm border-t border-border p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-2px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_-2px_12px_rgba(0,0,0,0.2)]">
+        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-3xl glass-strong rounded-t-[28px] !border-b-0 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(120,70,80,0.10)] dark:shadow-[0_-10px_30px_rgba(0,0,0,0.35)]">
           <div className="flex items-end gap-3 max-w-lg mx-auto">
             <div className="flex-1">
               <QuickAddBar

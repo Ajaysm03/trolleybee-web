@@ -41,50 +41,48 @@ const STAT_CARDS = [
     key: 'monthlyTotal',
     labelKey: 'receipt.statsMonthlySpend',
     Icon: Wallet,
-    iconColor: 'text-emerald-500 dark:text-emerald-400',
-    bgLight: 'from-emerald-50 to-green-50/60',
-    bgDark: 'dark:from-emerald-950/40 dark:to-green-950/30',
-    borderLight: 'border-emerald-100',
-    borderDark: 'dark:border-emerald-800/30',
+    // Hero tile: lime with ink text
+    cardClass: 'bg-highlight text-highlight-foreground border border-[var(--glass-border)] shadow-[var(--glass-shadow)]',
+    iconClass: 'bg-[#1C1C1E] text-[#DCF24A]',
+    labelClass: 'text-[#1C1C1E]/70',
+    valueClass: 'text-[#1C1C1E]',
     isCurrency: true,
   },
   {
     key: 'receiptCount',
     labelKey: 'receipt.statsReceipts',
     Icon: Receipt,
-    iconColor: 'text-sky-500 dark:text-sky-400',
-    bgLight: 'from-sky-50 to-blue-50/60',
-    bgDark: 'dark:from-sky-950/40 dark:to-blue-950/30',
-    borderLight: 'border-sky-100',
-    borderDark: 'dark:border-sky-800/30',
+    cardClass: 'glass',
+    iconClass: 'glass-tile bg-[var(--glass-tile)] text-foreground',
+    labelClass: 'text-muted-foreground',
+    valueClass: 'text-foreground',
     isCurrency: false,
   },
   {
     key: 'avgPerTrip',
     labelKey: 'receipt.statsAvgTrip',
     Icon: TrendingUp,
-    iconColor: 'text-violet-500 dark:text-violet-400',
-    bgLight: 'from-violet-50 to-purple-50/60',
-    bgDark: 'dark:from-violet-950/40 dark:to-purple-950/30',
-    borderLight: 'border-violet-100',
-    borderDark: 'dark:border-violet-800/30',
+    cardClass: 'glass',
+    iconClass: 'glass-tile bg-[var(--glass-tile)] text-foreground',
+    labelClass: 'text-muted-foreground',
+    valueClass: 'text-foreground',
     isCurrency: true,
   },
   {
     key: 'totalItems',
     labelKey: 'receipt.statsItems',
     Icon: Package,
-    iconColor: 'text-orange-500 dark:text-orange-400',
-    bgLight: 'from-orange-50 to-amber-50/60',
-    bgDark: 'dark:from-orange-950/40 dark:to-amber-950/30',
-    borderLight: 'border-orange-100',
-    borderDark: 'dark:border-orange-800/30',
+    cardClass: 'glass',
+    iconClass: 'glass-tile bg-[var(--glass-tile)] text-foreground',
+    labelClass: 'text-muted-foreground',
+    valueClass: 'text-foreground',
     isCurrency: false,
   },
 ] as const;
 
 // Store letter-to-color mapping (deterministic)
-const STORE_COLORS = ['#4A90D9', '#E87040', '#A070D0', '#44B48A', '#D0704A'];
+// Orchard Glass accents: lime, apricot, blush, sage, butter
+const STORE_COLORS = ['#DCF24A', '#F7BE8A', '#F2B6C6', '#CFE2B0', '#F8D27A'];
 function getStoreColor(name: string): string {
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
@@ -141,26 +139,26 @@ export function ReceiptStats({ receipts }: ReceiptStatsProps) {
     <div className="mb-6">
       {/* Section header */}
       <div className="flex items-center gap-2 mb-3">
-        <TrendingUp className="w-4 h-4 text-primary" />
-        <h2 className="text-sm font-semibold text-foreground">{t('receipt.statsTitle', language)}</h2>
+        <TrendingUp className="w-4 h-4 text-foreground" />
+        <h2 className="font-display text-xl text-foreground">{t('receipt.statsTitle', language)}</h2>
       </div>
 
       {/* 2×2 Premium stat cards */}
       <div className="grid grid-cols-2 gap-2.5 mb-3">
-        {STAT_CARDS.map(({ key, labelKey, Icon, iconColor, bgLight, bgDark, borderLight, borderDark, isCurrency }) => (
+        {STAT_CARDS.map(({ key, labelKey, Icon, cardClass, iconClass, labelClass, valueClass, isCurrency }) => (
           <div
             key={key}
-            className={`bg-gradient-to-br ${bgLight} ${bgDark} rounded-2xl border ${borderLight} ${borderDark} p-3.5`}
+            className={`${cardClass} rounded-[28px] p-4`}
           >
             <div
-              className={`w-8 h-8 rounded-xl flex items-center justify-center mb-2.5 ${iconColor} bg-white/60 dark:bg-black/20`}
+              className={`w-9 h-9 rounded-full flex items-center justify-center mb-2.5 ${iconClass}`}
             >
               <Icon className="w-4 h-4" />
             </div>
-            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium leading-tight mb-1">
+            <p className={`text-[10px] uppercase tracking-wider font-medium leading-tight mb-1 ${labelClass}`}>
               {t(labelKey, language)}
             </p>
-            <p className="text-xl font-bold text-foreground leading-tight">
+            <p className={`font-display text-2xl leading-tight ${valueClass}`}>
               {isCurrency ? formatCurrency(values[key]) : values[key]}
             </p>
           </div>
@@ -169,30 +167,30 @@ export function ReceiptStats({ receipts }: ReceiptStatsProps) {
 
       {/* Top stores — premium ranked card */}
       {stats.topStores.length > 0 && (
-        <div className="bg-card rounded-2xl border border-border overflow-hidden">
-          <div className="flex items-center gap-1.5 px-4 pt-3 pb-2 border-b border-border/50">
-            <Store className="w-3.5 h-3.5 text-primary" />
+        <div className="glass rounded-[28px] overflow-hidden">
+          <div className="flex items-center gap-1.5 px-4 pt-3.5 pb-2 border-b border-[var(--glass-border)]">
+            <Store className="w-3.5 h-3.5 text-foreground" />
             <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
               {t('receipt.statsTopStores', language)}
             </p>
           </div>
-          <div className="divide-y divide-border/50">
+          <div className="divide-y divide-[var(--glass-border)]">
             {stats.topStores.map((store, i) => (
               <div key={store.name} className="flex items-center gap-3 px-4 py-3">
                 {/* Rank badge */}
                 <span
-                  className="w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center flex-shrink-0 text-white"
-                  style={{ background: i === 0 ? '#F59E0B' : i === 1 ? '#94A3B8' : '#92694A' }}
+                  className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center flex-shrink-0 ${
+                    i === 0 ? 'bg-[#DCF24A] text-[#1C1C1E]' : 'bg-foreground text-background'
+                  }`}
                 >
                   {i + 1}
                 </span>
                 {/* Store avatar */}
                 <div
-                  className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-extrabold flex-shrink-0"
+                  className="glass-tile w-9 h-9 rounded-full flex items-center justify-center font-display text-base flex-shrink-0"
                   style={{
-                    background: store.color + '22',
-                    border: `1.5px solid ${store.color}55`,
-                    color: store.color,
+                    background: `radial-gradient(circle at 50% 74%, ${store.color}, transparent 80%), var(--glass-tile)`,
+                    color: 'var(--foreground)',
                   }}
                 >
                   {store.name.charAt(0).toUpperCase()}
@@ -205,10 +203,7 @@ export function ReceiptStats({ receipts }: ReceiptStatsProps) {
                   </p>
                 </div>
                 {/* Total */}
-                <span
-                  className="text-sm font-bold flex-shrink-0"
-                  style={{ color: i === 0 ? 'var(--primary)' : undefined }}
-                >
+                <span className="font-display text-base text-foreground flex-shrink-0">
                   {formatCurrency(store.total)}
                 </span>
               </div>
