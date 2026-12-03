@@ -451,9 +451,9 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
               </button>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0">
-                  <GlassTile art={artForListIcon(list.icon)} size={40} />
-                  {/* At most two lines on phones; the full name is in the tooltip */}
-                  <h2 className="font-display text-2xl sm:text-[28px] text-foreground leading-tight line-clamp-2 break-words" title={list.name}>{list.name}</h2>
+                  <GlassTile art={artForListIcon(list.icon)} size={40} className="hidden sm:inline-flex" />
+                  {/* One line; long names end in an ellipsis and the full name is in the tooltip */}
+                  <h2 className="font-display text-[22px] sm:text-[28px] text-foreground leading-tight truncate" title={list.name}>{list.name}</h2>
                 </div>
               </div>
             </div>
