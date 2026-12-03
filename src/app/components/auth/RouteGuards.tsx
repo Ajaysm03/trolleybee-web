@@ -7,19 +7,48 @@ import type { ThemePreference } from '../../lib/ThemeContext';
 import { FamilySetup } from '../family/FamilySetup';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { GlassArt } from '../glass/GlassArt';
+import { GlassBasket } from '../glass/GlassBasket';
+import { GlassField } from '../glass/GlassField';
+import { t } from '../../lib/i18n';
 
-/** Shared full-screen loading spinner */
-function LoadingScreen() {
+/**
+ * Orchard Glass splash (GlassSplash design): basket hero, wordmark, tagline and
+ * a small spinner pill at the bottom. Shown while the session is checked.
+ */
+export function SplashScreen() {
   return (
-    <div className="h-dvh flex flex-col items-center justify-center" role="status" aria-live="polite">
-      <div className="glass-tile w-24 h-24 rounded-[28px] bg-[var(--glass-tile)] backdrop-blur-xl flex items-center justify-center mb-5 animate-pulse">
-        <GlassArt art="trolley" size={64} label="TrolleyBee" />
+    <div className="relative overflow-hidden h-dvh" role="status" aria-live="polite">
+      <GlassField />
+      <div className="relative z-10 h-full flex flex-col items-center">
+        <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-center pb-24">
+          <div className="flex justify-center w-full">
+            <GlassBasket scale={1} className="[@media(max-height:700px)]:hidden" />
+            <GlassBasket scale={0.7} className="hidden [@media(max-height:700px)]:block" />
+          </div>
+          <div className="mt-10 h-16 flex items-center justify-center gap-2 glass-rise" style={{ animationDelay: '1500ms' }}>
+            <GlassArt art="trolley" size={38} />
+            <span className="wordmark text-[36px] leading-none text-foreground">trolleybee</span>
+          </div>
+          <p className="px-6 text-center text-[15px] text-muted-foreground glass-rise" style={{ animationDelay: '1650ms' }}>
+            Your family’s lists, kept together.
+          </p>
+        </div>
+        <div className="absolute left-0 right-0 bottom-[72px] flex flex-col items-center gap-3">
+          <div className="glass-tile w-11 h-11 rounded-full bg-[var(--glass-tile)] backdrop-blur-xl flex items-center justify-center">
+            <span aria-hidden="true" className="w-[22px] h-[22px] rounded-full border-[3px] border-foreground/15 border-t-foreground animate-spin" />
+          </div>
+          <p className="h-7 px-3 rounded-full bg-[var(--glass-tile)] backdrop-blur-xl flex items-center text-[13px] font-medium text-foreground/80">
+            {t('common.loading')}
+          </p>
+        </div>
       </div>
-      <h1 className="wordmark text-[34px] leading-none text-foreground mb-2">trolleybee</h1>
-      <div className="mt-4 w-6 h-6 rounded-full border-[2.5px] border-foreground/15 border-t-foreground animate-spin" aria-hidden="true" />
-      <span className="sr-only">Loading…</span>
     </div>
   );
+}
+
+/** Shared full-screen loading screen */
+function LoadingScreen() {
+  return <SplashScreen />;
 }
 
 /**

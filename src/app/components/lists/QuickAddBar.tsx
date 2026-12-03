@@ -14,6 +14,8 @@ interface QuickAddBarProps {
   placeholder?: string;
   allItems?: GroceryItem[];
   onItemAdded?: () => void;
+  /** Extra button(s) shown inside the pill before the Add button (e.g. the voice mic). */
+  trailing?: React.ReactNode;
 }
 
 export function QuickAddBar({
@@ -22,6 +24,7 @@ export function QuickAddBar({
   placeholder,
   allItems = [],
   onItemAdded,
+  trailing,
 }: QuickAddBarProps) {
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
@@ -142,32 +145,35 @@ export function QuickAddBar({
         visible={showSuggestions && text.length >= 1}
       />
 
-      <form onSubmit={handleSubmit} className="flex items-center gap-2">
-        <div className="flex-1 relative">
-          <input
-            ref={inputRef}
-            type="text"
-            value={text}
-            onChange={handleInputChange}
-            onFocus={() => text.length >= 1 && setShowSuggestions(true)}
-            placeholder={placeholder ?? t('items.quick_add_placeholder', language)}
-            aria-label={t('items.quick_add_label', language)}
-            aria-busy={loading}
-            className="glass w-full pl-5 pr-4 h-12 rounded-full text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-highlight outline-none transition-all text-sm"
-            enterKeyHint="done"
-            data-quick-add
-          />
-        </div>
+      {/* One glass pill: input · mic · add (design: 56px tall) */}
+      <form
+        onSubmit={handleSubmit}
+        className="glass h-14 pl-[18px] pr-1.5 rounded-full flex items-center gap-1.5 shadow-none focus-within:ring-2 focus-within:ring-highlight transition-shadow"
+      >
+        <input
+          ref={inputRef}
+          type="text"
+          value={text}
+          onChange={handleInputChange}
+          onFocus={() => text.length >= 1 && setShowSuggestions(true)}
+          placeholder={placeholder ?? t('items.quick_add_placeholder', language)}
+          aria-label={t('items.quick_add_label', language)}
+          aria-busy={loading}
+          className="flex-1 min-w-0 h-10 bg-transparent border-0 p-0 text-base text-foreground placeholder:text-muted-foreground outline-none"
+          enterKeyHint="done"
+          data-quick-add
+        />
+        {trailing}
         <button
           type="submit"
           disabled={!text.trim() || loading}
           aria-label={t('items.add_submit', language)}
-          className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-full bg-[#1C1C1E] text-[#DCF24A] hover:opacity-90 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_8px_20px_rgba(28,28,30,0.25)] dark:ring-1 dark:ring-white/10 active:scale-95"
+          className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-full bg-[#1C1C1E] text-[#DCF24A] hover:opacity-90 transition-all disabled:opacity-40 disabled:cursor-not-allowed dark:ring-1 dark:ring-white/10 active:scale-95"
         >
           {loading ? (
-            <Loader2 className="w-5 h-5 animate-spin" />
+            <Loader2 className="w-[18px] h-[18px] animate-spin" />
           ) : (
-            <Plus className="w-5 h-5" strokeWidth={2.5} />
+            <Plus className="w-[18px] h-[18px]" strokeWidth={2.4} />
           )}
         </button>
       </form>

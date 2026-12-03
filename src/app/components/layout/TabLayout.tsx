@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import React from 'react';
-import { Home, BarChart2, ScanLine, Sparkles, Settings, Bell } from 'lucide-react';
+import { List, ChartLine, ScanLine, Sparkles, Activity } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { GlassArt } from '../glass/GlassArt';
 import { useAuth } from '../../lib/AuthContext';
@@ -19,11 +19,11 @@ type TabConfig = {
 };
 
 const TAB_CONFIG: TabConfig[] = [
-  { id: 'lists',     path: '/lists',     Icon: Home      },
-  { id: 'analytics', path: '/analytics', Icon: BarChart2 },
+  { id: 'lists',     path: '/lists',     Icon: List      },
+  { id: 'analytics', path: '/analytics', Icon: ChartLine },
   { id: 'receipt',   path: '/receipt',   Icon: ScanLine, center: true },
   { id: 'ai',        path: '/ai',        Icon: Sparkles  },
-  { id: 'activity',  path: '/activity',  Icon: Bell      },
+  { id: 'activity',  path: '/activity',  Icon: Activity  },
   // Settings is opened from the profile button in the header (more room in the bottom bar).
 ];
 
@@ -59,42 +59,35 @@ export function TabLayout() {
       <DesktopSideNav />
 
       {/* ── Right-side column: header + content + mobile nav ── */}
-      <div className="flex flex-col flex-1 xl:ml-60 min-w-0">
+      <div className="flex flex-col flex-1 xl:ml-[300px] min-w-0">
       {/* ── Global app header ── */}
-      <header className="flex-shrink-0 px-4 py-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] flex items-center justify-between sticky top-0 z-40 bg-[var(--glass)] backdrop-blur-2xl border-b border-[var(--glass-border)] xl:bg-transparent xl:backdrop-blur-none xl:border-transparent">
+      <header className="flex-shrink-0 pl-5 pr-4 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] flex items-center justify-between z-40 xl:px-8 xl:pt-6">
         <div className="flex items-center gap-1.5 xl:hidden">
-          <GlassArt art="trolley" size={28} />
+          <GlassArt art="trolley" size={26} />
           <span className="wordmark text-[22px] leading-none text-foreground select-none">trolleybee</span>
         </div>
         {/* On desktop, header left side is empty (logo is in sidebar) */}
         <div className="hidden xl:block" />
-        {/* Profile button: avatar with a gear badge — opens Settings */}
+        {/* Profile button: round glass avatar — opens Settings */}
         <button
           onClick={() => navigate('/settings')}
           aria-label={tabLabels.settings}
           aria-current={activeTab === 'settings' ? 'page' : undefined}
           title={tabLabels.settings}
-          className="relative flex-shrink-0 p-1.5 -m-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="relative flex-shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span
-            className={`block w-8 h-8 rounded-full overflow-hidden ring-2 transition-colors ${
-              activeTab === 'settings' ? 'ring-highlight' : 'ring-[var(--glass-border)]'
+            className={`glass flex size-11 items-center justify-center rounded-full overflow-hidden shadow-none transition-shadow ${
+              activeTab === 'settings' ? 'ring-[3px] ring-highlight' : ''
             }`}
           >
             {user?.avatar ? (
               <img src={user.avatar} alt="" className="w-full h-full object-cover" />
             ) : (
-              <span className="w-full h-full bg-[#F8D9C4] flex items-center justify-center text-[#1C1C1E] font-display text-sm">
+              <span className="text-[15px] font-semibold text-foreground">
                 {user?.name?.charAt(0)?.toUpperCase() || 'U'}
               </span>
             )}
-          </span>
-          {/* Gear badge on the bottom-right corner */}
-          <span
-            aria-hidden="true"
-            className="absolute bottom-0 right-0 w-[18px] h-[18px] rounded-full glass-strong flex items-center justify-center shadow-sm"
-          >
-            <Settings className="w-3 h-3 text-foreground" strokeWidth={2.25} />
           </span>
         </button>
       </header>
@@ -109,10 +102,10 @@ export function TabLayout() {
       <div
         // z-40: dialogs and bottom sheets (z-50) must cover the nav bar
         className="fixed left-1/2 -translate-x-1/2 z-40 xl:hidden"
-        style={{ width: 'min(calc(100% - 32px), 420px)', bottom: 'calc(16px + env(safe-area-inset-bottom))' }}
+        style={{ width: 'min(calc(100% - 32px), 420px)', bottom: 'calc(24px + env(safe-area-inset-bottom))' }}
       >
         <div
-          className="flex items-center justify-between px-2 py-2 rounded-full"
+          className="flex h-[68px] items-center justify-between px-2 rounded-full"
           style={{
             background: 'var(--nav-glass-bg)',
             backdropFilter: 'blur(24px) saturate(1.4)',
@@ -132,10 +125,10 @@ export function TabLayout() {
                   onClick={() => navigate(path)}
                   className="flex-none flex items-center justify-center rounded-full transition-transform duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   style={{
-                    width: 58,
-                    height: 58,
-                    background: '#1C1C1E',
-                    color: '#DCF24A',
+                    width: 60,
+                    height: 60,
+                    background: 'var(--scan-bg)',
+                    color: 'var(--scan-fg)',
                     boxShadow: isActive
                       ? '0 0 0 3px rgba(220,242,74,0.9), 0 10px 24px rgba(28,28,30,0.28)'
                       : '0 10px 24px rgba(28,28,30,0.28)',
@@ -156,8 +149,8 @@ export function TabLayout() {
                 onClick={() => navigate(path)}
                 className="flex-none flex items-center justify-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 style={{
-                  width: 50,
-                  height: 50,
+                  width: 52,
+                  height: 52,
                   background: isActive ? '#DCF24A' : 'transparent',
                   color: isActive ? '#1C1C1E' : 'var(--muted-foreground)',
                 }}

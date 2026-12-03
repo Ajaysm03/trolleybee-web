@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, X, Send } from 'lucide-react';
+import { useLocation } from 'react-router';
+import { X, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { apiFetch, ApiError } from '../../lib/api';
 
@@ -13,14 +14,43 @@ const INITIAL_MESSAGE: Message = {
   content: "Hi! I'm your TrolleyBee shopping coach. Ask me anything — budgeting, meal planning, or what to buy this week.",
 };
 
+/** Quick prompts shown before the first question (they only fill the message box). */
+const SUGGESTIONS = ['Am I over budget?', 'Cheaper swaps'];
+
+/** The four-point sparkle from the design (lucide's Sparkles is close but busier). */
+function SparkleIcon({ size = 18, twinkle = false }: { size?: number; twinkle?: boolean }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      style={twinkle ? { animation: 'os-twinkle 3.2s ease-in-out infinite' } : undefined}
+    >
+      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+      {twinkle && <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />}
+    </svg>
+  );
+}
+
 export function ShoppingCoach() {
   const { user } = useAuth();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // As in the design, the coach is opened from the wide "Ask the coach" pill on
+  // the Assistant page only; other tabs keep their content uncovered.
+  const extended = location.pathname.startsWith('/ai');
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
@@ -29,11 +59,13 @@ export function ShoppingCoach() {
     }
   }, [messages, loading]);
 
-  // Focus input when opened
+  // Focus input when opened; Escape closes the sheet
   useEffect(() => {
-    if (open) {
-      setTimeout(() => inputRef.current?.focus(), 100);
-    }
+    if (!open) return;
+    const timer = setTimeout(() => inputRef.current?.focus(), 100);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => { clearTimeout(timer); window.removeEventListener('keydown', onKey); };
   }, [open]);
 
   const handleSend = async () => {
@@ -73,86 +105,109 @@ export function ShoppingCoach() {
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleSend();
   };
+
+  const pickSuggestion = (text: string) => {
+    setInput(text);
+    inputRef.current?.focus();
+  };
+
+  const showSuggestions = messages.length === 1 && !loading;
 
   return (
     <>
-      {/* Floating button — dark circle with a lime sparkle */}
-      {!open && (
+      {/* Trigger — dark pill with a lime sparkle circle, above the floating nav */}
+      {!open && extended && (
         <button
+          type="button"
           onClick={() => setOpen(true)}
           aria-label="Open AI Shopping Coach"
-          // z-40 so dialogs and bottom sheets (z-50) cover it; sits above the floating nav bar on mobile
-          className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-40 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center bg-[#1C1C1E] border border-white/10 transition-all hover:scale-105 active:scale-95 xl:bottom-6"
-          style={{ boxShadow: '0 12px 30px rgba(28,28,30,0.30)' }}
+          // z-40 so dialogs and bottom sheets (z-50) cover it
+          className={`fixed right-5 z-40 h-[52px] rounded-full bg-[#1C1C1E] text-white flex items-center gap-2 text-[15px] font-medium transition-transform hover:scale-[1.03] active:scale-95 bottom-[calc(7.25rem+env(safe-area-inset-bottom))] xl:bottom-6 dark:ring-1 dark:ring-white/10 ${
+            extended ? 'pl-2 pr-5' : 'w-[52px] justify-center'
+          }`}
+          style={{ boxShadow: '0 14px 30px rgba(28,28,30,0.28)' }}
         >
-          <Sparkles className="w-6 h-6 text-[#DCF24A]" />
+          <span className="w-9 h-9 rounded-full bg-[#DCF24A] text-[#1C1C1E] flex items-center justify-center shrink-0">
+            <SparkleIcon size={18} />
+          </span>
+          {extended && <span aria-hidden="true">Ask the coach</span>}
         </button>
       )}
 
-      {/* Chat panel — strong frosted glass bubble */}
+      {/* Bottom sheet */}
       {open && (
-        <div
-          // Fits small phones: never wider than the screen minus margins, never taller than the space above the nav bar.
-          className="glass-strong fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-3 sm:right-4 z-50 flex flex-col rounded-[28px] overflow-hidden xl:bottom-6"
-          style={{
-            width: 'min(380px, calc(100vw - 24px))',
-            height: 'min(520px, calc(100dvh - 9rem - env(safe-area-inset-bottom)))',
-            boxShadow: 'var(--glass-shadow)',
-          }}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 flex-shrink-0 border-b border-[var(--glass-border)]">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[#1C1C1E]">
-                <Sparkles className="w-4 h-4 text-[#DCF24A]" />
-              </div>
-              <span className="font-display text-base text-foreground">AI Shopping Coach</span>
-            </div>
-            <button
-              onClick={() => setOpen(false)}
-              aria-label="Close AI Shopping Coach"
-              className="w-8 h-8 rounded-full flex items-center justify-center glass-tile bg-[var(--glass-tile)] text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Messages */}
+        <div className="fixed inset-0 z-50">
+          {/* Dim backdrop — tap to close */}
           <div
-            ref={scrollRef}
-            className="flex-1 overflow-y-auto px-3 py-3 space-y-2"
-            style={{ scrollBehavior: 'smooth' }}
+            aria-hidden="true"
+            className="absolute inset-0 bg-[rgba(60,40,48,0.16)] dark:bg-black/40"
+            onClick={() => setOpen(false)}
+          />
+
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-label="AI Shopping Coach"
+            onSubmit={handleSubmit}
+            className="absolute left-0 right-0 bottom-0 top-16 m-0 flex flex-col rounded-t-[36px] border border-[var(--glass-border)] sm:left-auto sm:right-4 sm:bottom-4 sm:top-auto sm:w-[420px] sm:h-[min(680px,calc(100dvh-2rem))] sm:rounded-[36px]"
+            style={{
+              background: 'var(--glass-strong)',
+              backdropFilter: 'blur(40px) saturate(1.3)',
+              WebkitBackdropFilter: 'blur(40px) saturate(1.3)',
+              boxShadow: '0 -20px 60px rgba(120,70,80,0.14)',
+              animation: 'gb-settle 500ms cubic-bezier(.2,.8,.2,1) both',
+            }}
           >
-            {messages.map((msg, i) => (
-              <div
-                key={i}
-                className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+            {/* Drag handle */}
+            <div aria-hidden="true" className="self-center w-11 h-[5px] mt-2.5 rounded-full bg-foreground/20" />
+
+            {/* Header */}
+            <header className="pt-3 pb-3 pl-5 pr-4 flex items-center gap-3">
+              <span aria-hidden="true" className="shrink-0 w-12 h-12 rounded-[18px] bg-[#DCF24A] text-[#1C1C1E] flex items-center justify-center">
+                <SparkleIcon size={24} twinkle />
+              </span>
+              <span className="flex-1 min-w-0 font-display text-[22px] text-foreground">Shopping coach</span>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close AI Shopping Coach"
+                className="shrink-0 w-11 h-11 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground flex items-center justify-center transition-colors hover:bg-[var(--glass-strong)]"
               >
+                <X className="w-[18px] h-[18px]" strokeWidth={2.2} />
+              </button>
+            </header>
+
+            {/* Messages */}
+            <div
+              ref={scrollRef}
+              role="log"
+              aria-live="polite"
+              className="flex-1 min-h-0 overflow-y-auto px-4 py-2 flex flex-col gap-2.5"
+              style={{ scrollBehavior: 'smooth' }}
+            >
+              {messages.map((msg, i) => (
                 <div
-                  className={`max-w-[85%] px-3.5 py-2 rounded-[20px] text-sm leading-relaxed ${
+                  key={i}
+                  className={
                     msg.role === 'user'
-                      ? 'bg-primary text-primary-foreground rounded-br-md'
-                      : 'glass-tile bg-[var(--glass-tile)] text-foreground rounded-bl-md'
-                  }`}
+                      ? 'glass-rise self-end max-w-[78%] px-4 py-3 rounded-[22px_22px_6px_22px] bg-[#1C1C1E] text-white text-[15px] leading-[1.4] whitespace-pre-wrap break-words dark:ring-1 dark:ring-white/10'
+                      : 'glass-rise self-start max-w-[88%] px-4 py-3.5 rounded-[22px_22px_22px_6px] bg-[var(--glass-strong)] border border-[var(--glass-border)] text-foreground text-[15px] leading-[1.45] whitespace-pre-wrap break-words shadow-[0_8px_20px_rgba(120,70,80,0.08)]'
+                  }
                 >
                   {msg.content}
                 </div>
-              </div>
-            ))}
+              ))}
 
-            {/* Typing indicator */}
-            {loading && (
-              <div className="flex justify-start">
-                <div className="px-3.5 py-2.5 rounded-[20px] rounded-bl-md glass-tile bg-[var(--glass-tile)]">
-                  <div className="flex items-center gap-1">
+              {/* Typing indicator */}
+              {loading && (
+                <div className="self-start px-4 py-3.5 rounded-[22px_22px_22px_6px] bg-[var(--glass-strong)] border border-[var(--glass-border)]">
+                  <div className="flex items-center gap-1" aria-label="Coach is typing">
                     {[0, 1, 2].map(i => (
-                      <div
+                      <span
                         key={i}
                         className="w-1.5 h-1.5 rounded-full bg-foreground/40 animate-bounce"
                         style={{ animationDelay: `${i * 0.15}s` }}
@@ -160,32 +215,52 @@ export function ShoppingCoach() {
                     ))}
                   </div>
                 </div>
+              )}
+            </div>
+
+            {/* Suggestion chips */}
+            {showSuggestions && (
+              <div className="px-4 pt-2 flex gap-2 flex-wrap">
+                {SUGGESTIONS.map((label) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => pickSuggestion(label)}
+                    className="h-11 px-4 rounded-full glass-tile bg-[var(--glass-strong)] text-sm font-medium text-foreground transition-colors hover:bg-[var(--glass-tile)]"
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             )}
-          </div>
 
-          {/* Input */}
-          <div className="flex items-center gap-2 px-3 py-3 flex-shrink-0 border-t border-[var(--glass-border)]">
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Ask your shopping coach..."
-              aria-label="Message to your shopping coach"
-              disabled={loading}
-              className="flex-1 h-10 px-4 rounded-full text-sm text-foreground placeholder:text-muted-foreground outline-none disabled:opacity-60 glass-tile bg-[var(--glass-tile)] focus-visible:ring-2 focus-visible:ring-ring/40"
-            />
-            <button
-              onClick={handleSend}
-              disabled={!input.trim() || loading}
-              className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 bg-[#DCF24A] text-[#1C1C1E] transition-all hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-              aria-label="Send message"
-            >
-              <Send className="w-4 h-4" />
-            </button>
-          </div>
+            {/* Input */}
+            <div className="px-4 pt-2.5 pb-[max(2.125rem,calc(env(safe-area-inset-bottom)+1rem))] sm:pb-5 flex flex-col gap-1">
+              <label htmlFor="coach-in" className="section-label pl-1.5">Message</label>
+              <div className="h-14 pl-[18px] pr-1.5 rounded-full bg-[var(--glass-strong)] border border-[var(--glass-border)] flex items-center gap-2 shadow-[0_10px_24px_rgba(120,70,80,0.1)] focus-within:ring-2 focus-within:ring-ring/40">
+                <input
+                  id="coach-in"
+                  ref={inputRef}
+                  type="text"
+                  value={input}
+                  onChange={e => setInput(e.target.value)}
+                  placeholder="Ask your shopping coach..."
+                  aria-label="Message to your shopping coach"
+                  disabled={loading}
+                  autoComplete="off"
+                  className="flex-1 min-w-0 h-11 bg-transparent border-0 text-[15px] text-foreground placeholder:text-muted-foreground outline-none disabled:opacity-60"
+                />
+                <button
+                  type="submit"
+                  disabled={!input.trim() || loading}
+                  aria-label="Send message"
+                  className="shrink-0 w-11 h-11 rounded-full bg-[#1C1C1E] text-[#DCF24A] flex items-center justify-center transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed dark:ring-1 dark:ring-white/10"
+                >
+                  <ArrowRight className="w-[18px] h-[18px]" strokeWidth={2.2} />
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
     </>

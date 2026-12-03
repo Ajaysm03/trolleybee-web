@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Globe, Users, Copy, Check, LogOut, ChevronRight, ChevronDown, Sun, Moon, Monitor, Palette, UserMinus, Shield, AlertTriangle, Volume2, VolumeX, DollarSign, Home, Loader2 } from 'lucide-react';
+import { Users, Copy, Check, LogOut, ChevronRight, ChevronLeft, ChevronDown, Sun, Moon, Monitor, UserMinus, Shield, AlertTriangle, Loader2 } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import { useAuth } from '../../lib/AuthContext';
 import { useData } from '../../lib/DataContext';
 import { useTheme } from '../../lib/ThemeContext';
@@ -11,7 +12,8 @@ import { t, LANGUAGE_NAMES } from '../../lib/i18n';
 import type { SupportedLanguage, User } from '../../lib/types';
 import { toast } from 'sonner';
 import { ProfileEditSheet } from './ProfileEditSheet';
-import { InviteQRButton } from './InviteQRCode';
+import { InviteSheet } from './InviteQRCode';
+import { GlassArt } from '../glass/GlassArt';
 import { FamilyBudgetGoal } from './FamilyBudgetGoal';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -44,7 +46,8 @@ export function SettingsPage() {
 
   const [copiedCode, setCopiedCode] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [showTheme, setShowTheme] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const navigate = useNavigate();
   const [showLanguage, setShowLanguage] = useState(false);
   const [showCurrency, setShowCurrency] = useState(false);
   const [showFamily, setShowFamily] = useState(false);
@@ -243,14 +246,68 @@ export function SettingsPage() {
     </div>
   );
 
+  const currencyOpt = CURRENCY_OPTIONS.find((c) => c.code === currency);
+  const rowLine = 'border-b border-foreground/[0.07] dark:border-white/10';
+
+  // One tappable preference row: label left, value + chevron right (expands below)
+  const prefRow = ({
+    label, value, open, onToggle, last = false,
+  }: { label: string; value: React.ReactNode; open: boolean; onToggle: () => void; last?: boolean }) => (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className={`w-full min-h-[58px] py-2 flex items-center justify-between gap-3 text-left text-foreground ${last && !open ? '' : rowLine}`}
+    >
+      <span className="text-base">{label}</span>
+      <span className="flex items-center gap-1.5 text-[15px] text-muted-foreground min-w-0">
+        <span className="truncate">{value}</span>
+        <ChevronRight className={`w-4 h-4 shrink-0 transition-transform duration-200 ${open ? 'rotate-90' : ''}`} strokeWidth={2} aria-hidden="true" />
+      </span>
+    </button>
+  );
+
+  const expand = (content: React.ReactNode, last = false) => (
+    <motion.div
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: 'auto', opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      transition={{ duration: 0.2 }}
+      className={`overflow-hidden ${last ? '' : rowLine}`}
+    >
+      <div className="py-3">{content}</div>
+    </motion.div>
+  );
+
+  const memberAvatar = (m: User, size: string, text: string) => (
+    <span className={`${size} rounded-full overflow-hidden flex-shrink-0 bg-[#F8D9C4] flex items-center justify-center ${text} font-semibold text-[#1C1C1E]`}>
+      {m.avatar ? (
+        <img src={m.avatar} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+      ) : (
+        m.name?.charAt(0)?.toUpperCase() || 'U'
+      )}
+    </span>
+  );
+
   return (
-    <div className="p-4 max-w-lg mx-auto space-y-4 pb-8">
-      {/* Profile Card */}
-      <button
-        onClick={() => setShowProfile(true)}
-        className="glass w-full rounded-[28px] p-4 flex items-center gap-4 hover:bg-[var(--glass-strong)] transition-colors text-left"
-      >
-        <div className="w-14 h-14 rounded-full overflow-hidden flex-shrink-0 border-2 border-[var(--glass-border)] bg-[#F8D9C4]">
+    <div className="px-4 pt-2 pb-8 max-w-lg mx-auto flex flex-col gap-3">
+      {/* Back + title */}
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => navigate('/lists')}
+          aria-label={t('common.back', language)}
+          className="glass w-11 h-11 rounded-full flex items-center justify-center text-foreground shrink-0"
+          style={{ boxShadow: 'none' }}
+        >
+          <ChevronLeft className="w-5 h-5" strokeWidth={2} />
+        </button>
+        <h1 className="m-0 text-[32px] font-light tracking-[-0.03em] text-foreground leading-tight">{t('settings.title', language)}</h1>
+      </div>
+
+      {/* Profile card */}
+      <section className="glass rounded-[28px] p-4 flex items-center gap-3.5">
+        <span className="w-[60px] h-[60px] rounded-full overflow-hidden flex-shrink-0 bg-[#FBE0A8] flex items-center justify-center text-2xl font-medium text-[#1C1C1E]">
           {user?.avatar ? (
             <img
               src={user.avatar}
@@ -258,362 +315,117 @@ export function SettingsPage() {
               className="w-full h-full object-cover"
               onError={(e) => { e.currentTarget.style.display = 'none'; }}
             />
-          ) : (
-            <div className="w-full h-full bg-[#F8D9C4] flex items-center justify-center text-[#1C1C1E] text-2xl font-display">
-              {userInitial}
-            </div>
-          )}
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="font-display text-xl text-foreground truncate leading-tight">{user?.name || 'User'}</p>
-          <p className="text-sm text-muted-foreground truncate">{user?.email}</p>
-          <p className="inline-flex mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#DCF24A] text-[#1C1C1E]">
-            {isAdmin ? t('family.admin', language) : t('family.member', language)}
-          </p>
-        </div>
-        <span className="w-8 h-8 rounded-full glass-tile bg-[var(--glass-tile)] flex items-center justify-center flex-shrink-0">
-          <ChevronRight className="w-4 h-4 text-muted-foreground" />
+          ) : userInitial}
         </span>
-      </button>
-
-      {/* Appearance Section */}
-      <div className="glass rounded-[28px] overflow-hidden">
+        <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+          <span className="text-[19px] font-medium text-foreground truncate">{user?.name || 'User'}</span>
+          <span className="text-[13px] text-muted-foreground truncate">{user?.email}</span>
+        </span>
         <button
-          onClick={() => setShowTheme(!showTheme)}
-          aria-expanded={showTheme}
-          className="w-full px-4 py-3.5 flex items-center justify-between text-left"
+          type="button"
+          onClick={() => setShowProfile(true)}
+          className="h-11 px-4 rounded-full border border-foreground/15 bg-[var(--glass-strong)] text-sm font-medium text-foreground shrink-0 hover:bg-[var(--glass-tile)] transition-colors"
         >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full glass-tile bg-[var(--glass-tile)] flex items-center justify-center">
-              <Palette className="w-[18px] h-[18px] text-foreground" />
-            </div>
-            <div>
-              <p className="font-medium text-foreground text-sm">{t('settings.appearance', language)}</p>
-              <p className="text-xs text-muted-foreground">
-                {t(`settings.theme_${themePreference}`, language)}
-              </p>
-            </div>
-          </div>
-          <motion.div animate={{ rotate: showTheme ? 180 : 0 }} transition={{ duration: 0.2 }}>
-            <ChevronDown className="w-5 h-5 text-muted-foreground" />
-          </motion.div>
+          {t('voice.edit', language)}
         </button>
+      </section>
 
-        <AnimatePresence>
-          {showTheme && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
+      {/* Family card */}
+      {family ? (
+        <section className="glass rounded-[28px] p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex flex-col gap-0.5 min-w-0">
+              <span className="section-label">{t('settings.family', language)}</span>
+              <span className="font-display text-[22px] text-foreground truncate">{family.name}</span>
+            </span>
+            {family.invite_code && (
+              <button
+                type="button"
+                onClick={() => setShowInvite(true)}
+                className="h-11 px-[18px] rounded-full bg-[#DCF24A] text-[#1C1C1E] text-sm font-semibold shrink-0"
+              >
+                {t('family.invite', language)}
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            {/* Overlapping member avatars — tap to manage members */}
+            <button
+              type="button"
+              onClick={() => setShowFamily(!showFamily)}
+              aria-expanded={showFamily}
+              aria-label={`${t('family.members', language)} (${familyMembers.length})`}
+              className="flex items-center gap-2 min-h-11 rounded-full"
             >
-              <div className="px-4 pb-4 space-y-2.5">
-                {/* Light / Dark / Auto as one segmented pill */}
-                <div className="flex gap-1 p-1 rounded-full glass-tile bg-[var(--glass-tile)]" role="radiogroup" aria-label={t('settings.appearance', language)}>
-                  {THEME_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      role="radio"
-                      aria-checked={themePreference === opt.value}
-                      onClick={() => setThemePreference(opt.value)}
-                      className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 h-10 px-2 rounded-full text-sm font-medium transition-all ${
-                        themePreference === opt.value
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {opt.icon}
-                      <span className="truncate">{t(opt.labelKey, language)}</span>
-                      {themePreference === opt.value && (
-                        <Check className="w-3.5 h-3.5 flex-shrink-0 hidden min-[400px]:block" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-                {THEME_OPTIONS.filter((opt) => opt.descKey || opt.recommended).map((opt) => (
-                  <div key={opt.value} className="flex items-center gap-2 px-2 flex-wrap">
-                    {opt.recommended && (
-                      <span className="text-[10px] font-medium bg-[#DCF24A] text-[#1C1C1E] px-2 py-0.5 rounded-full">
-                        {t('settings.theme_recommended', language)}
-                      </span>
-                    )}
-                    {opt.descKey && (
-                      <p className="text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">{t(opt.labelKey, language)}</span>{' · '}{t(opt.descKey, language)}
-                      </p>
-                    )}
-                  </div>
+              <span className="flex">
+                {familyMembers.slice(0, 5).map((m) => (
+                  <span key={m.id} title={m.name} className="-mr-2 rounded-full border-2 border-[var(--glass-solid)]">
+                    {memberAvatar(m, 'w-[34px] h-[34px]', 'text-xs')}
+                  </span>
                 ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* Language Section */}
-      <div className="glass rounded-[28px] overflow-hidden">
-        <button
-          onClick={() => setShowLanguage(!showLanguage)}
-          aria-expanded={showLanguage}
-          className="w-full px-4 py-3.5 flex items-center justify-between text-left"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full glass-tile bg-[var(--glass-tile)] flex items-center justify-center">
-              <Globe className="w-[18px] h-[18px] text-foreground" />
-            </div>
-            <div>
-              <p className="font-medium text-foreground text-sm">{t('settings.language', language)}</p>
-              <p className="text-xs text-muted-foreground">{LANGUAGE_NAMES[language]}</p>
-            </div>
-          </div>
-          <motion.div animate={{ rotate: showLanguage ? 180 : 0 }} transition={{ duration: 0.2 }}>
-            <ChevronDown className="w-5 h-5 text-muted-foreground" />
-          </motion.div>
-        </button>
-
-        <AnimatePresence>
-          {showLanguage && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
-              <div className="px-4 pb-4 grid grid-cols-2 gap-2">
-                {LANGUAGES.map((lang) => (
-                  <button
-                    key={lang}
-                    onClick={() => setLanguage(lang)}
-                    className={`flex items-center gap-2 px-4 h-11 rounded-full transition-all text-sm ${
-                      language === lang
-                        ? 'bg-primary text-primary-foreground font-semibold shadow-sm'
-                        : 'glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] text-foreground'
-                    }`}
-                  >
-                    <span className="font-medium">{LANGUAGE_NAMES[lang]}</span>
-                    {language === lang && <Check className="w-4 h-4 ml-auto" />}
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* Currency Section */}
-      <div className="glass rounded-[28px] overflow-hidden">
-        <button
-          onClick={() => setShowCurrency(!showCurrency)}
-          aria-expanded={showCurrency}
-          className="w-full px-4 py-3.5 flex items-center justify-between text-left"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full glass-tile bg-[var(--glass-tile)] flex items-center justify-center">
-              <DollarSign className="w-[18px] h-[18px] text-foreground" />
-            </div>
-            <div>
-              <p className="font-medium text-foreground text-sm">Currency</p>
-              <p className="text-xs text-muted-foreground">
-                {CURRENCY_OPTIONS.find((c) => c.code === currency)?.symbol} {currency}
-                {' — '}
-                {CURRENCY_OPTIONS.find((c) => c.code === currency)?.label}
-              </p>
-            </div>
-          </div>
-          <motion.div animate={{ rotate: showCurrency ? 180 : 0 }} transition={{ duration: 0.2 }}>
-            <ChevronDown className="w-5 h-5 text-muted-foreground" />
-          </motion.div>
-        </button>
-
-        <AnimatePresence>
-          {showCurrency && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
-              <div className="px-4 pb-4 space-y-2">
-                {CURRENCY_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.code}
-                    onClick={() => handleCurrencyChange(opt.code)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[20px] transition-all ${
-                      currency === opt.code
-                        ? 'bg-primary text-primary-foreground shadow-sm [&_p.text-muted-foreground]:text-primary-foreground/70'
-                        : 'hover:bg-[var(--glass-tile)] text-foreground'
-                    }`}
-                  >
-                    <span className="font-display text-lg w-8 text-center">{opt.symbol}</span>
-                    <div className="flex-1 text-left">
-                      <p className="text-sm font-medium">{opt.code}</p>
-                      <p className="text-xs text-muted-foreground">{opt.label}</p>
-                    </div>
-                    {currency === opt.code && <Check className="w-4 h-4" />}
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* Sounds Section */}
-      <div className="glass rounded-[28px] overflow-hidden">
-        <div className="px-4 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full glass-tile bg-[var(--glass-tile)] flex items-center justify-center">
-              {celebrationSoundMuted ? (
-                <VolumeX className="w-[18px] h-[18px] text-foreground" />
-              ) : (
-                <Volume2 className="w-[18px] h-[18px] text-foreground" />
-              )}
-            </div>
-            <div>
-              <p className="font-medium text-foreground text-sm">{t('settings.celebration_sound', language)}</p>
-              <p className="text-xs text-muted-foreground">{t('settings.celebration_sound_desc', language)}</p>
-            </div>
-          </div>
-          <button
-            onClick={handleToggleCelebrationSound}
-            role="switch"
-            aria-checked={!celebrationSoundMuted}
-            aria-label={t('settings.celebration_sound', language)}
-            // after:-inset-2.5 = a larger invisible tap area around the small switch
-            className={`relative flex-shrink-0 after:absolute after:content-[''] after:-inset-2.5 w-11 h-6 rounded-full transition-colors ${
-              celebrationSoundMuted ? 'bg-foreground/15' : 'bg-primary'
-            }`}
-          >
-            <motion.div
-              className="absolute top-0.5 w-5 h-5 rounded-full bg-white dark:bg-[#1C1C1E] shadow-sm"
-              animate={{ left: celebrationSoundMuted ? '2px' : '22px' }}
-              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-            />
-          </button>
-        </div>
-      </div>
-
-      {/* No-family state: inline create / join (matches the mobile apps) */}
-      {!family && (
-        <div className="glass rounded-[28px] overflow-hidden p-5">
-          <div className="text-center mb-4">
-            <div className="text-4xl mb-2">👨‍👩‍👧‍👦</div>
-            <p className="text-sm text-muted-foreground">{t('family.none_yet', language)}</p>
-          </div>
-          {renderCreateJoin()}
-        </div>
-      )}
-
-      {/* Family Section */}
-      {family && (
-      <div className="glass rounded-[28px] overflow-hidden">
-        <button
-          onClick={() => setShowFamily(!showFamily)}
-          aria-expanded={showFamily}
-          className="w-full px-4 py-3.5 flex items-center justify-between text-left"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full glass-tile bg-[var(--glass-tile)] flex items-center justify-center">
-              <Users className="w-[18px] h-[18px] text-foreground" />
-            </div>
-            <div>
-              <p className="font-medium text-foreground text-sm">{t('settings.family', language)}</p>
-              <p className="text-xs text-muted-foreground">
-                {family?.name} &middot; {familyMembers.length} {t('family.members', language).toLowerCase()}
-              </p>
-            </div>
-          </div>
-          <motion.div animate={{ rotate: showFamily ? 180 : 0 }} transition={{ duration: 0.2 }}>
-            <ChevronDown className="w-5 h-5 text-muted-foreground" />
-          </motion.div>
-        </button>
-
-        <AnimatePresence>
-          {showFamily && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
-              <div className="px-4 pb-4 space-y-3">
-                {/* Invite Code */}
-                {family?.invite_code && (
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={handleCopyCode}
-                      aria-label={`${t('family.invite_code', language)} ${family.invite_code}`}
-                      className="flex-1 flex items-center gap-3 px-4 py-2.5 rounded-[20px] glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] transition-colors"
-                    >
-                      {copiedCode ? (
-                        <Check className="w-4 h-4 text-success" />
-                      ) : (
-                        <Copy className="w-4 h-4 text-muted-foreground" />
-                      )}
-                      <div className="flex-1 text-left">
-                        <p className="text-xs text-muted-foreground">{t('family.invite_code', language)}</p>
-                        <p className="text-sm font-mono font-semibold text-foreground tracking-widest">
-                          {family.invite_code}
-                        </p>
-                      </div>
-                    </button>
-                    <InviteQRButton inviteCode={family.invite_code} familyName={family.name} />
-                  </div>
+                {familyMembers.length > 5 && (
+                  <span className="-mr-2 w-[38px] h-[38px] rounded-full border-2 border-[var(--glass-solid)] bg-[var(--glass-tile)] flex items-center justify-center text-xs font-semibold text-foreground">
+                    +{familyMembers.length - 5}
+                  </span>
                 )}
+              </span>
+              <ChevronDown className={`ml-3 w-4 h-4 text-muted-foreground transition-transform ${showFamily ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+            {family.invite_code && (
+              <button
+                type="button"
+                onClick={handleCopyCode}
+                aria-label={`${t('family.copy_code', language)} ${family.invite_code}`}
+                className="min-h-11 flex items-center gap-1.5 text-[13px] text-muted-foreground"
+              >
+                {t('family.invite_code', language)}
+                <span className="font-mono font-semibold text-foreground tracking-[0.1em]">{family.invite_code}</span>
+                {copiedCode ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+            )}
+          </div>
 
-                {/* Family Monthly Budget Goal */}
-                <FamilyBudgetGoal compact />
-
-                {/* Members list */}
-                <div className="space-y-1">
+          {/* Members list with admin actions */}
+          <AnimatePresence>
+            {showFamily && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="overflow-hidden"
+              >
+                <div className="flex flex-col gap-1.5">
                   {familyMembers.map((member) => {
                     const isSelf = member.id === user?.id;
                     const memberIsAdmin = member.role === 'admin';
                     return (
-                      <div key={member.id} className="flex items-center gap-3 px-3 py-2.5 rounded-[20px]">
-                        <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 bg-[#F8D9C4] border border-[var(--glass-border)]">
-                          {member.avatar ? (
-                            <img
-                              src={member.avatar}
-                              alt={member.name}
-                              className="w-full h-full object-cover"
-                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                            />
-                          ) : (
-                            <div className="w-full h-full bg-[#F8D9C4] flex items-center justify-center text-[#1C1C1E] text-base font-display">
-                              {member.name?.charAt(0)?.toUpperCase() || 'U'}
-                            </div>
-                          )}
-                        </div>
+                      <div key={member.id} className="flex items-center gap-3 py-1.5 pl-1.5 pr-2 rounded-2xl bg-[var(--glass-tile)]">
+                        {memberAvatar(member, 'w-10 h-10', 'text-sm')}
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-foreground truncate">
+                          <p className="m-0 text-[15px] font-medium text-foreground truncate">
                             {member.name}{isSelf ? ' (You)' : ''}
                           </p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="m-0 text-xs text-muted-foreground">
                             {memberIsAdmin ? t('family.admin', language) : t('family.member', language)}
                           </p>
                         </div>
-
-                        {/* Admin actions on other members */}
                         {isAdmin && !isSelf && (
                           <div className="flex items-center gap-1">
-                            {/* Transfer admin */}
                             <button
+                              type="button"
                               onClick={() => setConfirmTransfer(member.id)}
-                              className="w-8 h-8 rounded-full flex items-center justify-center glass-tile bg-[var(--glass-tile)] text-muted-foreground hover:text-warning transition-colors"
+                              className="w-10 h-10 rounded-full flex items-center justify-center text-muted-foreground hover:text-warning hover:bg-[var(--glass-strong)] transition-colors"
                               title={t('family.transfer_admin', language)}
                               aria-label={`${t('family.transfer_admin', language)}: ${member.name}`}
                             >
                               <Shield className="w-4 h-4" />
                             </button>
-                            {/* Remove member */}
                             <button
+                              type="button"
                               onClick={() => setConfirmRemove(member.id)}
-                              className="w-8 h-8 rounded-full flex items-center justify-center glass-tile bg-[var(--glass-tile)] text-muted-foreground hover:text-destructive transition-colors"
+                              className="w-10 h-10 rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-[var(--glass-strong)] transition-colors"
                               title={t('family.remove_member', language)}
                               aria-label={`${t('family.remove_member', language)}: ${member.name}`}
                             >
@@ -625,82 +437,163 @@ export function SettingsPage() {
                     );
                   })}
                 </div>
-
-                {/* Leave family (available to all members) */}
-                <button
-                  onClick={() => setConfirmLeave(true)}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-full hover:bg-destructive/10 transition-colors group"
-                >
-                  <LogOut className="w-4 h-4 text-destructive" />
-                  <span className="text-sm font-medium text-destructive">Leave Family</span>
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
+      ) : (
+        /* No-family state: inline create / join (matches the mobile apps) */
+        <section className="glass rounded-[28px] p-5 flex flex-col gap-4">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <GlassArt art="home" size={56} />
+            <p className="m-0 text-sm text-muted-foreground">{t('family.none_yet', language)}</p>
+          </div>
+          {renderCreateJoin()}
+        </section>
       )}
 
-      {/* My Families (multi-family switcher) — always shown when in a family;
-          lets you switch between families and create/join another. */}
-      {family && (
-        <div className="glass rounded-[28px] overflow-hidden">
-          <button
-            onClick={() => setShowMyFamilies(!showMyFamilies)}
-          aria-expanded={showMyFamilies}
-            className="w-full px-4 py-3.5 flex items-center justify-between text-left"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full glass-tile bg-[var(--glass-tile)] flex items-center justify-center">
-                <Home className="w-[18px] h-[18px] text-foreground" />
-              </div>
-              <div>
-                <p className="font-medium text-foreground text-sm">{t('family.my_families', language)}</p>
-                <p className="text-xs text-muted-foreground">
-                  {family?.name}
-                </p>
-              </div>
-            </div>
-            <motion.div animate={{ rotate: showMyFamilies ? 180 : 0 }} transition={{ duration: 0.2 }}>
-              <ChevronDown className="w-5 h-5 text-muted-foreground" />
-            </motion.div>
-          </button>
+      {/* Preferences */}
+      <section className="glass rounded-[28px] px-4 py-1 flex flex-col">
+        {/* Appearance: Light / Dark / System */}
+        <div className={`min-h-[58px] py-2 flex items-center justify-between gap-x-3 gap-y-2 flex-wrap ${rowLine}`}>
+          <span className="text-base text-foreground">{t('settings.appearance', language)}</span>
+          <div role="radiogroup" aria-label={t('settings.appearance', language)} className="flex p-[3px] rounded-full bg-[var(--glass-strong)]">
+            {THEME_OPTIONS.map((opt) => {
+              const on = themePreference === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setThemePreference(opt.value)}
+                  title={opt.descKey ? t(opt.descKey, language) : undefined}
+                  className={`h-9 px-3 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors ${
+                    on ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-[var(--glass-tile)]'
+                  }`}
+                >
+                  {t(opt.labelKey, language)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-          <AnimatePresence>
-            {showMyFamilies && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="overflow-hidden"
-              >
-                <div className="px-4 pb-4 space-y-2">
+        {/* Celebration sound switch */}
+        <div className={`min-h-[58px] py-2 flex items-center justify-between gap-3 ${rowLine}`}>
+          <span className="min-w-0">
+            <span id="settings-sound-label" className="block text-base text-foreground">{t('settings.celebration_sound', language)}</span>
+            <span className="block text-xs text-muted-foreground">{t('settings.celebration_sound_desc', language)}</span>
+          </span>
+          <button
+            type="button"
+            onClick={handleToggleCelebrationSound}
+            role="switch"
+            aria-checked={!celebrationSoundMuted}
+            aria-label={t('settings.celebration_sound', language)}
+            className={`shrink-0 w-[52px] h-8 p-[3px] rounded-full flex transition-colors duration-200 ${
+              celebrationSoundMuted ? 'bg-foreground/20 justify-start' : 'bg-primary justify-end'
+            }`}
+          >
+            <motion.span
+              layout
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+              className="w-[26px] h-[26px] rounded-full bg-white dark:bg-[#1C1C1E] shadow-[0_2px_6px_rgba(0,0,0,0.2)]"
+            />
+          </button>
+        </div>
+
+        {/* Family monthly budget goal */}
+        {family && <FamilyBudgetGoal compact />}
+
+        {/* Currency */}
+        {prefRow({ label: 'Currency', value: `${currencyOpt?.symbol ?? ''} ${currency}`, open: showCurrency, onToggle: () => setShowCurrency(!showCurrency) })}
+        <AnimatePresence>
+          {showCurrency && expand(
+            <div className="flex flex-col gap-1">
+              {CURRENCY_OPTIONS.map((opt) => {
+                const on = currency === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => handleCurrencyChange(opt.code)}
+                    aria-pressed={on}
+                    className={`w-full min-h-11 flex items-center gap-3 px-3 py-2 rounded-2xl transition-colors ${
+                      on ? 'bg-primary text-primary-foreground' : 'hover:bg-[var(--glass-tile)] text-foreground'
+                    }`}
+                  >
+                    <span className="text-lg font-medium w-8 text-center">{opt.symbol}</span>
+                    <span className="flex-1 text-left">
+                      <span className="block text-sm font-medium">{opt.code}</span>
+                      <span className={`block text-xs ${on ? 'opacity-70' : 'text-muted-foreground'}`}>{opt.label}</span>
+                    </span>
+                    {on && <Check className="w-4 h-4" />}
+                  </button>
+                );
+              })}
+            </div>,
+          )}
+        </AnimatePresence>
+
+        {/* Language */}
+        {prefRow({ label: t('settings.language', language), value: LANGUAGE_NAMES[language], open: showLanguage, onToggle: () => setShowLanguage(!showLanguage), last: !family })}
+        <AnimatePresence>
+          {showLanguage && expand(
+            <div className="grid grid-cols-2 gap-2">
+              {LANGUAGES.map((lang) => {
+                const on = language === lang;
+                return (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() => setLanguage(lang)}
+                    aria-pressed={on}
+                    className={`flex items-center gap-2 px-4 h-11 rounded-full text-sm font-medium transition-colors ${
+                      on ? 'bg-primary text-primary-foreground' : 'glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] text-foreground'
+                    }`}
+                  >
+                    {LANGUAGE_NAMES[lang]}
+                    {on && <Check className="w-4 h-4 ml-auto" />}
+                  </button>
+                );
+              })}
+            </div>,
+            !family,
+          )}
+        </AnimatePresence>
+
+        {/* My Families (switch / create / join another) */}
+        {family && (
+          <>
+            {prefRow({ label: t('family.my_families', language), value: family?.name || t("family.unnamed", language), open: showMyFamilies, onToggle: () => setShowMyFamilies(!showMyFamilies), last: true })}
+            <AnimatePresence>
+              {showMyFamilies && expand(
+                <div className="flex flex-col gap-1.5">
                   {userFamilies.map((fam) => {
                     const isActive = fam.id === user?.family_group_id;
                     const isSwitching = switchingFamilyId === fam.id;
                     return (
                       <div
                         key={fam.id}
-                        className={`flex items-center gap-3 px-3 py-2.5 rounded-[20px] transition-all ${
-                          isActive ? 'glass-tile bg-[var(--glass-strong)]' : 'hover:bg-[var(--glass-tile)]'
-                        }`}
+                        className={`flex items-center gap-3 min-h-12 px-3 py-1.5 rounded-2xl ${isActive ? 'bg-[var(--glass-strong)]' : 'bg-[var(--glass-tile)]'}`}
                       >
-                        <Home className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-foreground' : 'text-muted-foreground'}`} />
-                        <p className={`flex-1 text-sm truncate ${isActive ? 'font-semibold text-foreground' : 'font-medium text-foreground'}`}>
+                        <GlassArt art="home" size={28} />
+                        <p className={`m-0 flex-1 text-[15px] truncate text-foreground ${isActive ? 'font-semibold' : 'font-medium'}`}>
                           {fam.name || t('family.unnamed', language)}
                         </p>
                         {isActive ? (
-                          <span className="text-[11px] font-semibold bg-[#DCF24A] text-[#1C1C1E] px-2.5 py-0.5 rounded-full">
+                          <span className="text-[11px] font-semibold bg-[#DCF24A] text-[#1C1C1E] px-2.5 h-[22px] flex items-center rounded-full">
                             {t('family.active', language)}
                           </span>
                         ) : isSwitching ? (
                           <Loader2 className="w-4 h-4 text-muted-foreground animate-spin" />
                         ) : (
                           <button
+                            type="button"
                             onClick={() => handleSwitchFamily(fam.id)}
                             disabled={!!switchingFamilyId}
-                            className="text-xs font-medium bg-primary text-primary-foreground hover:bg-primary-hover px-3 py-1.5 rounded-full disabled:opacity-50"
+                            className="h-9 px-3.5 text-[13px] font-medium bg-primary text-primary-foreground hover:bg-primary-hover rounded-full disabled:opacity-50"
                           >
                             {t('family.switch', language)}
                           </button>
@@ -709,184 +602,193 @@ export function SettingsPage() {
                     );
                   })}
 
-                  {/* Create or join another family */}
-                  <div className="pt-1">
-                    {showAddFamily ? (
-                      <div className="rounded-[22px] glass-tile bg-[var(--glass-tile)] p-3 space-y-4">
-                        {renderCreateJoin()}
-                        <button
-                          onClick={() => setShowAddFamily(false)}
-                          className="w-full text-xs text-muted-foreground hover:text-foreground py-1"
-                        >
-                          {t('common.cancel', language)}
-                        </button>
-                      </div>
-                    ) : (
+                  {showAddFamily ? (
+                    <div className="mt-1 rounded-[22px] bg-[var(--glass-tile)] p-3 flex flex-col gap-3">
+                      {renderCreateJoin()}
                       <button
-                        onClick={() => setShowAddFamily(true)}
-                        className="w-full flex items-center justify-center gap-2 px-3 h-11 rounded-full border border-dashed border-foreground/25 text-sm font-medium text-foreground hover:bg-[var(--glass-tile)] transition-colors"
+                        type="button"
+                        onClick={() => setShowAddFamily(false)}
+                        className="w-full h-10 text-sm text-muted-foreground hover:text-foreground"
                       >
-                        <Users className="w-4 h-4" />
-                        {t('family.add_another', language)}
+                        {t('common.cancel', language)}
                       </button>
-                    )}
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      )}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowAddFamily(true)}
+                      className="mt-1 w-full flex items-center justify-center gap-2 px-3 h-11 rounded-full border border-dashed border-foreground/25 text-sm font-medium text-foreground hover:bg-[var(--glass-tile)] transition-colors"
+                    >
+                      <Users className="w-4 h-4" />
+                      {t('family.add_another', language)}
+                    </button>
+                  )}
+                </div>,
+                true,
+              )}
+            </AnimatePresence>
+          </>
+        )}
+      </section>
 
-      {/* Logout Button */}
-      <button
-        onClick={handleLogout}
-        disabled={loggingOut}
-        className="glass w-full rounded-[28px] px-4 py-3.5 flex items-center gap-3 hover:bg-[var(--glass-strong)] transition-colors disabled:opacity-50"
-      >
-        <div className="w-9 h-9 rounded-full glass-tile bg-[var(--glass-tile)] flex items-center justify-center">
-          <LogOut className="w-[18px] h-[18px] text-destructive" />
-        </div>
-        <p className="font-medium text-destructive text-sm">
+      {/* Leave family + Log out */}
+      <div className="flex gap-2.5">
+        {family && (
+          <button
+            type="button"
+            onClick={() => setConfirmLeave(true)}
+            className="flex-1 min-w-0 h-[52px] rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-[15px] font-medium text-destructive hover:bg-destructive/10 transition-colors"
+          >
+            Leave Family
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="flex-1 min-w-0 h-[52px] rounded-full bg-[#1C1C1E] text-white text-[15px] font-medium disabled:opacity-50 dark:ring-1 dark:ring-white/10"
+        >
           {loggingOut ? t('common.loading', language) : t('auth.logout', language)}
-        </p>
-      </button>
+        </button>
+      </div>
 
-      {/* Confirm Remove Dialog */}
-      <AnimatePresence>
-        {confirmRemove && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm px-6"
-            onClick={() => setConfirmRemove(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="glass-strong rounded-[28px] p-6 max-w-sm w-full shadow-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center">
-                  <AlertTriangle className="w-5 h-5 text-destructive" />
-                </div>
-                <h3 className="font-display text-xl text-foreground">{t('family.remove_member', language)}</h3>
-              </div>
-              <p className="text-sm text-muted-foreground mb-5">
-                {t('family.remove_confirm', language)}
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setConfirmRemove(null)}
-                  className="flex-1 h-11 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground text-sm font-medium hover:bg-[var(--glass-strong)] transition-colors"
-                >
-                  {t('common.cancel', language)}
-                </button>
-                <button
-                  onClick={() => handleRemoveMember(confirmRemove)}
-                  className="flex-1 h-11 rounded-full bg-destructive text-white text-sm font-medium hover:bg-destructive/90 transition-colors"
-                >
-                  {t('family.remove_member', language)}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Confirm dialogs (remove member / transfer admin / leave family) */}
+      {renderConfirm({
+        open: !!confirmRemove,
+        onClose: () => setConfirmRemove(null),
+        icon: <AlertTriangle className="w-[26px] h-[26px]" />,
+        tone: 'danger',
+        title: t('family.remove_member', language),
+        body: t('family.remove_confirm', language),
+        cancel: t('common.cancel', language),
+        confirm: t('family.remove_member', language),
+        onConfirm: () => confirmRemove && handleRemoveMember(confirmRemove),
+      })}
 
-      {/* Confirm Transfer Admin Dialog */}
-      <AnimatePresence>
-        {confirmTransfer && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm px-6"
-            onClick={() => setConfirmTransfer(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="glass-strong rounded-[28px] p-6 max-w-sm w-full shadow-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-full bg-warning/10 flex items-center justify-center">
-                  <Shield className="w-5 h-5 text-warning" />
-                </div>
-                <h3 className="font-display text-xl text-foreground">{t('family.transfer_admin', language)}</h3>
-              </div>
-              <p className="text-sm text-muted-foreground mb-5">
-                {t('family.transfer_confirm', language)}
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setConfirmTransfer(null)}
-                  className="flex-1 h-11 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground text-sm font-medium hover:bg-[var(--glass-strong)] transition-colors"
-                >
-                  {t('common.cancel', language)}
-                </button>
-                <button
-                  onClick={() => handleTransferAdmin(confirmTransfer)}
-                  className="flex-1 h-11 rounded-full bg-primary text-primary-foreground text-sm font-medium hover:bg-primary-hover transition-colors"
-                >
-                  {t('family.transfer_admin', language)}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {renderConfirm({
+        open: !!confirmTransfer,
+        onClose: () => setConfirmTransfer(null),
+        icon: <Shield className="w-[26px] h-[26px]" />,
+        tone: 'neutral',
+        title: t('family.transfer_admin', language),
+        body: t('family.transfer_confirm', language),
+        cancel: t('common.cancel', language),
+        confirm: t('family.transfer_admin', language),
+        onConfirm: () => confirmTransfer && handleTransferAdmin(confirmTransfer),
+      })}
 
-      {/* Confirm Leave Family Dialog */}
-      <AnimatePresence>
-        {confirmLeave && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm px-6"
-            onClick={() => setConfirmLeave(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="glass-strong rounded-[28px] p-6 w-full max-w-sm shadow-2xl"
-            >
-              <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
-                <AlertTriangle className="w-6 h-6 text-destructive" />
-              </div>
-              <h3 className="font-display text-2xl text-foreground text-center mb-2">Leave Family?</h3>
-              <p className="text-sm text-muted-foreground text-center mb-6">
-                You will lose access to all shared shopping lists. You can rejoin using an invite code.
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setConfirmLeave(false)}
-                  className="flex-1 h-11 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground text-sm font-medium hover:bg-[var(--glass-strong)] transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleLeaveFamily}
-                  className="flex-1 h-11 rounded-full bg-destructive text-white text-sm font-semibold hover:bg-destructive/90 transition-colors"
-                >
-                  Leave
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {renderConfirm({
+        open: confirmLeave,
+        onClose: () => setConfirmLeave(false),
+        icon: <LogOut className="w-[26px] h-[26px]" />,
+        tone: 'danger',
+        title: (
+          <>Leave <span className="font-display font-normal">{family?.name || t('family.unnamed', language)}</span>?</>
+        ),
+        body: 'You will lose access to all shared shopping lists. You can rejoin using an invite code.',
+        cancel: 'Cancel',
+        confirm: 'Leave',
+        confirmIcon: <LogOut className="w-[18px] h-[18px]" strokeWidth={2.2} />,
+        onConfirm: handleLeaveFamily,
+      })}
+
+      {/* Invite sheet */}
+      {family?.invite_code && (
+        <InviteSheet
+          inviteCode={family.invite_code}
+          familyName={family.name}
+          open={showInvite}
+          onOpenChange={setShowInvite}
+        />
+      )}
 
       {/* Profile Edit Sheet */}
       <ProfileEditSheet open={showProfile} onOpenChange={setShowProfile} />
     </div>
+  );
+}
+
+/** Centered glass alert dialog (GlassLeaveFamily design). */
+function renderConfirm({
+  open, onClose, icon, tone, title, body, cancel, confirm, confirmIcon, onConfirm,
+}: {
+  open: boolean;
+  onClose: () => void;
+  icon: React.ReactNode;
+  tone: 'danger' | 'neutral';
+  title: React.ReactNode;
+  body: string;
+  cancel: string;
+  confirm: string;
+  confirmIcon?: React.ReactNode;
+  onConfirm: () => void;
+}) {
+  const danger = tone === 'danger';
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(60,40,48,0.2)] dark:bg-black/50 px-5"
+          onClick={onClose}
+        >
+          <motion.section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="settings-confirm-title"
+            aria-describedby="settings-confirm-desc"
+            initial={{ scale: 0.92, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.95, opacity: 0 }}
+            transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm pt-6 px-[22px] pb-[22px] rounded-[34px] border border-[var(--glass-border)] flex flex-col gap-4"
+            style={{
+              background: 'var(--glass-strong)',
+              backdropFilter: 'blur(40px) saturate(1.3)',
+              WebkitBackdropFilter: 'blur(40px) saturate(1.3)',
+              boxShadow: '0 30px 70px rgba(120,70,80,0.2)',
+            }}
+          >
+            <span
+              aria-hidden="true"
+              className={`glass-tile w-[60px] h-[60px] rounded-[22px] flex items-center justify-center ${danger ? 'text-[#A4161A] dark:text-destructive' : 'text-foreground'}`}
+              style={{
+                background: `radial-gradient(circle at 50% 72%, ${danger ? '#F7B4B4' : '#F8D27A'}, transparent 72%), var(--glass-tile)`,
+              }}
+            >
+              {icon}
+            </span>
+            <h2 id="settings-confirm-title" className="m-0 text-[28px] leading-[1.1] font-light tracking-[-0.02em] text-foreground">
+              {title}
+            </h2>
+            <p id="settings-confirm-desc" className="m-0 text-[15px] leading-[1.45] text-muted-foreground">
+              {body}
+            </p>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 h-14 rounded-full bg-[var(--glass-strong)] border border-[var(--glass-border)] text-base font-medium text-foreground"
+              >
+                {cancel}
+              </button>
+              <button
+                type="button"
+                onClick={onConfirm}
+                className={`flex-1 h-14 rounded-full text-base font-medium flex items-center justify-center gap-2 ${
+                  danger ? 'bg-[#A4161A] text-white' : 'bg-primary text-primary-foreground'
+                }`}
+              >
+                {confirmIcon}
+                {confirm}
+              </button>
+            </div>
+          </motion.section>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

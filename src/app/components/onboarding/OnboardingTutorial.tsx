@@ -1,52 +1,63 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { OnboardScene, type OnboardSceneKey } from '../glass/OnboardScene';
+import { GlassField } from '../glass/GlassField';
 
 const STORAGE_KEY = 'trolleybee-onboarding-complete';
 
 interface OnboardingStep {
   /** Which Orchard Glass illustration plays above the text. */
   scene: OnboardSceneKey;
+  /** Short lime chip above the title. */
+  tag: string;
   title: string;
   description: string;
 }
 
+/* Wording follows the GlassOnboarding design. */
 const STEPS: OnboardingStep[] = [
   {
     scene: 'welcome',
-    title: 'Welcome to TrolleyBee!',
-    description: 'Your smart grocery management app for the whole family. Let us show you around!',
+    tag: 'Welcome',
+    title: 'Groceries, sorted together.',
+    description: 'TrolleyBee keeps the whole family\u2019s shopping in one place. Here\u2019s a quick look around.',
   },
   {
     scene: 'quickadd',
-    title: 'Smart Quick Add',
-    description: 'Type naturally like "2kg rice and 1L milk" \u2014 we\'ll parse quantities, units, and add multiple items at once.',
+    tag: 'Quick add',
+    title: 'Type it the way you\u2019d say it.',
+    description: 'Write \u201c2 kg rice and 1 L milk\u201d and we split it into separate items, with quantities and units.',
   },
   {
     scene: 'voice',
-    title: 'Voice Input',
-    description: 'Tap the microphone button to add grocery items by speaking. Works in your selected language!',
+    tag: 'Voice',
+    title: 'Just say what you need.',
+    description: 'Tap the mic and speak. It works in the language you picked in Settings.',
   },
   {
     scene: 'swipe',
-    title: 'Swipe Gestures',
-    description: 'Swipe any item left to delete it, or swipe right to edit. Tap the quantity badge for a quick adjustment.',
+    tag: 'Gestures',
+    title: 'Swipe to tidy up.',
+    description: 'Swipe an item left to delete it, or right to edit it. Tap the quantity to change it quickly.',
   },
   {
     scene: 'budget',
-    title: 'Budget Tracking',
-    description: 'Set a budget for each list and watch your spending in real-time. Get warnings when you\'re going over!',
+    tag: 'Budget',
+    title: 'Stay under budget.',
+    description: 'Set a budget for each list and watch the total as you shop. We warn you before you go over.',
   },
   {
     scene: 'buyagain',
-    title: 'Smart Suggestions',
-    description: 'TrolleyBee learns your shopping patterns and suggests items you might need to buy again. Look for the "Buy Again" banner!',
+    tag: 'Smart suggestions',
+    title: 'Never forget the usuals.',
+    description: 'TrolleyBee learns what you buy often and suggests it again. Look for the Buy again banner.',
   },
   {
     scene: 'family',
-    title: 'Family Sharing',
-    description: 'Share lists with family members and shop together in real-time. Everyone sees updates instantly!',
+    tag: 'Family sharing',
+    title: 'Shop together, live.',
+    description: 'Share a list with the family. When someone ticks an item, everyone sees it straight away.',
   },
 ];
 
@@ -79,9 +90,27 @@ interface OnboardingTutorialProps {
   onComplete: () => void;
 }
 
+/** Scale the 390x330 scene so the scene and the bottom card both fit on short phones. */
+function useSceneScale() {
+  const calc = () => {
+    if (typeof window === 'undefined') return 1;
+    const byHeight = (window.innerHeight - 440) / 330;
+    return Math.max(0.55, Math.min(1, byHeight));
+  };
+  const [scale, setScale] = useState(calc);
+  useEffect(() => {
+    const onResize = () => setScale(calc());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return scale;
+}
+
+/** Full-screen Orchard Glass walkthrough (GlassOnboarding design). */
 export function OnboardingTutorial({ open, onComplete }: OnboardingTutorialProps) {
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1); // 1 = forward, -1 = backward
+  const sceneScale = useSceneScale();
 
   const isLastStep = step === STEPS.length - 1;
   const currentStep = STEPS[step];
@@ -110,105 +139,106 @@ export function OnboardingTutorial({ open, onComplete }: OnboardingTutorialProps
 
   return (
     <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label="TrolleyBee tour"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/30 backdrop-blur-sm px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-0"
+      className="fixed inset-0 z-[60] overflow-hidden bg-background"
     >
-      <motion.div
-        initial={{ y: 24, scale: 0.96, opacity: 0 }}
-        animate={{ y: 0, scale: 1, opacity: 1 }}
-        exit={{ y: 24, scale: 0.96, opacity: 0 }}
-        transition={{ type: 'spring', stiffness: 300, damping: 26 }}
-        className="glass-strong rounded-[32px] w-full max-w-sm overflow-hidden shadow-[0_30px_70px_rgba(60,30,40,0.28)]"
-      >
-        {/* Skip button */}
-        <div className="flex justify-end px-4 pt-4">
+      <GlassField />
+
+      <div className="relative z-10 h-full w-full max-w-[440px] mx-auto flex flex-col px-4 pt-[max(40px,env(safe-area-inset-top))] pb-[max(48px,env(safe-area-inset-bottom))]">
+        {/* Top bar: back, step count, skip */}
+        <div className="flex items-center justify-between -mr-1">
           <button
+            type="button"
+            onClick={goBack}
+            aria-label="Back"
+            aria-disabled={step === 0}
+            className={`w-11 h-11 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] backdrop-blur-xl text-foreground flex items-center justify-center transition-opacity ${step === 0 ? 'opacity-40 cursor-default' : 'hover:bg-[var(--glass-strong)]'}`}
+          >
+            <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+          </button>
+          <span className="h-8 px-3.5 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] backdrop-blur-xl flex items-center text-[13px] font-medium text-foreground">
+            {step + 1} of {STEPS.length}
+          </span>
+          <button
+            type="button"
             onClick={handleSkip}
-            className="flex items-center gap-1 px-3 h-8 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-[var(--glass-tile)] rounded-full transition-colors"
+            className="h-11 px-3 flex items-center text-[15px] font-medium text-foreground/80 hover:text-foreground"
           >
             Skip
-            <X className="w-3 h-3" />
           </button>
         </div>
 
-        {/* Step content */}
-        <div className="px-6 pb-5">
+        {/* Illustration — keyed on the step so its entrance animation replays */}
+        <div className="flex-1 min-h-0 flex items-center justify-center">
+          <OnboardScene key={currentStep.scene} scene={currentStep.scene} scale={sceneScale} />
+        </div>
+
+        {/* Glass card with the step text, dots and Next */}
+        <section aria-live="polite" className="glass rounded-[34px] px-[22px] pt-6 pb-5 glass-rise">
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div
               key={step}
               custom={direction}
-              initial={{ x: direction * 60, opacity: 0 }}
+              initial={{ x: direction * 40, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
-              exit={{ x: -direction * 60, opacity: 0 }}
-              transition={{ duration: 0.25, ease: 'easeInOut' }}
-              className="flex flex-col items-center text-center"
+              exit={{ x: -direction * 40, opacity: 0 }}
+              transition={{ duration: 0.22, ease: 'easeInOut' }}
+              className="flex flex-col items-start gap-3"
             >
-              {/* Illustration — keyed on the step so its entrance animation replays */}
-              <div className="-mt-2 mb-3 flex justify-center">
-                <OnboardScene key={currentStep.scene} scene={currentStep.scene} scale={0.74} />
-              </div>
-
-              {/* Title */}
-              <h2 className="font-display text-[28px] leading-[1.1] text-foreground mb-2">
+              <span className="h-7 px-3 rounded-full bg-[#DCF24A] text-[#1C1C1E] flex items-center text-xs font-semibold tracking-[0.02em]">
+                {currentStep.tag}
+              </span>
+              <h2 className="text-[32px] leading-[1.08] font-light tracking-[-0.02em] text-foreground">
                 {currentStep.title}
               </h2>
-
-              {/* Description */}
-              <p className="text-sm text-muted-foreground leading-relaxed min-h-[4.5rem]">
+              <p className="text-[15px] leading-normal text-muted-foreground min-h-[4.5em]">
                 {currentStep.description}
               </p>
             </motion.div>
           </AnimatePresence>
-        </div>
 
-        {/* Progress dots + navigation */}
-        <div className="px-6 pb-6">
-          {/* Dots */}
-          <div className="flex items-center justify-center gap-1.5 mb-5">
-            {STEPS.map((_, i) => (
-              <button
-                key={i}
-                onClick={() => {
-                  setDirection(i > step ? 1 : -1);
-                  setStep(i);
-                }}
-                aria-label={`Go to step ${i + 1} of ${STEPS.length}`}
-                aria-current={i === step ? 'step' : undefined}
-                className={`h-2 rounded-full transition-all duration-300 ${
-                  i === step
-                    ? 'w-7 bg-[#1C1C1E] dark:bg-[#DCF24A]'
-                    : i < step
-                      ? 'w-2 bg-foreground/40'
-                      : 'w-2 bg-foreground/15'
-                }`}
-              />
-            ))}
-          </div>
+          <div className="mt-5 flex items-center justify-between gap-3">
+            {/* Progress dots — each one jumps to its step */}
+            <div className="flex items-center gap-1.5 -ml-1">
+              {STEPS.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    setDirection(i > step ? 1 : -1);
+                    setStep(i);
+                  }}
+                  aria-label={`Go to step ${i + 1} of ${STEPS.length}`}
+                  aria-current={i === step ? 'step' : undefined}
+                  className="h-6 flex items-center px-0.5"
+                >
+                  <span
+                    className={`block h-1.5 rounded-full transition-all duration-300 ${
+                      i === step ? 'w-6 bg-foreground' : 'w-1.5 bg-foreground/25'
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
 
-          {/* Buttons */}
-          <div className="flex items-center gap-3">
-            {step > 0 && (
-              <button
-                onClick={goBack}
-                className="h-14 px-6 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground text-sm font-medium hover:bg-[var(--glass)] transition-colors"
-              >
-                Back
-              </button>
-            )}
             <button
+              type="button"
               onClick={goNext}
-              className="flex-1 h-14 pl-6 pr-2 rounded-full bg-primary text-primary-foreground text-sm font-medium hover:bg-primary-hover transition-all shadow-[0_10px_24px_rgba(28,28,30,0.18)] dark:shadow-none flex items-center justify-between gap-3 active:scale-[0.98]"
+              className="shrink-0 h-[52px] pl-5 pr-1.5 rounded-full bg-primary text-primary-foreground text-[15px] font-medium flex items-center gap-3 hover:bg-primary-hover active:scale-[0.98] transition-all"
             >
-              <span>{isLastStep ? "Let's Go!" : 'Next'}</span>
-              <span className="w-8 h-8 rounded-full bg-[#DCF24A] text-[#1C1C1E] dark:bg-[#1C1C1E] dark:text-[#DCF24A] flex items-center justify-center shrink-0">
-                <ArrowRight className="w-4 h-4" />
+              <span>{isLastStep ? 'Start shopping' : 'Next'}</span>
+              <span className="w-10 h-10 rounded-full bg-[#DCF24A] text-[#1C1C1E] dark:bg-[#1C1C1E] dark:text-[#DCF24A] flex items-center justify-center">
+                {isLastStep ? <Check className="w-[18px] h-[18px]" aria-hidden="true" /> : <ArrowRight className="w-[18px] h-[18px]" aria-hidden="true" />}
               </span>
             </button>
           </div>
-        </div>
-      </motion.div>
+        </section>
+      </div>
     </motion.div>
   );
 }

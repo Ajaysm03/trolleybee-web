@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import React from 'react';
-import { Home, BarChart2, ScanLine, Sparkles, Settings, Bell } from 'lucide-react';
+import { List, ChartLine, ScanLine, Sparkles, Settings, Activity } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router';
 import { GlassArt } from '../glass/GlassArt';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -16,11 +16,11 @@ type TabConfig = {
 };
 
 const TAB_CONFIG: TabConfig[] = [
-  { id: 'lists',     path: '/lists',     Icon: Home,     shortcut: 'g+l' },
-  { id: 'analytics', path: '/analytics', Icon: BarChart2, shortcut: 'g+a' },
+  { id: 'lists',     path: '/lists',     Icon: List,     shortcut: 'g+l' },
+  { id: 'analytics', path: '/analytics', Icon: ChartLine, shortcut: 'g+a' },
   { id: 'receipt',   path: '/receipt',   Icon: ScanLine,  shortcut: 'g+s' },
   { id: 'ai',        path: '/ai',        Icon: Sparkles  },
-  { id: 'activity',  path: '/activity',  Icon: Bell      },
+  { id: 'activity',  path: '/activity',  Icon: Activity  },
   { id: 'settings',  path: '/settings',  Icon: Settings  },
 ];
 
@@ -58,52 +58,52 @@ export function DesktopSideNav() {
 
   return (
     <aside
-      className="hidden xl:flex flex-col fixed left-0 top-0 h-full w-60 z-40"
+      className="hidden xl:flex flex-col fixed left-5 top-5 bottom-5 w-[260px] z-40 rounded-[34px] px-4 pt-6 pb-4 gap-6"
       style={{
         background: 'var(--nav-glass-bg)',
         backdropFilter: 'blur(24px) saturate(1.4)',
         WebkitBackdropFilter: 'blur(24px) saturate(1.4)',
-        borderRight: '1px solid var(--nav-glass-border)',
+        border: '1px solid var(--nav-glass-border)',
         boxShadow: 'var(--nav-glass-shadow)',
       }}
     >
       {/* Logo / App name */}
-      <div className="flex items-center gap-2.5 px-5 py-5 border-b border-border/50">
-        <GlassArt art="trolley" size={32} />
-        <span className="wordmark text-2xl leading-none text-foreground select-none">trolleybee</span>
+      <div className="flex items-center gap-2 px-2">
+        <GlassArt art="trolley" size={34} />
+        <span className="wordmark text-[26px] leading-none text-foreground select-none">trolleybee</span>
       </div>
 
       {/* Nav items */}
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto">
         {TAB_CONFIG.map(({ id, path, Icon, shortcut }) => {
           const isActive = activeTab === id;
           return (
             <button
               key={id}
               onClick={() => navigate(path)}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-full transition-all duration-200 group hover:bg-[var(--glass)]"
+              className="w-full h-12 flex items-center gap-3 pl-2 pr-3 rounded-full transition-all duration-200 group hover:bg-[var(--glass)]"
               style={{
-                background: isActive ? '#DCF24A' : undefined,
+                background: isActive ? 'var(--glass-strong)' : undefined,
               }}
               aria-current={isActive ? 'page' : undefined}
             >
               <div
-                className="flex items-center justify-center w-8 h-8 rounded-full transition-all duration-200"
+                className="flex items-center justify-center w-[34px] h-[34px] rounded-full transition-all duration-200"
                 style={{
-                  background: isActive ? 'rgba(28,28,30,0.08)' : 'transparent',
+                  background: isActive ? '#DCF24A' : 'var(--glass-tile)',
                 }}
               >
                 <Icon
                   size={18}
                   strokeWidth={isActive ? 2.5 : 2}
-                  style={{ color: isActive ? '#1C1C1E' : 'var(--muted-foreground)' }}
+                  style={{ color: isActive ? '#1C1C1E' : 'var(--foreground)' }}
                 />
               </div>
               <span
                 className="text-sm flex-1 text-left transition-all duration-200"
                 style={{
                   fontWeight: isActive ? 600 : 500,
-                  color: isActive ? '#1C1C1E' : 'var(--muted-foreground)',
+                  color: 'var(--foreground)',
                 }}
               >
                 {tabLabels[id]}
@@ -122,7 +122,7 @@ export function DesktopSideNav() {
       </nav>
 
       {/* Keyboard shortcuts hint */}
-      <div className="px-4 py-4 border-t border-border/50">
+      <div className="glass-strong rounded-3xl px-4 py-3.5">
         <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60 mb-2">
           Keyboard shortcuts
         </p>

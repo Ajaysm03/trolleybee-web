@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Drawer } from 'vaul';
-import { Camera, Image as ImageIcon, Lock, Loader2, X } from 'lucide-react';
+import { Camera, Image as ImageIcon, Lock, Loader2, X, Check } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
+import { useLanguage } from '../../lib/LanguageContext';
+import { t } from '../../lib/i18n';
 import { apiFetch } from '../../lib/api';
 import type { User } from '../../lib/types';
 import { motion, AnimatePresence } from 'motion/react';
@@ -44,6 +46,7 @@ function compressImage(file: File, maxSize = 256, quality = 0.8): Promise<string
 
 export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) {
   const { user, updateUserProfile, setUser } = useAuth();
+  const { language } = useLanguage();
   const [name, setName] = useState(user?.name || '');
   const [avatarPreview, setAvatarPreview] = useState<string | null>(user?.avatar || null);
   const [pendingImageBase64, setPendingImageBase64] = useState<string | null>(null);
@@ -166,191 +169,216 @@ export function ProfileEditSheet({ open, onOpenChange }: ProfileEditSheetProps) 
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50" />
-        <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>
-          <div className="glass-strong rounded-t-[32px] shadow-2xl pb-[env(safe-area-inset-bottom)]">
+        <Drawer.Overlay className="fixed inset-0 z-50 bg-[rgba(60,40,48,0.16)] dark:bg-black/40" />
+        <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none sm:max-w-lg sm:mx-auto" aria-describedby={undefined}>
+          <form
+            onSubmit={(e) => { e.preventDefault(); if (!saving && hasChanges) handleSave(); }}
+            className="m-0 max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-t-[36px] border border-[var(--glass-border)] pt-2.5 px-5 pb-[max(2.125rem,calc(env(safe-area-inset-bottom)+1rem))] flex flex-col gap-[18px]"
+            style={{
+              background: 'var(--glass-strong)',
+              backdropFilter: 'blur(40px) saturate(1.3)',
+              WebkitBackdropFilter: 'blur(40px) saturate(1.3)',
+              boxShadow: '0 -20px 60px rgba(120,70,80,0.14)',
+            }}
+          >
             {/* Drag handle */}
-            <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1.5 rounded-full bg-foreground/20" />
+            <div aria-hidden="true" className="self-center w-11 h-[5px] rounded-full bg-foreground/20" />
+
+            {/* Title + close */}
+            <div className="flex items-center justify-between gap-3">
+              <Drawer.Title className="m-0 text-[30px] font-light tracking-[-0.02em] text-foreground leading-tight">
+                {t('settings.profile', language)}
+              </Drawer.Title>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                aria-label={t('common.close', language)}
+                className="shrink-0 w-11 h-11 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground flex items-center justify-center"
+              >
+                <X className="w-[18px] h-[18px]" strokeWidth={2.2} />
+              </button>
             </div>
 
-            <Drawer.Title className="font-display text-center text-2xl text-foreground pb-2">
-              Edit Profile
-            </Drawer.Title>
+            {/* Avatar + photo actions */}
+            <div className="flex items-center gap-4">
+              <div className="relative shrink-0 w-24 h-24">
+                <div className="w-24 h-24 rounded-[34px] overflow-hidden border border-[var(--glass-border)] bg-[#F8D9C4] shadow-[0_14px_30px_rgba(120,70,80,0.14),inset_0_1px_0_#FFFFFF]">
+                  {avatarPreview ? (
+                    <div className="relative w-full h-full">
+                      {/* Shimmer loading state */}
+                      <AnimatePresence>
+                        {!avatarLoaded && (
+                          <motion.div
+                            key="shimmer"
+                            initial={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.3 }}
+                            className="absolute inset-0 z-10"
+                          >
+                            <div className="w-full h-full bg-gradient-to-r from-[#F8D9C4] via-[#FBE9DD] to-[#F8D9C4] dark:from-white/10 dark:via-white/20 dark:to-white/10 animate-[shimmer_1.5s_infinite]" style={{ backgroundSize: '200% 100%' }} />
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
 
-            <div className="px-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
-              {/* Avatar section */}
-              <div className="flex flex-col items-center mb-6">
-                {/* Circular avatar preview */}
-                <div className="relative mb-3">
-                  <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-[var(--glass-border)] bg-[#F8D9C4] shadow-[var(--glass-shadow)]">
-                    {avatarPreview ? (
-                      <div className="relative w-full h-full">
-                        {/* Shimmer loading state */}
-                        <AnimatePresence>
-                          {!avatarLoaded && (
-                            <motion.div
-                              key="shimmer"
-                              initial={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={{ duration: 0.3 }}
-                              className="absolute inset-0 z-10"
-                            >
-                              <div className="w-full h-full bg-gradient-to-r from-[#F8D9C4] via-[#FBE9DD] to-[#F8D9C4] dark:from-white/10 dark:via-white/20 dark:to-white/10 animate-[shimmer_1.5s_infinite]" style={{ backgroundSize: '200% 100%' }} />
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-
-                        {/* Actual image */}
-                        <motion.img
-                          key={avatarPreview}
-                          src={avatarPreview}
-                          alt="Avatar"
-                          className="w-full h-full object-cover"
-                          initial={{ opacity: 0, scale: 0.9 }}
-                          animate={{ opacity: avatarLoaded ? 1 : 0, scale: avatarLoaded ? 1 : 0.9 }}
-                          transition={{ duration: 0.4, ease: 'easeOut' }}
-                          onLoad={() => setAvatarLoaded(true)}
-                        />
-                      </div>
-                    ) : (
-                      <div className="w-full h-full bg-[#F8D9C4] flex items-center justify-center text-[#1C1C1E] text-4xl font-display">
-                        {userInitial}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Upload indicator overlay */}
-                  {uploading && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-full">
-                      <Loader2 className="w-6 h-6 text-white animate-spin" />
+                      <motion.img
+                        key={avatarPreview}
+                        src={avatarPreview}
+                        alt="Avatar"
+                        className="w-full h-full object-cover"
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: avatarLoaded ? 1 : 0, scale: avatarLoaded ? 1 : 0.9 }}
+                        transition={{ duration: 0.4, ease: 'easeOut' }}
+                        onLoad={() => setAvatarLoaded(true)}
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center font-display text-[42px] text-[#1C1C1E]">
+                      {userInitial}
                     </div>
                   )}
                 </div>
 
-                {/* Change Photo button */}
+                {/* Upload indicator overlay */}
+                {uploading && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-[34px]">
+                    <Loader2 className="w-6 h-6 text-white animate-spin" />
+                  </div>
+                )}
+
+                {/* Lime camera badge */}
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-1.5 -bottom-1.5 w-9 h-9 rounded-full bg-[#DCF24A] border-2 border-white dark:border-[var(--glass-solid)] flex items-center justify-center text-[#1C1C1E]"
+                >
+                  <Camera className="w-4 h-4" strokeWidth={2} />
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-2 min-w-0">
                 <button
+                  type="button"
                   onClick={() => setShowSourcePicker(true)}
                   disabled={uploading}
-                  className="h-9 px-4 rounded-full glass-tile bg-[var(--glass-tile)] text-sm font-semibold text-foreground hover:bg-[var(--glass-strong)] transition-colors disabled:opacity-50"
+                  className="h-11 px-[18px] rounded-full bg-[#1C1C1E] text-white text-[15px] font-medium disabled:opacity-50 dark:ring-1 dark:ring-white/10"
                 >
                   Change Photo
                 </button>
                 {(pendingImageBase64 || user?.avatar) && (
                   <button
+                    type="button"
                     onClick={handleRemovePhoto}
                     disabled={uploading || removingPhoto || saving}
-                    className="mt-2 text-xs font-medium text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
+                    className="h-11 px-[18px] rounded-full glass-tile bg-[var(--glass-strong)] text-foreground text-[15px] font-medium disabled:opacity-50"
                   >
                     {removingPhoto ? 'Removing…' : pendingImageBase64 ? 'Undo photo change' : 'Remove photo'}
                   </button>
                 )}
-
-                {/* Source picker modal */}
-                <AnimatePresence>
-                  {showSourcePicker && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 8 }}
-                      transition={{ duration: 0.15 }}
-                      className="mt-3 flex items-center gap-3"
-                    >
-                      <button
-                        onClick={() => cameraInputRef.current?.click()}
-                        className="flex items-center gap-2 px-4 h-10 glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] rounded-full text-sm font-medium text-foreground transition-colors active:scale-95"
-                      >
-                        <Camera className="w-4 h-4" />
-                        Camera
-                      </button>
-                      <button
-                        onClick={() => galleryInputRef.current?.click()}
-                        className="flex items-center gap-2 px-4 h-10 glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] rounded-full text-sm font-medium text-foreground transition-colors active:scale-95"
-                      >
-                        <ImageIcon className="w-4 h-4" />
-                        Gallery
-                      </button>
-                      <button
-                        onClick={() => setShowSourcePicker(false)}
-                        aria-label="Cancel photo change"
-                        className="w-10 h-10 flex items-center justify-center hover:bg-[var(--glass-tile)] rounded-full text-muted-foreground transition-colors"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Hidden file inputs */}
-                <input
-                  ref={cameraInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="user"
-                  aria-label="Take a profile photo"
-                  onChange={handleInputChange}
-                  className="hidden"
-                />
-                <input
-                  ref={galleryInputRef}
-                  type="file"
-                  accept="image/*"
-                  aria-label="Choose a profile photo"
-                  onChange={handleInputChange}
-                  className="hidden"
-                />
               </div>
-
-              {/* Name field */}
-              <div className="mb-4">
-                <label htmlFor="profile-name" className="block text-sm font-medium text-foreground/80 mb-1.5 ml-4">Name</label>
-                <input
-                  id="profile-name"
-                  type="text"
-                  autoComplete="name"
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  className="w-full h-12 px-5 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground placeholder:text-muted-foreground focus:bg-[var(--glass-strong)] focus:border-foreground/30 focus:ring-2 focus:ring-ring/30 outline-none text-sm font-medium transition-all"
-                  placeholder="Your name"
-                />
-              </div>
-
-              {/* Email field (read-only) */}
-              <div className="mb-6">
-                <label htmlFor="profile-email" className="block text-sm font-medium text-foreground/80 mb-1.5 ml-4">Email</label>
-                <div className="relative">
-                  <input
-                    id="profile-email"
-                    type="email"
-                    value={user?.email || ''}
-                    readOnly
-                    disabled
-                    className="w-full h-12 px-5 pr-11 rounded-full border border-[var(--glass-border)] bg-foreground/5 text-sm text-muted-foreground cursor-not-allowed"
-                  />
-                  <Lock className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/50" />
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-1.5 ml-4">
-                  Email cannot be changed
-                </p>
-              </div>
-
-              {/* Save button */}
-              <button
-                onClick={handleSave}
-                disabled={saving || !hasChanges}
-                className="w-full h-12 rounded-full bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(28,28,30,0.18)] dark:shadow-none transition-all active:scale-[0.98]"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  'Save'
-                )}
-              </button>
             </div>
-          </div>
+
+            {/* Camera / gallery picker */}
+            <AnimatePresence>
+              {showSourcePicker && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 8 }}
+                  transition={{ duration: 0.15 }}
+                  className="-mt-1 flex items-center gap-2 flex-wrap"
+                >
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    className="flex items-center gap-2 px-4 h-11 glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] rounded-full text-sm font-medium text-foreground transition-colors active:scale-95"
+                  >
+                    <Camera className="w-4 h-4" />
+                    Camera
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => galleryInputRef.current?.click()}
+                    className="flex items-center gap-2 px-4 h-11 glass-tile bg-[var(--glass-tile)] hover:bg-[var(--glass-strong)] rounded-full text-sm font-medium text-foreground transition-colors active:scale-95"
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                    Gallery
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowSourcePicker(false)}
+                    aria-label="Cancel photo change"
+                    className="w-11 h-11 flex items-center justify-center hover:bg-[var(--glass-tile)] rounded-full text-muted-foreground transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Hidden file inputs */}
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="user"
+              aria-label="Take a profile photo"
+              onChange={handleInputChange}
+              className="hidden"
+            />
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
+              aria-label="Choose a profile photo"
+              onChange={handleInputChange}
+              className="hidden"
+            />
+
+            {/* Name */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="profile-name" className="section-label pl-1.5">{t('auth.name', language)}</label>
+              <input
+                id="profile-name"
+                type="text"
+                autoComplete="name"
+                value={name}
+                onChange={e => setName(e.target.value)}
+                className="w-full h-14 px-5 rounded-full border border-[var(--glass-border)] bg-[var(--glass-strong)] text-base text-foreground placeholder:text-muted-foreground shadow-[0_8px_20px_rgba(120,70,80,0.08)] focus:ring-2 focus:ring-ring/30 outline-none transition-all"
+                placeholder="Your name"
+              />
+            </div>
+
+            {/* Email (read-only) */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="profile-email" className="section-label pl-1.5">{t('auth.email', language)}</label>
+              <div className="relative">
+                <input
+                  id="profile-email"
+                  type="email"
+                  value={user?.email || ''}
+                  readOnly
+                  disabled
+                  aria-describedby="profile-email-note"
+                  className="w-full h-14 px-5 pr-11 rounded-full border border-dashed border-foreground/20 bg-[var(--glass-tile)] text-base text-foreground/70 cursor-not-allowed"
+                />
+                <Lock className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/60" aria-hidden="true" />
+              </div>
+              <span id="profile-email-note" className="pl-1.5 text-xs text-muted-foreground">
+                Email cannot be changed
+              </span>
+            </div>
+
+            {/* Save */}
+            <button
+              type="submit"
+              disabled={saving || !hasChanges}
+              className="mt-1 w-full h-14 pl-[22px] pr-1.5 rounded-full bg-[#1C1C1E] text-white text-base font-medium flex items-center justify-between disabled:opacity-50 disabled:cursor-not-allowed transition-transform active:scale-[0.98] dark:ring-1 dark:ring-white/10"
+            >
+              {saving ? 'Saving...' : t('common.save', language)}
+              <span className="w-11 h-11 rounded-full bg-[#DCF24A] text-[#1C1C1E] flex items-center justify-center">
+                {saving ? <Loader2 className="w-[18px] h-[18px] animate-spin" /> : <Check className="w-[18px] h-[18px]" strokeWidth={2.4} />}
+              </span>
+            </button>
+          </form>
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

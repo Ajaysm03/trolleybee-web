@@ -57,12 +57,12 @@ export function RecurringSuggestions({ listId, language }: RecurringSuggestionsP
   };
 
   return (
-    <div className="mb-4">
+    <div>
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-1.5">
-          <RefreshCw className="w-3.5 h-3.5 text-foreground" />
-          <span className="text-xs font-semibold text-foreground uppercase tracking-wide">{t('recurring.buy_again', language)}</span>
+          <RefreshCw className="w-3.5 h-3.5 text-muted-foreground" />
+          <span className="text-[13px] font-medium text-muted-foreground uppercase tracking-[0.04em]">{t('recurring.buy_again', language)}</span>
           <span className="text-[10px] text-highlight-foreground bg-highlight font-semibold px-1.5 py-0.5 rounded-full">
             {visibleSuggestions.length}
           </span>

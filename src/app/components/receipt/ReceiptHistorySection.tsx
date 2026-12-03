@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
-  Receipt, Store, Calendar, ChevronDown, Check,
-  Search, X, Download, Trash2, RefreshCw, Filter, Loader2,
+  ChevronLeft, Search, X, Download, Trash2, RefreshCw, SlidersHorizontal, Loader2, RotateCcw,
 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useAuth } from '../../lib/AuthContext';
@@ -10,7 +9,7 @@ import { apiFetch } from '../../lib/api';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { useCurrency } from '../../lib/currencyContext';
-import { GlassTile, artForItem } from '../glass/GlassArt';
+import { GlassArt, GlassTile, ART_GLOW, artForItem, type GlassArtKey } from '../glass/GlassArt';
 
 /**
  * Make one CSV cell safe:
@@ -29,7 +28,12 @@ function localDateString(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-interface ReceiptHistoryRecord {
+/** First day of the current local month as YYYY-MM-DD (for the "This month" chip). */
+function monthStartString(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+}
+
+export interface ReceiptHistoryRecord {
   id: string;
   family_group_id?: string;
   store_name: string;
@@ -42,11 +46,66 @@ interface ReceiptHistoryRecord {
   created_at: string;
 }
 
+/** Short "28 Nov" style date for a local YYYY-MM-DD receipt date. */
+export function formatReceiptDate(dateStr: string, withYear = false): string {
+  try {
+    // "YYYY-MM-DD" is a local calendar day — don't let it be read as UTC midnight
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || '');
+    const date = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(dateStr);
+    if (isNaN(date.getTime())) return dateStr;
+    return date.toLocaleDateString('en-IN', withYear
+      ? { day: 'numeric', month: 'short', year: 'numeric' }
+      : { day: 'numeric', month: 'short' });
+  } catch {
+    return dateStr;
+  }
+}
+
+/** The illustration for a receipt: its first recognisable item, else a trolley. */
+export function receiptArt(receipt: Pick<ReceiptHistoryRecord, 'items'>): GlassArtKey {
+  for (const item of receipt.items || []) {
+    const art = artForItem(item.name);
+    if (art !== 'box') return art;
+  }
+  return 'trolley';
+}
+
+/** One-line summary of a receipt: "28 Nov · 14 items · Rahul". */
+export function receiptMeta(receipt: ReceiptHistoryRecord): string {
+  return [formatReceiptDate(receipt.receipt_date), `${receipt.item_count} items`, receipt.user_name]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** The glass art tile used beside a receipt (44px, rounded 16 by default). */
+export function ReceiptArtTile({ receipt, size = 44 }: { receipt: Pick<ReceiptHistoryRecord, 'items'>; size?: number }) {
+  const art = receiptArt(receipt);
+  const glow = ART_GLOW[art] ?? '#F3E4D4';
+  return (
+    <span
+      aria-hidden="true"
+      className="glass-tile flex-shrink-0 flex items-center justify-center"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size >= 44 ? 16 : 14,
+        background: `radial-gradient(circle at 50% 75%, ${glow}, transparent 72%), var(--glass-tile)`,
+      }}
+    >
+      <GlassArt art={art} size={Math.round(size * 0.78)} />
+    </span>
+  );
+}
+
 interface ReceiptHistorySectionProps {
   receipts: ReceiptHistoryRecord[];
   onRefresh: () => void;
   onReAddReceipt: (receipt: ReceiptHistoryRecord) => void;
   loading: boolean;
+  /** Back to the scanner (shows the round back button in the header). */
+  onBack?: () => void;
+  /** Receipt to open expanded when the page first shows. */
+  initialExpandedId?: string | null;
 }
 
 export function ReceiptHistorySection({
@@ -54,13 +113,16 @@ export function ReceiptHistorySection({
   onRefresh,
   onReAddReceipt,
   loading,
+  onBack,
+  initialExpandedId = null,
 }: ReceiptHistorySectionProps) {
   const { language } = useLanguage();
   const { user } = useAuth();
   const { currency } = useCurrency();
   const formatMoney = (n: number) =>
     new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(Number(n) || 0);
-  const [expandedReceipt, setExpandedReceipt] = useState<string | null>(null);
+  const [expandedReceipt, setExpandedReceipt] = useState<string | null>(initialExpandedId ?? receipts[0]?.id ?? null);
+  const [showAllItems, setShowAllItems] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [filterStore, setFilterStore] = useState('');
@@ -76,6 +138,13 @@ export function ReceiptHistorySection({
   const uniqueStores = useMemo(() => {
     const stores = new Set(receipts.map(r => r.store_name));
     return Array.from(stores).sort();
+  }, [receipts]);
+
+  // The two most-visited stores become quick filter chips
+  const topStores = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const r of receipts) counts[r.store_name] = (counts[r.store_name] || 0) + 1;
+    return Object.entries(counts).sort(([, a], [, b]) => b - a).slice(0, 2).map(([name]) => name);
   }, [receipts]);
 
   // Filtered receipts
@@ -108,6 +177,8 @@ export function ReceiptHistorySection({
   }, [receipts, searchQuery, filterStore, filterDateFrom, filterDateTo]);
 
   const hasActiveFilters = filterStore || filterDateFrom || filterDateTo;
+  const monthStart = monthStartString();
+  const thisMonthOn = filterDateFrom === monthStart && !filterDateTo;
 
   const clearFilters = () => {
     setFilterStore('');
@@ -163,7 +234,7 @@ export function ReceiptHistorySection({
     }
 
     // BOM so Excel opens UTF-8 (currency symbols, Indian-language names) correctly
-    const csvContent = '\uFEFF' + rows.join('\r\n');
+    const csvContent = '﻿' + rows.join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -177,19 +248,7 @@ export function ReceiptHistorySection({
     toast.success(t('receipt.exportSuccess', language));
   }, [filteredReceipts, currency, language]);
 
-  const formatDate = (dateStr: string) => {
-    try {
-      // "YYYY-MM-DD" is a local calendar day — don't let it be read as UTC midnight
-      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || '');
-      const date = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(dateStr);
-      if (isNaN(date.getTime())) return dateStr;
-      return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-    } catch {
-      return dateStr;
-    }
-  };
-
-  const handleTouchStart = (e: React.TouchEvent, id: string) => {
+  const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
   };
 
@@ -202,313 +261,338 @@ export function ReceiptHistorySection({
     }
   };
 
-  const getStoreColor = (name: string) => {
-    // Orchard Glass accents: lime, apricot, blush, sage, butter
-    const colors = ['#DCF24A', '#F7BE8A', '#F2B6C6', '#CFE2B0', '#F8D27A'];
-    let hash = 0;
-    for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-    return colors[Math.abs(hash) % colors.length];
-  };
+  // Shared chip look (40px pill; dark when selected)
+  const chip = (on: boolean) =>
+    `h-10 px-3.5 rounded-full border text-sm font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
+      on
+        ? 'bg-[#1C1C1E] border-[#1C1C1E] text-white dark:bg-foreground dark:border-foreground dark:text-background'
+        : 'bg-[var(--glass-tile)] border-[var(--glass-border)] text-foreground hover:bg-foreground/10'
+    }`;
+  const roundGlassBtn =
+    'flex-shrink-0 w-11 h-11 rounded-full bg-[var(--glass-tile)] border border-[var(--glass-border)] text-foreground flex items-center justify-center hover:bg-foreground/10 transition-colors';
 
-  if (receipts.length === 0 && !loading) return null;
+  const VISIBLE_LINES = 3;
 
   return (
-    <div className="mt-6">
-      {/* Section header */}
-      <div className="flex items-center gap-2 mb-3">
-        <Receipt className="w-4 h-4 text-foreground" />
-        <h2 className="font-display text-xl text-foreground">{t('receipt.historyTitle', language)}</h2>
-        <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-highlight text-highlight-foreground">
-          {receipts.length}
-        </span>
-        <div className="flex items-center gap-1.5 ml-auto">
-          <button
-            onClick={onRefresh}
-            disabled={loading}
-            className="p-2.5 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground hover:bg-foreground/10 transition-colors"
-            title="Refresh"
-            aria-label="Refresh receipt history"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+    <section className="flex flex-col gap-3" aria-label={t('receipt.historyTitle', language)}>
+      {/* ── Header: back · title · Export CSV ── */}
+      <div className="flex items-center gap-3">
+        {onBack && (
+          <button type="button" onClick={onBack} aria-label={t('common.back', language)} className={roundGlassBtn}>
+            <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
           </button>
-          <button
-            onClick={handleExportCSV}
-            className="p-2.5 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground hover:bg-foreground/10 transition-colors"
-            title={t('receipt.exportCSV', language)}
-            aria-label="Export receipts as CSV"
-          >
-            <Download className="w-4 h-4" />
-          </button>
-        </div>
+        )}
+        <h1 className="flex-1 min-w-0 text-[32px] leading-[1.05] font-light tracking-[-0.03em] text-foreground truncate">
+          {t('receipt.historyTitle', language)}
+        </h1>
+        <button
+          type="button"
+          onClick={handleExportCSV}
+          disabled={receipts.length === 0}
+          title={t('receipt.exportCSV', language)}
+          aria-label="Export receipts as CSV"
+          className="flex-shrink-0 h-11 px-3.5 rounded-full bg-[var(--glass-tile)] border border-[var(--glass-border)] text-foreground text-sm font-medium flex items-center gap-1.5 hover:bg-foreground/10 transition-colors disabled:opacity-40"
+        >
+          <Download className="w-4 h-4" />
+          {t('receipt.exportCSV', language)}
+        </button>
       </div>
 
-      {/* Search & Filter bar */}
-      <div className="space-y-2 mb-3">
-        <div className="flex gap-2">
-          <div className="flex-1 relative">
-            <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder={t('receipt.searchPlaceholder', language)}
-              aria-label={t('receipt.searchPlaceholder', language)}
-              className="w-full pl-9 pr-8 py-2.5 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground placeholder:text-muted-foreground/70 outline-none focus:border-foreground/40"
-              style={{ backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)' }}
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+      {/* ── Search ── */}
+      <label
+        htmlFor="receipt-history-search"
+        className="h-[50px] px-4 rounded-full bg-[var(--glass-tile)] border border-[var(--glass-border)] flex items-center gap-2.5 text-muted-foreground focus-within:border-foreground/40"
+        style={{ backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' }}
+      >
+        <Search className="w-[18px] h-[18px] flex-shrink-0" />
+        <input
+          id="receipt-history-search"
+          type="search"
+          value={searchQuery}
+          onChange={e => setSearchQuery(e.target.value)}
+          placeholder={t('receipt.searchPlaceholder', language)}
+          aria-label={t('receipt.searchPlaceholder', language)}
+          className="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-foreground placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+        />
+        {searchQuery && (
           <button
-            onClick={() => setShowFilters(!showFilters)}
-            aria-label="Toggle filters"
-            aria-expanded={showFilters}
-            className={`px-3.5 py-2 rounded-full border text-sm flex items-center gap-1.5 transition-colors ${
-              hasActiveFilters
-                ? 'bg-foreground border-foreground text-background'
-                : 'border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground hover:bg-foreground/10'
-            }`}
+            type="button"
+            onClick={() => setSearchQuery('')}
+            aria-label="Clear search"
+            className="w-8 h-8 -mr-2 rounded-full flex items-center justify-center hover:text-foreground"
           >
-            <Filter className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
-        </div>
+        )}
+      </label>
 
-        {/* Expandable filters */}
-        <AnimatePresence>
-          {showFilters && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
-              <div className="glass rounded-[22px] p-3.5 space-y-2.5">
-                <div>
-                  <label htmlFor="receipt-filter-store" className="text-xs text-muted-foreground font-medium">{t('receipt.filterStore', language)}</label>
-                  <select
-                    id="receipt-filter-store"
-                    value={filterStore}
-                    onChange={e => setFilterStore(e.target.value)}
-                    className="w-full mt-1 px-3.5 py-2 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground outline-none focus:border-foreground/40"
-                  >
-                    <option value="">{t('receipt.filterAllStores', language)}</option>
-                    {uniqueStores.map(store => (
-                      <option key={store} value={store}>{store}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label htmlFor="receipt-filter-from" className="text-xs text-muted-foreground font-medium">{t('receipt.filterFrom', language)}</label>
-                    <input
-                      id="receipt-filter-from"
-                      type="date"
-                      value={filterDateFrom}
-                      onChange={e => setFilterDateFrom(e.target.value)}
-                      className="w-full mt-1 px-3.5 py-2 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground outline-none focus:border-foreground/40"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="receipt-filter-to" className="text-xs text-muted-foreground font-medium">{t('receipt.filterTo', language)}</label>
-                    <input
-                      id="receipt-filter-to"
-                      type="date"
-                      value={filterDateTo}
-                      onChange={e => setFilterDateTo(e.target.value)}
-                      className="w-full mt-1 px-3.5 py-2 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground outline-none focus:border-foreground/40"
-                    />
-                  </div>
-                </div>
-                {hasActiveFilters && (
-                  <button
-                    onClick={clearFilters}
-                    className="text-xs text-foreground underline underline-offset-2 hover:opacity-70 font-medium"
-                  >
-                    {t('receipt.clearFilters', language)}
-                  </button>
-                )}
+      {/* ── Filter chips ── */}
+      <div role="group" aria-label="Filter receipts" className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 pb-0.5 [scrollbar-width:none]">
+        <button
+          type="button"
+          aria-pressed={!hasActiveFilters}
+          onClick={() => { setFilterStore(''); setFilterDateFrom(''); setFilterDateTo(''); }}
+          className={chip(!hasActiveFilters)}
+        >
+          {t('receipt.filterAllStores', language)}
+        </button>
+        {topStores.map(store => (
+          <button
+            key={store}
+            type="button"
+            aria-pressed={filterStore === store}
+            onClick={() => setFilterStore(filterStore === store ? '' : store)}
+            className={`${chip(filterStore === store)} max-w-[160px] truncate`}
+          >
+            {store}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-pressed={thisMonthOn}
+          onClick={() => {
+            if (thisMonthOn) { setFilterDateFrom(''); }
+            else { setFilterDateFrom(monthStart); setFilterDateTo(''); }
+          }}
+          className={chip(thisMonthOn)}
+        >
+          {t('receipt.statsTitle', language)}
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowFilters(!showFilters)}
+          aria-label="Toggle filters"
+          aria-expanded={showFilters}
+          className={`${chip(showFilters)} w-10 px-0 flex items-center justify-center`}
+        >
+          <SlidersHorizontal className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={loading}
+          title="Refresh"
+          aria-label="Refresh receipt history"
+          className={`${chip(false)} w-10 px-0 flex items-center justify-center`}
+        >
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+        </button>
+      </div>
+
+      {/* Expandable filters (store + date range) */}
+      <AnimatePresence>
+        {showFilters && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="glass rounded-[24px] p-4 space-y-3">
+              <div>
+                <label htmlFor="receipt-filter-store" className="section-label">{t('receipt.filterStore', language)}</label>
+                <select
+                  id="receipt-filter-store"
+                  value={filterStore}
+                  onChange={e => setFilterStore(e.target.value)}
+                  className="w-full mt-1.5 h-11 px-4 text-[15px] rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground outline-none focus:border-foreground/40"
+                >
+                  <option value="">{t('receipt.filterAllStores', language)}</option>
+                  {uniqueStores.map(store => (
+                    <option key={store} value={store}>{store}</option>
+                  ))}
+                </select>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="receipt-filter-from" className="section-label">{t('receipt.filterFrom', language)}</label>
+                  <input
+                    id="receipt-filter-from"
+                    type="date"
+                    value={filterDateFrom}
+                    onChange={e => setFilterDateFrom(e.target.value)}
+                    className="w-full mt-1.5 h-11 px-3.5 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground outline-none focus:border-foreground/40"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="receipt-filter-to" className="section-label">{t('receipt.filterTo', language)}</label>
+                  <input
+                    id="receipt-filter-to"
+                    type="date"
+                    value={filterDateTo}
+                    onChange={e => setFilterDateTo(e.target.value)}
+                    className="w-full mt-1.5 h-11 px-3.5 text-sm rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground outline-none focus:border-foreground/40"
+                  />
+                </div>
+              </div>
+              {(hasActiveFilters || searchQuery) && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="h-11 text-sm text-foreground underline underline-offset-[3px] font-medium hover:opacity-70"
+                >
+                  {t('receipt.clearFilters', language)}
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* Receipt list */}
+      {/* ── States ── */}
       {loading && receipts.length === 0 && (
-        <div className="text-center py-4">
-          <Loader2 className="w-5 h-5 animate-spin text-muted-foreground mx-auto" />
+        <div className="glass rounded-[28px] py-8 flex justify-center">
+          <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+        </div>
+      )}
+
+      {receipts.length === 0 && !loading && (
+        <div className="glass rounded-[28px] px-5 py-7 flex flex-col items-center text-center gap-2 glass-rise">
+          <GlassTile art="notepad" size={64} radius={22} />
+          <p className="mt-1 text-[17px] font-medium text-foreground">{t('receipt.historyEmpty', language)}</p>
+          <p className="text-sm text-muted-foreground">{t('receipt.historyEmptyHint', language)}</p>
         </div>
       )}
 
       {filteredReceipts.length === 0 && !loading && receipts.length > 0 && (
-        <div className="text-center py-6 text-muted-foreground">
-          <Search className="w-8 h-8 mx-auto mb-2 opacity-40" />
-          <p className="text-sm">{t('receipt.noResults', language)}</p>
+        <div className="glass rounded-[28px] px-5 py-7 flex flex-col items-center text-center gap-2">
+          <span className="w-11 h-11 rounded-full bg-[var(--glass-tile)] border border-[var(--glass-border)] flex items-center justify-center text-muted-foreground">
+            <Search className="w-5 h-5" />
+          </span>
+          <p className="text-[15px] text-muted-foreground">{t('receipt.noResults', language)}</p>
         </div>
       )}
 
-      <div className="space-y-2.5">
-        {filteredReceipts.map((receipt) => {
-          const storeColor = getStoreColor(receipt.store_name);
-          const isExpanded = expandedReceipt === receipt.id;
-          const isSwiped = swipedId === receipt.id;
-          const isDeleting = deletingId === receipt.id;
+      {/* ── Receipts ── */}
+      {filteredReceipts.map((receipt, idx) => {
+        const isExpanded = expandedReceipt === receipt.id;
+        const isSwiped = swipedId === receipt.id;
+        const isDeleting = deletingId === receipt.id;
+        const allShown = showAllItems === receipt.id;
+        const lines = allShown ? receipt.items : receipt.items.slice(0, VISIBLE_LINES);
+        const hidden = receipt.items.length - lines.length;
+        const delay = Math.min(idx, 6) * 0.06;
 
-          return (
-            <div key={receipt.id} className="relative overflow-hidden rounded-[24px]">
-              {/* Delete button behind the card (swipe reveal) */}
-              <div className="absolute right-0 top-0 bottom-0 w-20 bg-destructive flex items-center justify-center rounded-r-[24px]">
-                <button
-                  onClick={() => handleDelete(receipt.id)}
-                  disabled={isDeleting}
-                  aria-label={`Delete receipt from ${receipt.store_name}`}
-                  tabIndex={isSwiped ? 0 : -1}
-                  className="text-white p-2"
-                >
-                  {isDeleting ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                  ) : (
-                    <Trash2 className="w-5 h-5" />
-                  )}
-                </button>
-              </div>
-
-              <motion.div
-                animate={{ x: isSwiped ? -72 : 0 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 35 }}
-                className="bg-[var(--glass-solid)] rounded-[24px] border border-[var(--glass-border)] shadow-[var(--glass-shadow)] relative z-10 overflow-hidden"
-                onTouchStart={(e) => handleTouchStart(e, receipt.id)}
-                onTouchEnd={(e) => handleTouchEnd(e, receipt.id)}
+        return (
+          <motion.div
+            key={receipt.id}
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay, ease: [0.2, 0.8, 0.2, 1] }}
+            className={`relative overflow-hidden ${isExpanded ? 'rounded-[28px]' : 'rounded-[24px]'}`}
+          >
+            {/* Delete button behind the card (swipe reveal) */}
+            <div className="absolute right-0 top-0 bottom-0 w-20 bg-destructive flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => handleDelete(receipt.id)}
+                disabled={isDeleting}
+                aria-label={`Delete receipt from ${receipt.store_name}`}
+                tabIndex={isSwiped ? 0 : -1}
+                className="text-white w-11 h-11 flex items-center justify-center"
               >
-                {/* Receipt header */}
-                <button
-                  onClick={() => {
-                    if (isSwiped) { setSwipedId(null); return; }
-                    setExpandedReceipt(isExpanded ? null : receipt.id);
-                  }}
-                  aria-expanded={isExpanded}
-                  className="w-full px-4 py-3.5 flex items-center gap-3 text-left hover:bg-foreground/5 transition-colors"
-                >
-                  <div
-                    className="glass-tile w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 font-display text-lg text-foreground"
-                    style={{ background: `radial-gradient(circle at 50% 74%, ${storeColor}, transparent 80%), var(--glass-tile)` }}
+                {isDeleting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Trash2 className="w-5 h-5" />}
+              </button>
+            </div>
+
+            <motion.div
+              animate={{ x: isSwiped ? -72 : 0 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 35 }}
+              className={`glass relative z-10 ${isExpanded ? 'rounded-[28px] p-3.5 flex flex-col gap-2.5' : 'rounded-[24px]'}`}
+              onTouchStart={handleTouchStart}
+              onTouchEnd={(e) => handleTouchEnd(e, receipt.id)}
+            >
+              {/* Summary row (tap to open / close) */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSwiped) { setSwipedId(null); return; }
+                  setExpandedReceipt(isExpanded ? null : receipt.id);
+                }}
+                aria-expanded={isExpanded}
+                className={`w-full flex items-center gap-3 text-left ${isExpanded ? '' : 'h-[68px] pl-3 pr-[18px]'}`}
+              >
+                <ReceiptArtTile receipt={receipt} />
+                <span className="flex-1 min-w-0 flex flex-col">
+                  <span className={`${isExpanded ? 'text-[17px]' : 'text-base'} font-medium text-foreground truncate`}>
+                    {receipt.store_name}
+                  </span>
+                  <span className="text-[13px] text-muted-foreground truncate">
+                    {isExpanded
+                      ? [formatReceiptDate(receipt.receipt_date), `${receipt.item_count} items`, `${t('receipt.scannedBy', language)} ${receipt.user_name}`].join(' · ')
+                      : receiptMeta(receipt)}
+                  </span>
+                </span>
+                <span className={`${isExpanded ? 'text-[17px]' : 'text-base'} font-medium text-foreground flex-shrink-0`}>
+                  {formatMoney(receipt.total)}
+                </span>
+              </button>
+
+              {/* Expanded: item lines + actions */}
+              <AnimatePresence initial={false}>
+                {isExpanded && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="overflow-hidden flex flex-col gap-2.5"
                   >
-                    {receipt.store_name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm text-foreground truncate">
-                      {receipt.store_name}
-                    </p>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
-                        {formatDate(receipt.receipt_date)}
-                      </span>
-                      <span>·</span>
-                      <span>{receipt.item_count} items</span>
-                      {receipt.list_name && (
-                        <>
-                          <span>·</span>
-                          <span className="truncate max-w-[80px]">{receipt.list_name}</span>
-                        </>
+                    <div className="py-1 border-t border-foreground/[0.08] flex flex-col">
+                      {lines.map((item, i) => (
+                        <div key={i} className="min-h-[46px] flex items-center gap-2.5">
+                          <GlassTile art={artForItem(item.name)} size={38} radius={13} fill={0.79} />
+                          <span className="flex-1 min-w-0 text-[15px] text-foreground truncate">
+                            {item.name}
+                            {(item.quantity > 1 || item.unit !== 'pieces') && (
+                              <span className="ml-1.5 text-[13px] text-muted-foreground">
+                                {item.quantity > 1 ? `×${item.quantity}` : ''}{item.unit !== 'pieces' ? ` ${item.unit}` : ''}
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-[15px] font-medium text-foreground flex-shrink-0">{formatMoney(item.price)}</span>
+                        </div>
+                      ))}
+                      {hidden > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllItems(receipt.id)}
+                          className="self-start min-h-[32px] pl-12 text-[13px] text-muted-foreground hover:text-foreground"
+                        >
+                          {`+ ${hidden} more`}
+                        </button>
                       )}
                     </div>
-                  </div>
-                  <div className="text-right flex-shrink-0 flex flex-col items-end gap-1">
-                    <p className="font-display text-lg leading-none text-foreground">
-                      {formatMoney(receipt.total)}
-                    </p>
-                    <div
-                      className="w-6 h-6 rounded-full flex items-center justify-center"
-                      style={{
-                        background: isExpanded ? '#DCF24A' : 'color-mix(in srgb, var(--foreground) 8%, transparent)',
-                        transition: 'transform 0.25s ease, background 0.2s',
-                        transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                      }}
-                    >
-                      <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
-                    </div>
-                  </div>
-                </button>
 
-                {/* Expanded items */}
-                <AnimatePresence>
-                  {isExpanded && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.2 }}
-                      className="overflow-hidden"
-                    >
-                      <div className="border-t border-[var(--glass-border)]">
-                        <div className="px-4 py-2">
-                          {receipt.items.map((item, idx) => (
-                            <div key={idx}>
-                              <div className="flex items-center gap-2.5 py-2">
-                                <div className="relative flex-shrink-0">
-                                  <GlassTile art={artForItem(item.name)} size={32} />
-                                  <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#DCF24A] flex items-center justify-center">
-                                    <Check className="w-2 h-2 text-[#1C1C1E]" strokeWidth={3} />
-                                  </span>
-                                </div>
-                                <span className="flex-1 text-sm text-foreground truncate">{item.name}</span>
-                                <span className="text-xs text-muted-foreground flex-shrink-0 mr-2">
-                                  {item.quantity > 1 ? `×${item.quantity}` : ''}{item.unit !== 'pieces' ? ` ${item.unit}` : ''}
-                                </span>
-                                <span className="text-sm font-semibold text-foreground flex-shrink-0">
-                                  {formatMoney(item.price)}
-                                </span>
-                              </div>
-                              {idx < receipt.items.length - 1 && <div className="h-px bg-[var(--glass-border)] ml-[42px]" />}
-                            </div>
-                          ))}
-                        </div>
-                        {/* Footer */}
-                        <div className="px-4 py-2 border-t border-[var(--glass-border)] flex items-center justify-between">
-                          <span className="text-[11px] text-muted-foreground">
-                            {t('receipt.scannedBy', language)} {receipt.user_name}
-                          </span>
-                          <span className="font-display text-lg text-foreground">
-                            {formatMoney(receipt.total)}
-                          </span>
-                        </div>
-                        {/* Action buttons — pill style */}
-                        <div className="px-4 pb-3.5 pt-1.5 flex gap-2.5">
-                          <button
-                            onClick={(e) => { e.stopPropagation(); onReAddReceipt(receipt); }}
-                            className="flex-1 h-9 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-[0.97]"
-                            style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
-                          >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                            {t('receipt.reAddToList', language)}
-                          </button>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleDelete(receipt.id); }}
-                            disabled={isDeleting}
-                            className="h-9 px-4 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-[0.97]"
-                            style={{ background: 'color-mix(in srgb, var(--destructive) 10%, transparent)', border: '1px solid color-mix(in srgb, var(--destructive) 30%, transparent)', color: 'var(--destructive)' }}
-                          >
-                            {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-                            {t('common.delete', language)}
-                          </button>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onReAddReceipt(receipt); }}
+                        className="flex-1 min-w-0 h-[50px] pl-[5px] pr-4 rounded-full bg-[#1C1C1E] text-white text-[15px] font-medium flex items-center gap-2.5 active:scale-[0.98] transition-transform"
+                      >
+                        <span className="w-10 h-10 flex-shrink-0 rounded-full bg-[#DCF24A] text-[#1C1C1E] flex items-center justify-center">
+                          <RotateCcw className="w-[18px] h-[18px]" strokeWidth={2.2} />
+                        </span>
+                        <span className="truncate">{t('receipt.reAddToList', language)}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleDelete(receipt.id); }}
+                        disabled={isDeleting}
+                        aria-label={`${t('common.delete', language)} receipt from ${receipt.store_name}`}
+                        className="flex-shrink-0 w-[50px] h-[50px] rounded-full bg-[var(--glass-tile)] border border-[var(--glass-border)] text-destructive flex items-center justify-center hover:bg-destructive/10 transition-colors"
+                      >
+                        {isDeleting ? <Loader2 className="w-[18px] h-[18px] animate-spin" /> : <Trash2 className="w-[18px] h-[18px]" />}
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          </motion.div>
+        );
+      })}
+    </section>
   );
 }

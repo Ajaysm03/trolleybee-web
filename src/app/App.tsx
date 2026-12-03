@@ -5,7 +5,7 @@ import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { CurrencyProvider } from './lib/currencyContext';
 import { router } from './routes';
-import { Loader2 } from 'lucide-react';
+import { SplashScreen } from './components/auth/RouteGuards';
 import { GlassArt, GlassArtSprite } from './components/glass/GlassArt';
 import { GlassBlobs } from './components/glass/GlassField';
 
@@ -82,17 +82,7 @@ function AuthGate() {
     }
   }, [loading]);
 
-  if (!ready) {
-    return (
-      <div className="h-dvh flex flex-col items-center justify-center relative">
-        <div className="glass-strong w-28 h-28 rounded-[36px] flex items-center justify-center mb-6 glass-rise">
-          <GlassArt art="trolley" size={84} />
-        </div>
-        <h1 className="wordmark text-4xl text-foreground mb-2">trolleybee</h1>
-        <Loader2 className="w-6 h-6 text-foreground/70 animate-spin mt-4" aria-label="Loading" />
-      </div>
-    );
-  }
+  if (!ready) return <SplashScreen />;
 
   return <RouterProvider router={router} />;
 }

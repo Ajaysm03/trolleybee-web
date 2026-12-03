@@ -188,14 +188,14 @@ export function PriceComparison({ receipts, currencySymbol }: PriceComparisonPro
   };
 
   return (
-    <div className="mt-6 glass rounded-[28px] p-4">
+    <div className="glass rounded-[28px] p-4">
       <button
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
-        className="w-full flex items-center gap-2"
+        className="w-full min-h-[44px] flex items-center gap-2"
       >
         <BarChart3 className="w-4 h-4 text-foreground" />
-        <h2 className="font-display text-xl text-foreground">{t('receipt.priceComparison', language)}</h2>
+        <h2 className="text-[17px] font-medium text-foreground">{t('receipt.priceComparison', language)}</h2>
         <span className="text-xs text-muted-foreground ml-1">({itemPriceMap.length} items)</span>
         <ChevronDown className={`w-4 h-4 text-muted-foreground ml-auto transition-transform ${expanded ? 'rotate-180' : ''}`} />
       </button>

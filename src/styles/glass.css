@@ -66,3 +66,10 @@
 @media (prefers-reduced-motion: reduce) {
   [style*='gb-'], [style*='os-'], .glass-rise { animation: none !important; }
 }
+
+/* ── Orchard Glass type scale (matches the design canvas) ── */
+.page-title { font-family: 'Inter Tight', system-ui, sans-serif; font-size: 40px; line-height: 1.05; font-weight: 300; letter-spacing: -0.03em; color: var(--foreground); }
+@media (min-width: 1280px) { .page-title { font-size: 56px; line-height: 1; } }
+.page-sub { font-size: 14px; line-height: 1.4; color: var(--muted-foreground); }
+.section-label { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground); }
+.card-title { font-family: var(--font-display); font-size: 22px; font-weight: 400; letter-spacing: -0.01em; line-height: 1.2; }

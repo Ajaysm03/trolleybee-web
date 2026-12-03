@@ -1,17 +1,13 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import {
-  TrendingUp, ShoppingBag, List, Wallet, Target, PieChart as PieChartIcon,
-} from 'lucide-react';
 import { useData } from '../../lib/DataContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
 import type { GroceryItem, ItemCategory } from '../../lib/types';
-import { GlassArt, GlassTile, CATEGORY_ART, artForItem, type GlassArtKey } from '../glass/GlassArt';
+import { GlassArt, GlassTile, CATEGORY_ART, ART_GLOW, artForItem, artForListIcon, type GlassArtKey } from '../glass/GlassArt';
 import { getLocalizedItemName } from '../../lib/i18n';
 import { motion } from 'motion/react';
 import {
-  LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList,
+  BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, LabelList,
 } from 'recharts';
 import { FamilyBudgetGoal } from '../settings/FamilyBudgetGoal';
 import { BudgetReportExport } from './BudgetReportExport';
@@ -50,9 +46,6 @@ const CATEGORY_COLORS: Record<string, string> = {
   baby: APRICOT,
   other: SAGE,
 };
-
-/** Shared Orchard Glass card shell for each analytics section. */
-const SECTION_CARD = 'glass rounded-[28px] p-5 mb-6';
 
 /**
  * Custom Y-axis tick for the Top Items chart.
@@ -245,350 +238,351 @@ export function AnalyticsPage() {
   // Amount with the family's currency symbol, no decimals (e.g. "₹1,250")
   const money = (n: number) =>
     new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(Number(n) || 0);
+  // Short amount for tiles and the bar tag (e.g. "₹8.4K")
+  const moneyShort = (n: number) =>
+    new Intl.NumberFormat('en-IN', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(Number(n) || 0);
 
-  const StatCard = ({ icon, label, value, color, sub }: {
-    icon: React.ReactNode; label: string; value: string; color: string; sub?: React.ReactNode;
-  }) => (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-      className="glass rounded-[28px] p-4"
-    >
-      {/* Narrow phones: icon above the text so labels aren't cut off; side by side from 420px */}
-      <div className="flex flex-col items-start gap-2 min-[420px]:flex-row min-[420px]:items-center min-[420px]:gap-3">
-        <div className={`w-9 h-9 min-[420px]:w-10 min-[420px]:h-10 flex-shrink-0 rounded-full flex items-center justify-center ${color}`}>{icon}</div>
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground leading-tight line-clamp-2">{label}</p>
-          <p className="font-display text-2xl leading-tight text-foreground break-words">{value}</p>
-          {sub}
-        </div>
-      </div>
-    </motion.div>
+  // ── Last six local months for the bar chart (empty months show as 0) ──
+  const sixMonths = useMemo(() => {
+    const byMonth: Record<string, number> = {};
+    for (const item of analytics.purchasedItems) {
+      const m = purchaseMonth(item);
+      const spend = itemSpend(item);
+      if (m && spend > 0) byMonth[m] = (byMonth[m] || 0) + spend;
+    }
+    const now = new Date();
+    const rows = [];
+    for (let k = 5; k >= 0; k--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
+      const key = localMonthKey(d);
+      rows.push({
+        key,
+        month: d.toLocaleDateString('en', { month: 'short' }),
+        full: monthLabel(key),
+        amount: round2(byMonth[key] || 0),
+        current: k === 0,
+      });
+    }
+    return rows;
+  }, [analytics.purchasedItems]);
+
+  // Family monthly goal → "x% under / over budget" chip
+  const budgetChip = (() => {
+    if (!familyBudget || familyBudget <= 0) return null;
+    const pct = Math.round((analytics.thisMonthSpent / familyBudget) * 100);
+    if (pct > 100) return { text: `${pct - 100}% · ${t('analytics.over_budget', language)}`, over: true };
+    return { text: `${100 - pct}% · ${t('analytics.under_budget', language)}`, over: false };
+  })();
+
+  const listSpentTotal = analytics.listBudgetData.reduce((s, l) => s + l.spent, 0);
+  const hasPurchases = analytics.totalBought > 0;
+
+  const exportButton = analytics.listBudgetData.length > 0 ? (
+    <BudgetReportExport
+      language={language}
+      familyName={family?.name || 'Family'}
+      totalBudget={analytics.totalBudget}
+      totalSpent={listSpentTotal}
+      overallPercentage={analytics.overallBudgetPercentage}
+      overBudgetCount={analytics.overBudgetCount}
+      totalSavings={analytics.totalSavings}
+      listBreakdowns={analytics.listBudgetData}
+      thisMonthSpent={analytics.thisMonthSpent}
+      familyMonthlyBudget={familyBudget}
+    />
+  ) : null;
+
+  const rise = (delay: number) => ({
+    initial: { opacity: 0, y: 18 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.7, delay, ease: [0.2, 0.8, 0.2, 1] as const },
+  });
+
+  const SectionLabel = ({ children }: { children: React.ReactNode }) => (
+    <h2 className="mx-1 mt-2 text-[13px] font-medium uppercase tracking-[0.04em] text-muted-foreground">{children}</h2>
   );
 
-  const CustomPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }: any) => {
-    if (percent < 0.05) return null;
-    const RADIAN = Math.PI / 180;
-    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-    const x = cx + radius * Math.cos(-midAngle * RADIAN);
-    const y = cy + radius * Math.sin(-midAngle * RADIAN);
-    return (
-      <text x={x} y={y} fill={analytics.categoryBreakdown[index]?.color === INK ? 'var(--background)' : '#1C1C1E'} textAnchor="middle" dominantBaseline="central" fontSize={11} fontWeight={600}>
-        {`${(percent * 100).toFixed(0)}%`}
-      </text>
-    );
-  };
+  const pctTone = (pct: number, over: boolean) =>
+    over ? 'text-destructive' : pct >= 80 ? 'text-warning' : 'text-success';
+  const barTone = (pct: number, over: boolean) =>
+    over ? 'bg-destructive' : pct >= 80 ? 'bg-warning' : 'bg-[#DCF24A]';
 
   return (
-    <div className="p-4 max-w-3xl mx-auto">
-      <h1 className="font-display text-4xl text-foreground mb-6">{t('analytics.title', language)}</h1>
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 gap-3 mb-8">
-        <StatCard
-          icon={<Wallet className="w-5 h-5 text-[#1C1C1E]" />}
-          label={t('analytics.total_spent', language)}
-          value={money(analytics.totalSpent)}
-          color="bg-highlight"
-        />
-        <StatCard
-          icon={<ShoppingBag className="w-5 h-5 text-foreground" />}
-          label={t('analytics.items_bought', language)}
-          value={String(analytics.totalBought)}
-          color="glass-tile bg-[var(--glass-tile)]"
-        />
-        <StatCard
-          icon={<List className="w-5 h-5 text-foreground" />}
-          label={t('analytics.lists_completed', language)}
-          value={String(analytics.archivedLists)}
-          color="glass-tile bg-[var(--glass-tile)]"
-        />
-        <StatCard
-          icon={<TrendingUp className="w-5 h-5 text-background" />}
-          label={t('analytics.active_lists', language)}
-          value={String(analytics.activeLists)}
-          color="bg-foreground"
-        />
+    <div className="px-4 pt-2 pb-4 max-w-3xl mx-auto flex flex-col gap-3.5">
+      {/* Header: title + export report */}
+      <div className="px-1 flex items-center justify-between gap-3">
+        <h1 className="m-0 text-[36px] leading-[1.05] font-light tracking-[-0.03em] text-foreground">{t('analytics.title', language)}</h1>
+        {exportButton}
       </div>
 
-      {/* ═══════ Family Monthly Budget Goal ═══════ */}
-      <FamilyBudgetGoal thisMonthSpent={analytics.thisMonthSpent} />
-
-      {/* ═══════ Budget vs Actual ═══════ */}
-      {analytics.budgetVsActual.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-          className={SECTION_CARD}
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <Target className="w-4 h-4 text-foreground" />
-              <h3 className="font-display text-xl text-foreground">{t('analytics.budget_vs_actual', language)}</h3>
-            </div>
-            {analytics.listBudgetData.length > 0 && (
-              <BudgetReportExport
-                language={language}
-                familyName={family?.name || 'Family'}
-                totalBudget={analytics.totalBudget}
-                totalSpent={analytics.listBudgetData.reduce((s, l) => s + l.spent, 0)}
-                overallPercentage={analytics.overallBudgetPercentage}
-                overBudgetCount={analytics.overBudgetCount}
-                totalSavings={analytics.totalSavings}
-                listBreakdowns={analytics.listBudgetData}
-                thisMonthSpent={analytics.thisMonthSpent}
-                familyMonthlyBudget={familyBudget}
-              />
-            )}
-          </div>
-
-          {/* Overall budget bar */}
-          <div className="mb-4">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs text-muted-foreground">{t('analytics.budget_used', language)}</span>
-              <span className={`text-xs font-bold ${
-                analytics.overallBudgetPercentage > 100 ? 'text-destructive'
-                  : analytics.overallBudgetPercentage > 80 ? 'text-warning'
-                    : 'text-success'
-              }`}>
-                {analytics.overallBudgetPercentage}%
-              </span>
-            </div>
-            <div className="h-2.5 bg-foreground/10 rounded-full overflow-hidden">
-              <motion.div
-                className={`h-full rounded-full ${
-                  analytics.overallBudgetPercentage > 100 ? 'bg-destructive'
-                    : analytics.overallBudgetPercentage > 80 ? 'bg-warning'
-                      : 'bg-highlight'
-                }`}
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.min(analytics.overallBudgetPercentage, 100)}%` }}
-                transition={{ duration: 0.8, ease: 'easeOut' }}
-              />
-            </div>
-            <div className="flex justify-between mt-1">
-              <span className="text-[10px] text-muted-foreground">
-                {money(analytics.listBudgetData.reduce((s, l) => s + l.spent, 0))} {t('analytics.spent', language).toLowerCase()}
-              </span>
-              <span className="text-[10px] text-muted-foreground">
-                {money(analytics.totalBudget)} {t('analytics.budget', language).toLowerCase()}
-              </span>
+      {!hasPurchases ? (
+        /* Empty state */
+        <motion.div {...rise(0)} className="glass rounded-[32px] px-5 py-8 flex flex-col items-center text-center gap-2">
+          <GlassTile art="trolley" size={72} radius={26} />
+          <p className="mt-1 text-[22px] leading-tight font-medium tracking-[-0.01em] text-foreground">{t('analytics.no_data', language)}</p>
+          <p className="text-[15px] leading-[1.45] text-muted-foreground">{t('analytics.no_data_desc', language)}</p>
+        </motion.div>
+      ) : (
+        <>
+          {/* Hero: this month's spend */}
+          <div className="px-1 flex flex-col gap-1.5">
+            <span className="text-[54px] leading-none font-light tracking-[-0.04em] text-foreground break-words">
+              {money(analytics.thisMonthSpent)}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[15px] text-muted-foreground">{t('budget.this_month_spending', language)}</span>
+              {budgetChip && (
+                <span className={`h-6 px-2.5 rounded-full flex items-center text-xs font-semibold ${
+                  budgetChip.over ? 'bg-[#F2B6C6] text-[#7A0F24]' : 'bg-[#DCF24A] text-[#1C1C1E]'
+                }`}>
+                  {budgetChip.text}
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Bar chart */}
-          <div className="h-52">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={analytics.budgetVsActual} barGap={2}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} stroke="var(--muted-foreground)" />
-                <YAxis tick={{ fontSize: 10 }} stroke="var(--muted-foreground)" tickFormatter={v => `${currencySymbol}${v}`} />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(value: number, name: string) => [
-                    money(value),
-                    name === 'budget' ? t('analytics.budget', language) : t('analytics.spent', language),
-                  ]}
-                />
-                <Legend
-                  formatter={(value: string) =>
-                    value === 'budget' ? t('analytics.budget', language) : t('analytics.spent', language)
-                  }
-                />
-                <Bar dataKey="budget" fill={LIME} radius={[8, 8, 0, 0]} />
-                <Bar dataKey="spent" fill={INK} radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-
-          {/* Per-list breakdown */}
-          {analytics.listBudgetData.length > 0 && (
-            <div className="mt-4 space-y-2.5">
-              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                {t('analytics.budget_utilization', language)}
-              </h4>
-              {analytics.listBudgetData.map((list) => (
-                <div key={list.id} className="flex items-center gap-3">
-                  <span className="w-8 h-8 rounded-full glass-tile bg-[var(--glass-tile)] flex items-center justify-center text-sm flex-shrink-0">{list.icon}</span>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between mb-0.5">
-                      <span className="text-xs font-medium text-foreground truncate max-w-[60%]">
-                        {list.name}
-                      </span>
-                      <span className={`text-[10px] font-bold ${
-                        list.isOver ? 'text-destructive' : list.percentage >= 80 ? 'text-warning' : 'text-success'
-                      }`}>
-                        {list.percentage}%
-                      </span>
-                    </div>
-                    <div className="h-1.5 bg-foreground/10 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all ${
-                          list.isOver ? 'bg-destructive' : list.percentage >= 80 ? 'bg-warning' : 'bg-highlight'
-                        }`}
-                        style={{ width: `${Math.min(list.percentage, 100)}%` }}
+          {/* Monthly spend — six pill bars, current month in lime */}
+          <motion.figure {...rise(0.05)} className="glass m-0 rounded-[30px] px-4 pt-[18px] pb-3">
+            <figcaption className="sr-only">
+              {t('analytics.monthly_spend', language)}: {sixMonths.map(m => `${m.full} ${money(m.amount)}`).join(', ')}
+            </figcaption>
+            <div className="h-[178px]" aria-hidden="true">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={sixMonths} margin={{ top: 20, right: 0, bottom: 0, left: 0 }} barCategoryGap={12}>
+                  <defs>
+                    <linearGradient id="insights-bar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" className="[stop-color:rgba(255,255,255,0.95)] dark:[stop-color:rgba(255,255,255,0.32)]" />
+                      <stop offset="100%" className="[stop-color:rgba(255,255,255,0.45)] dark:[stop-color:rgba(255,255,255,0.08)]" />
+                    </linearGradient>
+                    <linearGradient id="insights-bar-now" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#DCF24A" />
+                      <stop offset="100%" stopColor="#B9D42A" />
+                    </linearGradient>
+                  </defs>
+                  <XAxis
+                    dataKey="month"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+                    dy={4}
+                  />
+                  <YAxis hide domain={[0, (max: number) => Math.max(max, 1)]} />
+                  <Tooltip
+                    cursor={{ fill: 'var(--muted)', radius: 16 } as any}
+                    contentStyle={tooltipStyle}
+                    labelFormatter={(_l, p: any) => p?.[0]?.payload?.full ?? _l}
+                    formatter={(value: number) => [money(value), t('analytics.spent', language)]}
+                  />
+                  <Bar dataKey="amount" radius={999} minPointSize={6} isAnimationActive>
+                    {sixMonths.map(m => (
+                      <Cell
+                        key={m.key}
+                        fill={m.current ? 'url(#insights-bar-now)' : 'url(#insights-bar)'}
+                        stroke="var(--glass-border)"
+                        strokeWidth={m.current ? 0 : 1}
                       />
+                    ))}
+                    <LabelList
+                      dataKey="amount"
+                      position="top"
+                      offset={6}
+                      content={(props: any) => {
+                        const row = sixMonths[props.index];
+                        if (!row?.current || !row.amount) return null;
+                        return (
+                          <text x={props.x + props.width / 2} y={props.y - 6} textAnchor="middle"
+                            style={{ fontSize: 11, fontWeight: 600, fill: 'var(--foreground)' }}>
+                            {moneyShort(row.amount)}
+                          </text>
+                        );
+                      }}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.figure>
+
+          {/* Spend by category — glass tiles */}
+          {analytics.categoryBreakdown.length > 0 && (
+            <div className="grid grid-cols-3 gap-2.5" aria-label={t('analytics.category_breakdown', language)} role="list">
+              {analytics.categoryBreakdown.map((cat, i) => (
+                <motion.div
+                  key={cat.name}
+                  role="listitem"
+                  {...rise(0.1 + Math.min(i, 8) * 0.04)}
+                  className="glass rounded-[26px] px-3 pt-3.5 pb-3 flex flex-col items-center gap-1.5 text-center"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="w-[52px] h-[52px] rounded-[18px] flex items-center justify-center"
+                    style={{ background: `radial-gradient(circle at 50% 72%, ${ART_GLOW[cat.art] ?? '#F3E4D4'}, transparent 72%), var(--glass-tile)` }}
+                  >
+                    <GlassArt art={cat.art} size={42} />
+                  </span>
+                  <span className="text-[13px] text-muted-foreground truncate max-w-full">{cat.displayName}</span>
+                  <span className="text-lg font-medium text-foreground" title={money(cat.value)}>{moneyShort(cat.value)}</span>
+                </motion.div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Family monthly budget goal (set / edit) */}
+      <div className="mt-1">
+        <FamilyBudgetGoal thisMonthSpent={analytics.thisMonthSpent} />
+      </div>
+
+      {/* Budget vs actual per list */}
+      {analytics.budgetVsActual.length > 0 && (
+        <>
+          <SectionLabel>{t('analytics.budget_vs_actual', language)}</SectionLabel>
+          <motion.section {...rise(0.1)} className="glass rounded-[28px] p-[18px] flex flex-col gap-4">
+            {/* Overall */}
+            <div>
+              <div className="flex items-baseline justify-between mb-2">
+                <span className="text-[15px] text-muted-foreground">{t('analytics.budget_used', language)}</span>
+                <span className={`text-[22px] leading-none font-medium ${pctTone(analytics.overallBudgetPercentage, analytics.overallBudgetPercentage > 100)}`}>
+                  {analytics.overallBudgetPercentage}%
+                </span>
+              </div>
+              <div className="h-3 rounded-full bg-foreground/10 overflow-hidden">
+                <motion.div
+                  className={`h-full rounded-full ${barTone(analytics.overallBudgetPercentage, analytics.overallBudgetPercentage > 100)}`}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.min(analytics.overallBudgetPercentage, 100)}%` }}
+                  transition={{ duration: 0.8, ease: 'easeOut' }}
+                />
+              </div>
+              <div className="flex justify-between mt-1.5 text-xs text-muted-foreground">
+                <span>{money(listSpentTotal)} {t('analytics.spent', language).toLowerCase()}</span>
+                <span>{money(analytics.totalBudget)} {t('analytics.budget', language).toLowerCase()}</span>
+              </div>
+            </div>
+
+            {/* Budget (lime) vs spent (ink) pill bars */}
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={analytics.budgetVsActual} barGap={4} margin={{ top: 4, right: 0, bottom: 0, left: -8 }}>
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                  <YAxis axisLine={false} tickLine={false} width={44} tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }} tickFormatter={v => `${currencySymbol}${v}`} />
+                  <Tooltip
+                    cursor={{ fill: 'var(--muted)' }}
+                    contentStyle={tooltipStyle}
+                    formatter={(value: number, name: string) => [
+                      money(value),
+                      name === 'budget' ? t('analytics.budget', language) : t('analytics.spent', language),
+                    ]}
+                  />
+                  <Legend
+                    iconType="circle"
+                    iconSize={8}
+                    wrapperStyle={{ fontSize: 12 }}
+                    formatter={(value: string) =>
+                      value === 'budget' ? t('analytics.budget', language) : t('analytics.spent', language)
+                    }
+                  />
+                  <Bar dataKey="budget" fill={LIME} radius={999} maxBarSize={18} />
+                  <Bar dataKey="spent" fill={INK} radius={999} maxBarSize={18} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* Per-list rows */}
+            <div className="flex flex-col gap-1 border-t border-foreground/[0.08] pt-2">
+              <h3 className="sr-only">{t('analytics.budget_utilization', language)}</h3>
+              {analytics.listBudgetData.map((list) => (
+                <div key={list.id} className="min-h-[56px] flex items-center gap-3">
+                  <GlassTile art={artForListIcon(list.icon)} size={40} radius={14} fill={0.8} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[15px] font-medium text-foreground truncate">{list.name}</span>
+                      <span className={`text-sm font-semibold flex-shrink-0 ${pctTone(list.percentage, list.isOver)}`}>{list.percentage}%</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full bg-foreground/10 overflow-hidden">
+                      <div className={`h-full rounded-full transition-all ${barTone(list.percentage, list.isOver)}`} style={{ width: `${Math.min(list.percentage, 100)}%` }} />
                     </div>
                     <div className="flex justify-between gap-2 mt-0.5">
-                      <span className={`text-[11px] min-w-0 break-words ${list.isOver ? 'text-destructive font-semibold' : 'text-muted-foreground'}`}>
+                      <span className={`text-xs min-w-0 break-words ${list.isOver ? 'text-destructive font-semibold' : 'text-muted-foreground'}`}>
                         {money(list.spent)}{list.isOver ? ` · over by ${money(list.spent - list.budget)}` : ''}
                       </span>
-                      <span className="text-[11px] text-muted-foreground flex-shrink-0">{money(list.budget)}</span>
+                      <span className="text-xs text-muted-foreground flex-shrink-0">{money(list.budget)}</span>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-          )}
-        </motion.div>
+          </motion.section>
+        </>
       )}
 
-      {/* ═══════ Category Breakdown ═══════ */}
-      {analytics.categoryBreakdown.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.15 }}
-          className={SECTION_CARD}
-        >
-          <div className="flex items-center gap-2 mb-4">
-            <PieChartIcon className="w-4 h-4 text-foreground" />
-            <h3 className="font-display text-xl text-foreground">{t('analytics.category_breakdown', language)}</h3>
-          </div>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={analytics.categoryBreakdown}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={45}
-                  outerRadius={85}
-                  paddingAngle={2}
-                  dataKey="value"
-                  labelLine={false}
-                  label={CustomPieLabel}
-                >
-                  {analytics.categoryBreakdown.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} stroke="var(--glass-border)" strokeWidth={1} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(value: number) => [money(value), t('analytics.spent', language)]}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          {/* Legend */}
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2 mt-2">
-            {analytics.categoryBreakdown.map((cat) => (
-              <div key={cat.name} className="flex items-center gap-2 text-xs">
-                <div className="w-2.5 h-2.5 rounded-full flex-shrink-0 border border-[var(--glass-border)]" style={{ backgroundColor: cat.color }} />
-                <GlassTile art={cat.art} size={26} />
-                <span className="truncate text-muted-foreground">{cat.displayName}</span>
-                <span className="ml-auto font-medium text-foreground">{money(cat.value)}</span>
-              </div>
-            ))}
-          </div>
-        </motion.div>
-      )}
-
-      {/* ═══════ Monthly Spending Chart ═══════ */}
-      {analytics.monthlySpend.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className={SECTION_CARD}
-        >
-          <h3 className="font-display text-xl text-foreground mb-4">{t('analytics.monthly_spend', language)}</h3>
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={analytics.monthlySpend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" />
-                <YAxis tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" tickFormatter={v => `${currencySymbol}${v}`} />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(value: number) => [money(value), t('analytics.spent', language)]}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="amount"
-                  stroke={INK}
-                  strokeWidth={2.5}
-                  dot={{ fill: LIME, stroke: INK, strokeWidth: 2, r: 4 }}
-                  activeDot={{ r: 6, fill: LIME, stroke: INK, strokeWidth: 2 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
-      )}
-
-      {/* ═══════ Top Items Chart ═══════ */}
+      {/* Top items */}
       {analytics.topItems.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.25 }}
-          className={SECTION_CARD}
-        >
-          <h3 className="font-display text-xl text-foreground mb-4">{t('analytics.top_items', language)}</h3>
-          <div style={{ height: Math.max(300, analytics.topItems.length * 38) }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={analytics.topItems}
-                layout="vertical"
-                margin={{ top: 4, right: 34, bottom: 4, left: 8 }}
-                barCategoryGap="22%"
-              >
-                <XAxis type="number" hide />
-                <YAxis
-                  dataKey="name"
-                  type="category"
-                  width={168}
-                  interval={0}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={(props) => <TopItemTick {...props} data={analytics.topItems} />}
-                />
-                <Tooltip
-                  cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
-                  contentStyle={tooltipStyle}
-                  formatter={(value: number, _n, entry: any) => [
-                    `${value}× ${t('analytics.times_bought', language)}`,
-                    entry?.payload?.name,
-                  ]}
-                />
-                <Bar dataKey="count" fill={INK} radius={[0, 999, 999, 0]} barSize={16}>
-                  <LabelList
-                    dataKey="count"
-                    position="right"
-                    offset={8}
-                    style={{ fontSize: 12, fontWeight: 600, fill: 'var(--foreground)' }}
+        <>
+          <SectionLabel>{t('analytics.top_items', language)}</SectionLabel>
+          <motion.section {...rise(0.15)} className="glass rounded-[28px] px-3 py-3">
+            <div style={{ height: Math.max(220, analytics.topItems.length * 40) }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={analytics.topItems}
+                  layout="vertical"
+                  margin={{ top: 4, right: 34, bottom: 4, left: 8 }}
+                  barCategoryGap="22%"
+                >
+                  <XAxis type="number" hide />
+                  <YAxis
+                    dataKey="name"
+                    type="category"
+                    width={168}
+                    interval={0}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={(props) => <TopItemTick {...props} data={analytics.topItems} />}
                   />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
+                  <Tooltip
+                    cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
+                    contentStyle={tooltipStyle}
+                    formatter={(value: number, _n, entry: any) => [
+                      `${value}× ${t('analytics.times_bought', language)}`,
+                      entry?.payload?.name,
+                    ]}
+                  />
+                  <Bar dataKey="count" fill={INK} radius={999} barSize={14}>
+                    <LabelList
+                      dataKey="count"
+                      position="right"
+                      offset={8}
+                      style={{ fontSize: 12, fontWeight: 600, fill: 'var(--foreground)' }}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.section>
+        </>
       )}
 
-      {/* Empty state */}
-      {analytics.totalBought === 0 && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="text-center py-16 text-muted-foreground"
-        >
-          <div className="flex justify-center mb-4"><GlassTile art="trolley" size={84} /></div>
-          <p className="font-display text-2xl text-foreground">{t('analytics.no_data', language)}</p>
-          <p className="text-sm">{t('analytics.no_data_desc', language)}</p>
-        </motion.div>
+      {/* Totals */}
+      {hasPurchases && (
+        <div className="grid grid-cols-2 gap-2.5 mt-1">
+          {[
+            { label: t('analytics.total_spent', language), value: money(analytics.totalSpent), hero: true },
+            { label: t('analytics.items_bought', language), value: String(analytics.totalBought) },
+            { label: t('analytics.lists_completed', language), value: String(analytics.archivedLists) },
+            { label: t('analytics.active_lists', language), value: String(analytics.activeLists) },
+          ].map((s) => (
+            <div
+              key={s.label}
+              className={s.hero
+                ? 'rounded-[26px] px-4 py-3.5 bg-[#DCF24A] text-[#1C1C1E] border border-[var(--glass-border)]'
+                : 'glass rounded-[26px] px-4 py-3.5'}
+            >
+              <p className={`text-[13px] leading-tight ${s.hero ? 'text-[#1C1C1E]/70' : 'text-muted-foreground'}`}>{s.label}</p>
+              <p className={`mt-1 text-[22px] leading-tight font-medium tracking-[-0.01em] break-words ${s.hero ? 'text-[#1C1C1E]' : 'text-foreground'}`}>{s.value}</p>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

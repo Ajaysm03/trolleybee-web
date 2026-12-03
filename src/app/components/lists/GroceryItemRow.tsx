@@ -15,7 +15,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { InlineEditSheet } from './InlineEditSheet';
 import { FullEditSheet } from './FullEditSheet';
 import { NutritionBadge } from './NutritionBadge';
-import { GlassTile, artForItem } from '../glass/GlassArt';
+import { GlassArt, GlassTile, artForItem } from '../glass/GlassArt';
 
 interface GroceryItemRowProps {
   item: GroceryItem;
@@ -209,7 +209,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
         <div className="relative">
           {/* Edit background (left side, revealed on swipe right) */}
           {swipeRightX > 0 && (
-            <div className={`absolute inset-y-0 left-0 flex items-center pl-5 pointer-events-none rounded-3xl overflow-hidden transition-colors ${
+            <div className={`absolute inset-y-0 left-0 flex items-center pl-5 pointer-events-none rounded-[22px] overflow-hidden transition-colors ${
                 swipeRightX > SWIPE_THRESHOLD ? 'bg-highlight' : 'bg-highlight/40'
               }`}
               style={{ width: `${swipeRightX}px` }}
@@ -223,7 +223,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
 
           {/* Delete background (right side, revealed on swipe left) */}
           {swipeX > 0 && (
-            <div className={`absolute inset-y-0 right-0 flex items-center justify-end pr-5 pointer-events-none rounded-3xl overflow-hidden transition-colors ${
+            <div className={`absolute inset-y-0 right-0 flex items-center justify-end pr-5 pointer-events-none rounded-[22px] overflow-hidden transition-colors ${
                 swipeX > SWIPE_THRESHOLD ? 'bg-destructive' : 'bg-destructive/40'
               }`}
               style={{ width: `${swipeX}px` }}
@@ -235,13 +235,13 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
             </div>
           )}
 
-          {/* The actual card */}
+          {/* The actual card (design: 58px glass row; purchased rows are fainter and struck through) */}
           <motion.div
             ref={ref}
             layout
             initial={{ opacity: 0, y: -20, scale: 0.97 }}
             animate={{
-              opacity: isPurchased ? 0.6 : 1,
+              opacity: 1,
               y: 0,
               scale: 1,
               x: translateX,
@@ -252,126 +252,122 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               opacity: { duration: 0.3 },
               x: swiping ? { duration: 0 } : { type: 'spring', stiffness: 300, damping: 30 },
             }}
-            className={`group relative flex items-center gap-3 p-3 rounded-3xl transition-colors glass ${
-              justEdited
-                ? 'ring-2 ring-highlight'
-                : isPurchased
-                  ? 'shadow-none'
-                  : ''
-            }`}
+            className={`group relative flex items-center gap-2.5 pl-1 pr-3 py-1.5 rounded-[22px] transition-colors ${
+              isPurchased
+                ? 'min-h-[52px] bg-white/25 dark:bg-white/[0.03] border border-white/60 dark:border-white/[0.06] text-muted-foreground'
+                : 'min-h-[58px] glass shadow-none'
+            } ${justEdited ? 'ring-2 ring-highlight' : ''}`}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
           >
-            {/* Check button */}
+            {/* Check button — 44px tap area around a 26px circle */}
             <motion.button
               onClick={handleToggle}
               aria-pressed={isPurchased}
               aria-label={(isPurchased ? t('items.mark_not_purchased', language) : t('items.mark_purchased', language)).replace('{name}', displayName)}
-              // after:-inset-2.5 = a 44px invisible tap area around the 28px circle (measured inside the 2px border)
-              className={`relative after:absolute after:content-[''] after:-inset-2.5 flex-shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all ${
-                isPurchased
-                  ? 'bg-highlight border-highlight'
-                  : 'border-foreground/25 hover:border-foreground/60 hover:bg-highlight/30'
-              }`}
+              className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-full"
               whileTap={{ scale: 0.85 }}
             >
-              <AnimatePresence mode="wait">
-                {isPurchased && (
-                  <motion.div
-                    key="check"
-                    initial={{ scale: 0, rotate: -45 }}
-                    animate={{ scale: 1, rotate: 0 }}
-                    exit={{ scale: 0 }}
-                    transition={{ type: 'spring', stiffness: 500, damping: 20 }}
-                  >
-                    <Check className="w-4 h-4 text-[#1C1C1E]" strokeWidth={3} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <span
+                className={`w-[26px] h-[26px] rounded-full flex items-center justify-center transition-colors ${
+                  isPurchased
+                    ? 'bg-[#1C1C1E] text-[#DCF24A] dark:ring-1 dark:ring-white/20'
+                    : 'border-[1.5px] border-foreground/35 bg-white/60 dark:bg-white/5 group-hover:border-foreground/60'
+                }`}
+              >
+                <AnimatePresence mode="wait">
+                  {isPurchased && (
+                    <motion.span
+                      key="check"
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      exit={{ scale: 0 }}
+                      transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+                    >
+                      <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </span>
             </motion.button>
 
-            {/* Category icon */}
-            <GlassTile art={itemArt} size={42} className={isPurchased ? 'opacity-70 grayscale-[0.3]' : undefined} />
+            {/* Item art: glass tile while to buy, bare and faded once in the trolley */}
+            {isPurchased ? (
+              <span aria-hidden="true" className="flex-shrink-0 w-8 h-8 opacity-55 saturate-[0.6]">
+                <GlassArt art={itemArt} size={32} />
+              </span>
+            ) : (
+              <GlassTile art={itemArt} size={42} radius={14} fill={0.81} />
+            )}
 
             {/* Item info */}
-            <div className="flex-1 min-w-0">
-              <div className={`flex items-center gap-1.5 font-medium text-sm leading-tight ${
-                isPurchased ? 'line-through text-muted-foreground' : 'text-foreground'
-              }`}>
-                <span className="min-w-0 break-words">{displayName}</span>
-                {!isPurchased && (
-                  <NutritionBadge canonicalName={item.canonical_name} />
-                )}
+            <div className="flex-1 min-w-0 flex flex-col">
+              <div className="flex items-center gap-1.5 min-w-0">
+                {/* Tapping the name opens the full edit sheet */}
+                <button
+                  type="button"
+                  onClick={handleOpenFullEdit}
+                  className={`min-w-0 text-left break-words leading-tight hover:underline underline-offset-2 ${
+                    isPurchased ? 'text-[15px] line-through' : 'text-base font-medium text-foreground'
+                  }`}
+                >
+                  {displayName}
+                </button>
+                {!isPurchased && <NutritionBadge canonicalName={item.canonical_name} />}
                 {isPurchased && item.expires_at && (() => {
                   const badge = expiryBadge(item.expires_at, language);
                   if (!badge) return null;
                   return (
-                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${badge.color}`}>
+                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${badge.color}`}>
                       {badge.label}
                     </span>
                   );
                 })()}
+                {item.notes && (
+                  <span className="text-[10px] text-highlight-foreground bg-highlight px-1.5 py-0.5 rounded-full flex-shrink-0 font-semibold">
+                    {t('items.note_badge', language)}
+                  </span>
+                )}
               </div>
 
-              {/* Tappable quantity/unit */}
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
+              {/* Quantity (tap to edit) · brand · who added / bought it */}
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground [&>span]:whitespace-nowrap">
                 <button
                   onClick={handleQuantityTap}
                   aria-label={t('items.edit_quantity_of', language).replace('{name}', displayName)}
-                  className={`relative after:absolute after:content-[''] after:-inset-y-2.5 after:-inset-x-1 inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full transition-colors ${
-                    isPurchased
-                      ? 'text-muted-foreground'
-                      : 'text-foreground bg-[var(--glass-tile)] border border-[var(--glass-border)] hover:bg-highlight/40 active:bg-highlight'
-                  }`}
+                  className="relative after:absolute after:content-[''] after:-inset-y-2.5 after:-inset-x-1 inline-flex items-center gap-1 rounded-full hover:text-foreground underline-offset-2 hover:underline"
                 >
-                  <span className="font-semibold">{item.quantity}</span>
+                  <span className="font-medium">{item.quantity}</span>
                   <span>{displayUnit}</span>
                 </button>
-                {item.brand && (
-                  <span className="text-xs text-muted-foreground">| {item.brand}</span>
-                )}
-                {item.price != null && item.price > 0 && (
-                  <span className="text-xs text-success font-semibold">{formatCurrency(item.price, currency)}</span>
-                )}
-              </div>
-
-              {/* Added by + time ago */}
-              {/* Each phrase stays on one line; the row wraps between phrases on narrow screens */}
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
-                {(item.created_by || item.created_by_name) && (
-                  <span className="text-[11px] text-muted-foreground flex items-center gap-0.5 whitespace-nowrap">
-                    <User className="w-2.5 h-2.5" />
+                {item.brand && <span>· {item.brand}</span>}
+                {!isPurchased && (item.created_by || item.created_by_name) && (
+                  <span className="flex items-center gap-0.5">
+                    · <User className="w-2.5 h-2.5" aria-hidden="true" />
                     {resolvedCreatorName}
-                    {item.created_at && (
-                      <>
-                        <Clock className="w-2.5 h-2.5 ml-1" />
-                        {timeAgo(item.created_at, language)}
-                      </>
-                    )}
+                    {item.created_at && <><Clock className="w-2.5 h-2.5 ml-1" aria-hidden="true" />{timeAgo(item.created_at, language)}</>}
                   </span>
                 )}
                 {isPurchased && (item.purchased_by || item.purchased_by_name) && (
-                  <span className="text-[11px] text-success flex items-center gap-0.5 whitespace-nowrap">
-                    <Check className="w-2.5 h-2.5" />
+                  <span className="flex items-center gap-0.5">
+                    · <Check className="w-2.5 h-2.5" aria-hidden="true" />
                     {resolvedPurchaserName}
-                    {item.purchased_at && (
-                      <span className="ml-0.5">{timeAgo(item.purchased_at, language)}</span>
-                    )}
+                    {item.purchased_at && <span className="ml-0.5">{timeAgo(item.purchased_at, language)}</span>}
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Notes indicator */}
-            {item.notes && (
-              <span className="text-[11px] text-highlight-foreground bg-highlight px-2 py-0.5 rounded-full flex-shrink-0 font-medium">
-                {t('items.note_badge', language)}
+            {/* Price */}
+            {item.price != null && item.price > 0 && (
+              <span className={`flex-shrink-0 tabular-nums ${isPurchased ? 'text-[13px]' : 'text-sm font-medium text-foreground'}`}>
+                {formatCurrency(item.price, currency)}
               </span>
             )}
 
             {/* Actions */}
-            <div className="relative flex-shrink-0" ref={menuRef}>
+            <div className="relative flex-shrink-0 -mr-1.5" ref={menuRef}>
               <button
                 onClick={() => setShowMenu(!showMenu)}
                 aria-label={t('items.options', language).replace('{name}', displayName)}
@@ -379,7 +375,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
                 aria-haspopup="menu"
                 // Always visible on phones/touch screens and on keyboard focus; on
                 // wide mouse-driven screens it fades in when the row is hovered/focused.
-                className={`p-2.5 -m-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-all opacity-100 focus-visible:opacity-100 ${
+                className={`w-8 h-8 flex items-center justify-center rounded-full text-muted-foreground/70 hover:text-foreground hover:bg-foreground/5 transition-all opacity-100 focus-visible:opacity-100 ${
                   showMenu ? '' : 'sm:pointer-fine:[.group:not(:hover):not(:focus-within)_&]:opacity-0'
                 }`}
               >
@@ -389,21 +385,24 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               <AnimatePresence>
                 {showMenu && (
                   <motion.div
+                    role="menu"
                     initial={{ opacity: 0, scale: 0.9, y: -4 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.9, y: -4 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute right-0 top-10 glass-strong rounded-2xl shadow-xl py-1.5 z-20 min-w-[160px]"
+                    className="absolute right-0 top-9 glass-strong rounded-[22px] shadow-xl py-1.5 z-20 min-w-[160px]"
                   >
                     <button
+                      role="menuitem"
                       onClick={handleOpenFullEdit}
-                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
+                      className="w-full flex items-center gap-2.5 px-4 h-11 text-sm text-foreground hover:bg-foreground/5"
                     >
                       <Pencil className="w-4 h-4" /> {t('voice.edit', language)}
                     </button>
                     <button
+                      role="menuitem"
                       onClick={handleDelete}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-destructive/10"
+                      className="w-full flex items-center gap-2.5 px-4 h-11 text-sm text-destructive hover:bg-destructive/10"
                     >
                       <Trash2 className="w-4 h-4" /> {t('common.delete', language)}
                     </button>
@@ -423,18 +422,18 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <div className="flex items-center gap-2 p-3 glass rounded-3xl !border-destructive/30">
+              <div className="mt-1.5 flex items-center gap-2 pl-4 pr-2 py-2 glass shadow-none rounded-[22px] !border-destructive/30">
                 <Trash2 className="w-4 h-4 text-destructive flex-shrink-0" />
                 <span className="text-sm text-destructive flex-1">{t('items.delete_confirm', language).replace('{name}', displayName)}</span>
                 <button
                   onClick={() => setShowDeleteConfirm(false)}
-                  className="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted rounded-full transition-colors"
+                  className="h-9 px-3.5 text-[13px] font-medium text-muted-foreground hover:bg-muted rounded-full transition-colors"
                 >
                   {t('common.cancel', language)}
                 </button>
                 <button
                   onClick={confirmDelete}
-                  className="px-3 py-1.5 text-xs font-medium text-white bg-destructive hover:opacity-90 rounded-full transition-colors"
+                  className="h-9 px-3.5 text-[13px] font-medium text-white bg-destructive hover:opacity-90 rounded-full transition-colors"
                 >
                   {t('common.delete', language)}
                 </button>
@@ -458,6 +457,7 @@ export const GroceryItemRow = React.forwardRef<HTMLDivElement, GroceryItemRowPro
           open={showFullEdit}
           onOpenChange={setShowFullEdit}
           onSaved={handleFullEditSaved}
+          onDelete={() => { setShowFullEdit(false); setShowDeleteConfirm(true); }}
         />
       </>
     );

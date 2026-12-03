@@ -177,9 +177,9 @@ export function BudgetReportExport({
     <>
       <button
         onClick={() => setShowModal(true)}
-        className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-highlight text-highlight-foreground text-xs font-semibold hover:brightness-95 transition-all"
+        className="flex-shrink-0 h-10 px-3.5 rounded-full bg-[var(--glass-tile)] border border-[var(--glass-border)] text-foreground text-[13px] font-medium flex items-center gap-1.5 hover:bg-foreground/10 transition-colors"
       >
-        <Share2 className="w-3.5 h-3.5" />
+        <Share2 className="w-4 h-4" />
         {t('budget.export_report', language)}
       </button>
 

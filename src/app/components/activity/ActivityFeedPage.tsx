@@ -2,10 +2,10 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../lib/AuthContext';
+import { useData } from '../../lib/DataContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
-import { Button } from '../ui/button';
-import { GlassTile, GlassArt, artForItem } from '../glass/GlassArt';
+import { GlassArt, ART_GLOW, artForItem, type GlassArtKey } from '../glass/GlassArt';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -24,21 +24,11 @@ interface ActivityEvent {
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-function relativeTime(isoString: string): string {
-  const now = Date.now();
-  const then = new Date(isoString).getTime();
-  const diffMs = now - then;
-  const diffSec = Math.floor(diffMs / 1000);
-  const diffMin = Math.floor(diffSec / 60);
-  const diffHour = Math.floor(diffMin / 60);
-  const diffDay = Math.floor(diffHour / 24);
-
-  if (diffSec < 60) return 'just now';
-  if (diffMin < 60) return `${diffMin} minute${diffMin !== 1 ? 's' : ''} ago`;
-  if (diffHour < 24) return `${diffHour} hour${diffHour !== 1 ? 's' : ''} ago`;
-  if (diffDay === 1) return 'yesterday';
-  if (diffDay < 7) return `${diffDay} days ago`;
-  return new Date(isoString).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+/** Clock time ("10:24") — rows are already grouped by day. */
+function clockTime(isoString: string): string {
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 }
 
 function dateBucket(isoString: string): string {
@@ -64,20 +54,20 @@ function groupByDate(events: ActivityEvent[]): { bucket: string; events: Activit
   return Array.from(map.entries()).map(([bucket, evs]) => ({ bucket, events: evs }));
 }
 
-// ── Action styles ──────────────────────────────────────────────────────────────
+// ── Kind tags (coloured pill with a dot) ───────────────────────────────────────
 
-const ACTION_STYLES: Record<string, { dot: string; verb: string }> = {
-  added:        { dot: '#DCF24A', verb: 'added' },
-  purchased:    { dot: 'var(--success)', verb: 'purchased' },
-  deleted:      { dot: 'var(--destructive)', verb: 'removed' },
-  created_list: { dot: '#1C1C1E', verb: 'created list' },
+const KINDS: Record<string, { kind: string; verb: string; dot: string; tagBg: string }> = {
+  purchased:    { kind: 'Bought',  verb: 'purchased',    dot: '#4F7A1C', tagBg: 'rgba(220,242,74,0.75)' },
+  added:        { kind: 'Added',   verb: 'added',        dot: '#3D5FC4', tagBg: 'rgba(191,211,255,0.8)' },
+  deleted:      { kind: 'Removed', verb: 'removed',      dot: '#B3261E', tagBg: 'rgba(247,180,203,0.8)' },
+  created_list: { kind: 'List',    verb: 'created list', dot: '#9A5A0E', tagBg: 'rgba(247,190,138,0.8)' },
 };
 
-function getActionStyle(action: string) {
-  return ACTION_STYLES[action] ?? { dot: 'var(--muted-foreground)', verb: action };
+function getKind(action: string) {
+  return KINDS[action] ?? { kind: action, verb: action, dot: '#5E5E66', tagBg: 'rgba(230,220,203,0.8)' };
 }
 
-// ── Avatar ────────────────────────────────────────────────────────────────────
+// ── Member badge colour ──────────────────────────────────────────────────────
 
 // Soft Orchard Glass pastels; initials sit on them in ink.
 const AVATAR_COLORS = [
@@ -91,75 +81,83 @@ function avatarColor(name: string): string {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
+function artForEvent(event: ActivityEvent): GlassArtKey {
+  if (event.item_name) return artForItem(event.item_name);
+  if (event.action === 'created_list') return 'notepad';
+  return 'trolley';
+}
+
 // ── Event row ─────────────────────────────────────────────────────────────────
 
-function EventRow({ event }: { event: ActivityEvent }) {
-  const { dot, verb } = getActionStyle(event.action);
+function EventRow({ event, index }: { event: ActivityEvent; index: number }) {
+  const { kind, verb, dot, tagBg } = getKind(event.action);
   const initial = (event.user_name || '?').charAt(0).toUpperCase();
-  const bg = avatarColor(event.user_name || '');
+  const art = artForEvent(event);
+  const glow = ART_GLOW[art] ?? '#F3E4D4';
 
-  // Build description text
-  let description: React.ReactNode;
+  // Build description text (after the member's name)
+  let rest: React.ReactNode;
   if (event.action === 'created_list') {
-    description = (
-      <>
-        <span className="font-semibold text-foreground">{event.user_name}</span>{' '}
-        <span className="text-muted-foreground">created list </span>
-        <span className="font-medium text-foreground">{event.list_name || 'a list'}</span>
-      </>
-    );
+    rest = <>created list <span className="font-medium text-foreground">{event.list_name || 'a list'}</span></>;
   } else if (event.item_name) {
     const qty = event.quantity && event.quantity > 1
-      ? `${event.quantity}${event.unit ? ` ${event.unit}` : 'x'} `
+      ? `${event.quantity}${event.unit ? ` ${event.unit}` : 'x'} `
       : '';
-    description = (
+    rest = (
       <>
-        <span className="font-semibold text-foreground">{event.user_name}</span>{' '}
-        <span className="text-muted-foreground">{verb} </span>
-        {qty && <span className="text-muted-foreground">{qty}</span>}
+        {verb} {qty}
         <span className="font-medium text-foreground">{event.item_name}</span>
         {event.list_name && (
           <>
-            <span className="text-muted-foreground"> {event.action === 'added' ? 'to' : 'from'} </span>
+            {' '}{event.action === 'added' ? 'to' : 'from'}{' '}
             <span className="font-medium text-foreground">{event.list_name}</span>
           </>
         )}
       </>
     );
   } else {
-    description = (
-      <>
-        <span className="font-semibold text-foreground">{event.user_name}</span>{' '}
-        <span className="text-muted-foreground">{verb}</span>
-      </>
-    );
+    rest = verb;
   }
 
   return (
-    <div className="flex items-center gap-3 py-3">
-      {/* Avatar with action-coloured dot */}
-      <div className="relative flex-shrink-0">
-        <div
-          className="w-10 h-10 rounded-full flex items-center justify-center text-[#1C1C1E] text-base font-display border border-[var(--glass-border)]"
-          style={{ background: bg }}
+    <li
+      className="glass glass-rise min-h-16 py-2.5 pl-2.5 pr-3.5 rounded-[22px] flex items-center gap-3"
+      style={{ animationDelay: `${80 + Math.min(index, 10) * 70}ms`, boxShadow: 'none' }}
+    >
+      {/* 44px art tile with the member's initial badge */}
+      <span
+        className="glass-tile relative shrink-0 w-11 h-11 rounded-2xl flex items-center justify-center"
+        style={{ background: `radial-gradient(circle at 50% 75%, ${glow}, transparent 72%), var(--glass-tile)` }}
+      >
+        <GlassArt art={art} size={34} />
+        <span
+          aria-hidden="true"
+          className="absolute -right-[5px] -bottom-[5px] w-[22px] h-[22px] rounded-full border-2 border-white dark:border-[var(--glass-solid)] flex items-center justify-center text-[10px] font-semibold text-[#1C1C1E]"
+          style={{ background: avatarColor(event.user_name || '') }}
         >
           {initial}
-        </div>
-        <span
-          className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[var(--glass-solid)]"
-          style={{ background: dot }}
-        />
-      </div>
+        </span>
+      </span>
 
       {/* Text */}
-      <div className="flex-1 min-w-0">
-        <p className="text-sm leading-snug">{description}</p>
-        <p className="text-xs text-muted-foreground mt-0.5">{relativeTime(event.created_at)}</p>
-      </div>
+      <span className="flex-1 min-w-0 text-[15px] leading-[1.35] text-foreground/80 break-words">
+        <strong className="font-semibold text-foreground">{event.user_name}</strong> {rest}
+      </span>
 
-      {/* Item illustration */}
-      {event.item_name && <GlassTile art={artForItem(event.item_name)} size={38} />}
-    </div>
+      {/* Time + kind tag */}
+      <span className="shrink-0 flex flex-col items-end gap-1.5">
+        <time dateTime={event.created_at} className="text-xs text-muted-foreground tabular-nums">
+          {clockTime(event.created_at)}
+        </time>
+        <span
+          className="h-[22px] px-2 rounded-full flex items-center gap-[5px] text-[11px] font-semibold text-[#1C1C1E]"
+          style={{ background: tagBg }}
+        >
+          <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full" style={{ background: dot }} />
+          {kind}
+        </span>
+      </span>
+    </li>
   );
 }
 
@@ -167,6 +165,7 @@ function EventRow({ event }: { event: ActivityEvent }) {
 
 export function ActivityFeedPage() {
   const { user } = useAuth();
+  const { family } = useData();
   const { language } = useLanguage();
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -219,22 +218,25 @@ export function ActivityFeedPage() {
 
   const pageTitle = t('activity.title', language);
 
+  const familyName = family?.name;
+
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6">
-      {/* Page header */}
-      <div className="flex items-center justify-between mb-5">
-        <h1 className="font-display text-3xl text-foreground">{pageTitle}</h1>
+    <div className="max-w-2xl mx-auto px-4 pt-2 pb-6 flex flex-col gap-2.5">
+      {/* Title + subtitle */}
+      <div className="px-1 pb-1 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="page-title m-0">{pageTitle}</h1>
+          {familyName && <p className="page-sub mt-1.5 text-[15px] truncate">{familyName}</p>}
+        </div>
         <button
+          type="button"
           onClick={() => fetchActivity(true)}
           disabled={refreshing || loading}
-          className="glass flex items-center gap-1.5 h-10 px-3 sm:px-4 rounded-full text-sm font-medium text-foreground hover:bg-[var(--glass-strong)] transition-colors disabled:opacity-50"
+          className="glass shrink-0 mt-1 w-11 h-11 rounded-full flex items-center justify-center text-foreground hover:bg-[var(--glass-strong)] transition-colors disabled:opacity-50"
           aria-label="Refresh activity"
+          title="Refresh"
         >
-          <RefreshCw
-            size={16}
-            className={refreshing ? 'animate-spin' : ''}
-          />
-          <span className="hidden sm:inline">Refresh</span>
+          <RefreshCw size={18} className={refreshing ? 'animate-spin' : ''} />
         </button>
       </div>
 
@@ -247,11 +249,15 @@ export function ActivityFeedPage() {
 
       {/* Error state */}
       {!loading && error && (
-        <div className="glass rounded-[28px] p-8 text-center">
-          <p className="text-muted-foreground mb-4">{error}</p>
-          <Button onClick={() => fetchActivity()}>
+        <div className="glass rounded-[28px] p-8 text-center flex flex-col items-center gap-4">
+          <p className="m-0 text-muted-foreground">{error}</p>
+          <button
+            type="button"
+            onClick={() => fetchActivity()}
+            className="h-12 px-6 rounded-full bg-primary text-primary-foreground text-[15px] font-medium hover:bg-primary-hover transition-colors"
+          >
             Try Again
-          </Button>
+          </button>
         </div>
       )}
 
@@ -261,35 +267,29 @@ export function ActivityFeedPage() {
           <div className="flex justify-center mb-4" aria-hidden="true">
             <GlassArt art="trolley" size={88} />
           </div>
-          <p className="font-display text-xl text-foreground mb-1">No activity yet</p>
-          <p className="text-sm text-muted-foreground">
+          <p className="card-title text-foreground mb-1">No activity yet</p>
+          <p className="text-sm text-muted-foreground m-0">
             Start shopping to see updates here!
           </p>
         </div>
       )}
 
-      {/* Activity timeline */}
-      {!loading && !error && events.length > 0 && (
-        <div className="space-y-4">
-          {groupByDate(events).map(({ bucket, events: bucketEvents }) => (
-            <div key={bucket} className="glass rounded-[28px] overflow-hidden">
-              {/* Date header */}
-              <div className="px-4 pt-3.5 pb-1">
-                <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  {bucket}
-                </span>
-              </div>
-
-              {/* Events */}
-              <div className="px-4 pb-1 divide-y divide-[var(--glass-border)]">
-                {bucketEvents.map(ev => (
-                  <EventRow key={ev.id} event={ev} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* Activity timeline, one section per day */}
+      {!loading && !error && events.length > 0 && (() => {
+        let index = 0;
+        return groupByDate(events).map(({ bucket, events: bucketEvents }) => (
+          <section key={bucket} aria-label={bucket} className="flex flex-col gap-2">
+            <h2 className="mt-1.5 mx-1 mb-0 text-[13px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+              {bucket}
+            </h2>
+            <ol className="m-0 p-0 list-none flex flex-col gap-1.5">
+              {bucketEvents.map(ev => (
+                <EventRow key={ev.id} event={ev} index={index++} />
+              ))}
+            </ol>
+          </section>
+        ));
+      })()}
     </div>
   );
 }

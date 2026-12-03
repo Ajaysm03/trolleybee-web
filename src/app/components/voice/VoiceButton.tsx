@@ -266,66 +266,71 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
     [parsedItems, removedIndices]
   );
 
+  // The sheet opens as soon as listening starts (design: "Add by voice" sheet with a big mic).
+  const sheetOpen = isListening || showPreview;
+
+  const closeSheet = useCallback(() => {
+    if (recognitionRef.current && isListening) {
+      try { recognitionRef.current.abort(); } catch { /* already stopped */ }
+      setIsListening(false);
+    }
+    dismissPreview();
+  }, [isListening, dismissPreview]);
+
+  // Big mic inside the sheet: stop while listening, otherwise listen again.
+  const handleBigMic = () => {
+    if (isListening) {
+      stopListening();
+    } else if (!isProcessing) {
+      // Listen again without closing the sheet (Try again)
+      setTranscript('');
+      setParsedItems([]);
+      setRemovedIndices(new Set());
+      setEditingTranscript(false);
+      startListening();
+    }
+  };
+
+  // e.g. "English (United States)" for the recogniser's language
+  const speechLangName = useMemo(() => {
+    const tag = SPEECH_LANG_MAP[language] || 'en-US';
+    try {
+      return new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? tag;
+    } catch {
+      return tag;
+    }
+  }, [language]);
+
+  const liveText = isListening ? interimTranscript : transcript;
+
   return (
     <>
-      {/* Mic Button */}
+      {/* Mic Button (sits inside the quick-add pill) */}
       <motion.button
+        type="button"
         onClick={handleClick}
         disabled={isProcessing || !isSupported}
         aria-label={isListening ? t('voice.stop_aria', language) : isProcessing ? t('voice.processing', language) : t('voice.start_aria', language)}
         aria-pressed={isListening}
-        className={`relative flex items-center justify-center rounded-full bg-[#1C1C1E] shadow-[0_10px_24px_rgba(28,28,30,0.28)] dark:ring-1 dark:ring-white/10 transition-all ${
+        className={`relative flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-full transition-colors ${
           isListening
-            ? 'w-16 h-16 ring-4 ring-[#DCF24A]'
-            : isProcessing
-              ? 'opacity-80 w-14 h-14'
-              : 'hover:opacity-90 w-14 h-14'
+            ? 'bg-[#1C1C1E] text-[#DCF24A] dark:ring-1 dark:ring-white/15'
+            : 'bg-white/80 dark:bg-white/10 text-foreground hover:bg-white'
         } ${!isSupported ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
         whileTap={{ scale: 0.9 }}
-        animate={isListening ? { scale: [1, 1.1, 1] } : {}}
-        transition={isListening ? { repeat: Infinity, duration: 1.5 } : {}}
       >
         {isProcessing ? (
-          <Loader2 className="w-6 h-6 text-[#DCF24A] animate-spin" />
+          <Loader2 className="w-[18px] h-[18px] animate-spin" />
         ) : isListening ? (
-          <MicOff className="w-7 h-7 text-[#DCF24A]" />
+          <MicOff className="w-[18px] h-[18px]" />
         ) : (
-          <Mic className="w-6 h-6 text-[#DCF24A]" />
-        )}
-
-        {isListening && (
-          <motion.div
-            className="absolute inset-0 rounded-full border-[3px] border-[#DCF24A]"
-            animate={{ scale: [1, 1.5], opacity: [0.6, 0] }}
-            transition={{ repeat: Infinity, duration: 1.2 }}
-          />
+          <Mic className="w-[18px] h-[18px]" />
         )}
       </motion.button>
 
-      {/* Live interim transcript while listening */}
+      {/* Add-by-voice sheet */}
       <AnimatePresence>
-        {isListening && interimTranscript && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            className="fixed bottom-28 left-4 right-4 z-50 flex justify-center pointer-events-none"
-          >
-            <div className="glass-strong rounded-full shadow-xl px-5 py-3 max-w-sm">
-              <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-full bg-highlight ring-2 ring-[#1C1C1E]/20 animate-pulse flex-shrink-0" />
-                <p className="text-sm text-muted-foreground italic truncate">
-                  {interimTranscript}
-                </p>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Transcript Preview Sheet */}
-      <AnimatePresence>
-        {showPreview && (
+        {sheetOpen && (
           <>
             {/* Backdrop — fades as sheet is dragged down */}
             <motion.div
@@ -333,205 +338,228 @@ export function VoiceButton({ listId, language, className = '' }: VoiceButtonPro
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               style={{ opacity: backdropOpacity }}
-              onClick={dismissPreview}
-              className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm"
+              onClick={closeSheet}
+              className="fixed inset-0 z-50 bg-[rgba(28,28,30,0.22)]"
             />
 
-            {/* Bottom sheet — draggable via handle */}
+            {/* Floating sheet — draggable via handle */}
             <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="fixed bottom-0 left-0 right-0 z-50"
+              initial={{ y: 60, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '100%', opacity: 0 }}
+              transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
+              className="fixed z-50 left-2 right-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] sm:left-1/2 sm:right-auto sm:w-[440px] sm:-translate-x-1/2"
             >
-              <motion.div
+              <motion.section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="voice-sheet-title"
                 style={{ y: sheetY }}
-                className="glass-strong rounded-t-[28px] shadow-2xl pb-[env(safe-area-inset-bottom)] max-h-[75dvh] flex flex-col"
+                className="glass-strong rounded-[36px] shadow-[0_-10px_40px_rgba(90,46,16,0.12)] max-h-[calc(100dvh-92px)] flex flex-col px-[18px] pb-[18px]"
               >
               {/* Drag handle — swipe down to dismiss */}
               <div
-                className="flex flex-col items-center pt-3 pb-2 cursor-grab active:cursor-grabbing select-none touch-none"
+                className="flex flex-col items-center pt-2.5 pb-1 cursor-grab active:cursor-grabbing select-none touch-none"
                 onPointerDown={handleDragHandlePointerDown}
                 onPointerMove={handleDragHandlePointerMove}
                 onPointerUp={handleDragHandlePointerUp}
                 onPointerCancel={handleDragHandlePointerUp}
               >
-                <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
-                {/* Swipe hint — bouncing chevron that fades out after a few seconds */}
-                <motion.div
-                  className="flex flex-col items-center mt-1 pointer-events-none"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: [0, 0.6, 0.6, 0] }}
-                  transition={{ duration: 2.5, times: [0, 0.15, 0.7, 1], delay: 0.4 }}
-                >
+                <div className="w-10 h-[5px] rounded-full bg-foreground/20" />
+                {showPreview && (
                   <motion.div
-                    animate={{ y: [0, 4, 0] }}
-                    transition={{ duration: 0.8, repeat: 3, ease: 'easeInOut' }}
+                    className="flex flex-col items-center mt-0.5 pointer-events-none"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: [0, 0.6, 0.6, 0] }}
+                    transition={{ duration: 2.5, times: [0, 0.15, 0.7, 1], delay: 0.4 }}
                   >
-                    <ChevronDown className="w-4 h-4 text-muted-foreground/60" />
+                    <motion.div animate={{ y: [0, 4, 0] }} transition={{ duration: 0.8, repeat: 3, ease: 'easeInOut' }}>
+                      <ChevronDown className="w-4 h-4 text-muted-foreground/60" />
+                    </motion.div>
                   </motion.div>
-                </motion.div>
+                )}
               </div>
 
-              {/* Header */}
-              <div className="flex items-center justify-between px-5 pb-3 pt-1">
-                <div className="flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-full bg-[#1C1C1E] flex items-center justify-center dark:ring-1 dark:ring-white/10">
-                    <Mic className="w-4 h-4 text-[#DCF24A]" />
-                  </span>
-                  <h3 className="font-display text-2xl text-foreground">
-                    {t('voice.heard', language)}
-                  </h3>
-                </div>
+              <div className="relative flex items-center justify-center pb-1">
+                <h2 id="voice-sheet-title" className="text-[26px] leading-[1.1] font-light tracking-[-0.02em] text-foreground text-center">
+                  {isListening ? t('voice.listening', language) : t('voice.heard', language)}
+                </h2>
                 <button
-                  onClick={dismissPreview}
+                  onClick={closeSheet}
                   aria-label={t('voice.close_aria', language)}
-                  className="w-9 h-9 flex items-center justify-center rounded-full glass-tile bg-[var(--glass-tile)] hover:opacity-80 transition-colors"
+                  className="absolute right-0 w-11 h-11 flex items-center justify-center rounded-full bg-foreground/[0.06] text-foreground hover:opacity-80"
                 >
-                  <X className="w-4 h-4 text-muted-foreground" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* Transcript display */}
-              <div className="px-5 pb-3">
-                {editingTranscript ? (
-                  <div className="flex gap-2">
-                    <input
-                      ref={editInputRef}
-                      type="text"
-                      value={editedTranscript}
-                      onChange={(e) => setEditedTranscript(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') applyEditedTranscript();
-                        if (e.key === 'Escape') setEditingTranscript(false);
-                      }}
-                      autoFocus
-                      aria-label={t('voice.edit', language)}
-                      className="flex-1 px-4 py-2.5 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-highlight"
-                    />
+              <div className="flex-1 min-h-0 overflow-y-auto touch-auto flex flex-col gap-3.5 pt-2">
+                {/* Big mic with pulse rings */}
+                <div className="flex flex-col items-center gap-2.5">
+                  <div className="relative w-[132px] h-[132px] flex items-center justify-center">
+                    {isListening && (
+                      <>
+                        <span aria-hidden="true" className="absolute w-[92px] h-[92px] rounded-full bg-highlight" style={{ animation: 'os-ring 1.8s ease-out infinite' }} />
+                        <span aria-hidden="true" className="absolute w-[92px] h-[92px] rounded-full bg-highlight" style={{ animation: 'os-ring 1.8s 0.9s ease-out infinite' }} />
+                      </>
+                    )}
                     <button
-                      onClick={applyEditedTranscript}
-                      aria-label={t('voice.apply_aria', language)}
-                      className="w-10 h-10 flex items-center justify-center rounded-full bg-primary text-primary-foreground hover:opacity-90 transition-colors"
+                      type="button"
+                      onClick={handleBigMic}
+                      disabled={isProcessing}
+                      aria-pressed={isListening}
+                      aria-label={isListening ? t('voice.stop_aria', language) : t('voice.try_again', language)}
+                      title={isListening ? t('voice.stop_aria', language) : t('voice.try_again', language)}
+                      className="relative w-[92px] h-[92px] rounded-full bg-[#1C1C1E] text-[#DCF24A] flex items-center justify-center shadow-[0_14px_30px_rgba(28,28,30,0.28),inset_0_1px_0_rgba(255,255,255,0.18)] dark:ring-1 dark:ring-white/15 active:scale-95 transition-transform disabled:opacity-70"
                     >
-                      <Check className="w-4 h-4" />
+                      {isListening ? <Mic className="w-[34px] h-[34px]" /> : <RotateCcw className="w-[30px] h-[30px]" />}
                     </button>
                   </div>
-                ) : (
-                  <div className="flex items-start gap-2">
-                    <div className="flex-1 glass-tile bg-[var(--glass-tile)] rounded-3xl px-4 py-3">
-                      <p className="font-display text-lg text-foreground leading-snug">
-                        "{transcript}"
-                      </p>
+                  <div role="status" className="flex items-center gap-2 text-sm text-foreground/80">
+                    {isListening && (
+                      <span aria-hidden="true" className="h-4 flex items-center gap-[3px]">
+                        {[0, 1, 2, 3].map(k => (
+                          <motion.span
+                            key={k}
+                            className="w-[3px] h-4 rounded-sm bg-foreground origin-center"
+                            animate={{ scaleY: [0.35, 1, 0.35] }}
+                            transition={{ duration: 0.9, delay: k * 0.15, repeat: Infinity, ease: 'easeInOut' }}
+                          />
+                        ))}
+                      </span>
+                    )}
+                    <span>
+                      <strong className="font-semibold">
+                        {isListening ? t('voice.listening', language) : isProcessing ? t('voice.processing', language) : t('voice.tap_to_speak', language)}
+                      </strong>
+                      {' · '}{speechLangName}
+                    </span>
+                  </div>
+
+                  {/* Transcript (live while listening; editable afterwards) */}
+                  {editingTranscript ? (
+                    <div className="w-full flex gap-2">
+                      <input
+                        ref={editInputRef}
+                        type="text"
+                        value={editedTranscript}
+                        onChange={(e) => setEditedTranscript(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') applyEditedTranscript();
+                          if (e.key === 'Escape') setEditingTranscript(false);
+                        }}
+                        autoFocus
+                        aria-label={t('voice.edit', language)}
+                        className="flex-1 min-w-0 h-12 px-4 rounded-[22px] border border-[var(--glass-border)] bg-white/60 dark:bg-white/10 text-foreground text-base focus:outline-none focus:ring-2 focus:ring-highlight"
+                      />
+                      <button
+                        onClick={applyEditedTranscript}
+                        aria-label={t('voice.apply_aria', language)}
+                        className="w-12 h-12 flex-shrink-0 flex items-center justify-center rounded-full bg-[#1C1C1E] text-[#DCF24A] hover:opacity-90"
+                      >
+                        <Check className="w-5 h-5" />
+                      </button>
                     </div>
-                    <button
-                      onClick={() => {
-                        setEditingTranscript(true);
-                        setEditedTranscript(transcript);
-                        setTimeout(() => editInputRef.current?.focus(), 50);
-                      }}
-                      className="p-2.5 rounded-full hover:bg-muted transition-colors flex-shrink-0 mt-0.5"
-                      title={t('voice.edit', language)}
-                      aria-label={t('voice.edit', language)}
-                    >
-                      <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
-                    </button>
-                  </div>
-                )}
-              </div>
+                  ) : liveText ? (
+                    <div className="w-full flex items-start gap-1">
+                      <blockquote className="flex-1 m-0 px-4 py-3 rounded-[22px] bg-white/60 dark:bg-white/10 border border-[var(--glass-border)] font-display italic text-lg leading-[1.35] text-foreground text-center">
+                        “{liveText}”
+                      </blockquote>
+                      {showPreview && !isListening && (
+                        <button
+                          onClick={() => {
+                            setEditingTranscript(true);
+                            setEditedTranscript(transcript);
+                            setTimeout(() => editInputRef.current?.focus(), 50);
+                          }}
+                          className="w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-full hover:bg-muted transition-colors"
+                          title={t('voice.edit', language)}
+                          aria-label={t('voice.edit', language)}
+                        >
+                          <Pencil className="w-4 h-4 text-muted-foreground" />
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
 
-              {/* Parsed items list */}
-              <div className="flex-1 overflow-y-auto px-5 pb-2 touch-auto">
-                {parsedItems.length > 0 ? (
-                  <>
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-                      {t('voice.items_found', language).replace('{count}', String(parsedItems.length))}
-                    </p>
-                    <div className="space-y-1.5">
-                      {parsedItems.map((item, index) => {
-                        const isRemoved = removedIndices.has(index);
-                        const itemArt = artForItem(item.canonical_name || item.name, item.category);
-                        const localizedName = getLocalizedItemName(item.canonical_name, language);
-                        const localizedUnit = getLocalizedUnit(item.unit, language);
+                {/* Parsed items */}
+                {showPreview && !isListening && (
+                  parsedItems.length > 0 ? (
+                    <>
+                      <div className="flex items-baseline justify-between px-0.5">
+                        <h3 className="text-lg font-medium text-foreground">
+                          {t('voice.items_found', language).replace('{count}', String(activeItemCount))}
+                        </h3>
+                      </div>
+                      <ul className="m-0 p-0 list-none flex flex-col gap-2">
+                        {parsedItems.map((item, index) => {
+                          const isRemoved = removedIndices.has(index);
+                          const itemArt = artForItem(item.canonical_name || item.name, item.category);
+                          const localizedName = getLocalizedItemName(item.canonical_name, language);
+                          const localizedUnit = getLocalizedUnit(item.unit, language);
 
-                        return (
-                          <motion.div
-                            key={`${item.canonical_name}-${index}`}
-                            initial={{ opacity: 0, x: -8 }}
-                            animate={{ opacity: isRemoved ? 0.4 : 1, x: 0 }}
-                            transition={{ duration: 0.2, delay: index * 0.05 }}
-                            className={`flex items-center gap-3 p-2.5 rounded-3xl border transition-colors ${
-                              isRemoved
-                                ? 'border-[var(--glass-border)] bg-muted/30'
-                                : 'border-[var(--glass-border)] bg-[var(--glass-tile)]'
-                            }`}
-                          >
-                            <GlassTile art={itemArt} size={40} />
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-sm font-medium truncate ${
-                                isRemoved ? 'line-through text-muted-foreground' : 'text-foreground'
-                              }`}>
-                                {localizedName}
-                              </p>
-                              <p className="text-xs text-muted-foreground flex items-center">
-                                {item.quantity} {localizedUnit}
-                                <span className="mx-1.5">&middot;</span>
-                                <GlassArt art={CATEGORY_ART[item.category] ?? 'box'} size={14} className="mr-1 inline-block" /> {item.category}
-                              </p>
-                            </div>
-                            <button
-                              onClick={() => toggleRemoveItem(index)}
-                              aria-label={(isRemoved ? t('voice.restore_aria', language) : t('voice.remove_aria', language)).replace('{name}', localizedName)}
-                              className={`p-2 rounded-full transition-colors flex-shrink-0 ${
-                                isRemoved
-                                  ? 'bg-highlight text-highlight-foreground hover:opacity-90'
-                                  : 'hover:bg-destructive/10 text-destructive'
-                              }`}
+                          return (
+                            <motion.li
+                              key={`${item.canonical_name}-${index}`}
+                              initial={{ opacity: 0, y: 14 }}
+                              animate={{ opacity: isRemoved ? 0.45 : 1, y: 0 }}
+                              transition={{ duration: 0.5, delay: 0.2 + index * 0.12, ease: [0.2, 0.8, 0.2, 1] }}
+                              className="h-16 pl-2 pr-1.5 rounded-[22px] bg-white/60 dark:bg-white/10 border border-[var(--glass-border)] flex items-center gap-3"
                             >
-                              {isRemoved ? (
-                                <RotateCcw className="w-4 h-4" />
-                              ) : (
-                                <X className="w-4 h-4" />
-                              )}
-                            </button>
-                          </motion.div>
-                        );
-                      })}
-                    </div>
-                  </>
-                ) : (
-                  <div className="text-center py-6">
-                    <p className="text-sm text-muted-foreground">
-                      {t('voice.no_items_found', language)}
-                    </p>
-                  </div>
+                              <GlassTile art={itemArt} size={48} radius={16} fill={0.8} />
+                              <div className="flex-1 min-w-0 flex flex-col">
+                                <span className={`text-base font-medium truncate ${isRemoved ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+                                  {localizedName}
+                                </span>
+                                <span className="text-[13px] text-muted-foreground flex items-center">
+                                  {item.quantity} {localizedUnit}
+                                  <span className="mx-1.5">&middot;</span>
+                                  <GlassArt art={CATEGORY_ART[item.category] ?? 'box'} size={14} className="mr-1 inline-block" /> {item.category}
+                                </span>
+                              </div>
+                              <button
+                                onClick={() => toggleRemoveItem(index)}
+                                aria-label={(isRemoved ? t('voice.restore_aria', language) : t('voice.remove_aria', language)).replace('{name}', localizedName)}
+                                className={`w-11 h-11 flex-shrink-0 rounded-full flex items-center justify-center transition-colors ${
+                                  isRemoved
+                                    ? 'bg-highlight text-highlight-foreground hover:opacity-90'
+                                    : 'bg-foreground/[0.06] text-foreground hover:bg-destructive/10 hover:text-destructive'
+                                }`}
+                              >
+                                {isRemoved ? <RotateCcw className="w-4 h-4" /> : <X className="w-4 h-4" />}
+                              </button>
+                            </motion.li>
+                          );
+                        })}
+                      </ul>
+                    </>
+                  ) : (
+                    <p className="text-center py-4 text-sm text-muted-foreground">{t('voice.no_items_found', language)}</p>
+                  )
                 )}
               </div>
 
-              {/* Action buttons */}
-              <div className="px-5 py-4 border-t border-[var(--glass-border)] flex gap-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              {/* Actions */}
+              <div className="pt-3.5 flex gap-2.5">
                 <button
-                  onClick={retryListening}
-                  className="flex items-center justify-center gap-2 px-4 py-3 rounded-full glass-tile bg-[var(--glass-tile)] text-foreground hover:opacity-80 transition-colors text-sm font-medium"
+                  onClick={closeSheet}
+                  className="w-[116px] flex-shrink-0 h-14 rounded-full bg-white/75 dark:bg-white/10 border border-foreground/[0.12] text-foreground text-base font-medium hover:opacity-90"
                 >
-                  <RotateCcw className="w-4 h-4" />
-                  {t('voice.try_again', language)}
+                  {t('common.cancel', language)}
                 </button>
                 <button
                   onClick={confirmAdd}
-                  disabled={activeItemCount === 0 || isProcessing}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+                  disabled={!showPreview || isListening || activeItemCount === 0 || isProcessing}
+                  className="flex-1 min-w-0 h-14 pl-5 pr-1.5 rounded-full bg-[#1C1C1E] text-white dark:ring-1 dark:ring-white/15 flex items-center justify-between gap-2 text-base font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {isProcessing ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Plus className="w-4 h-4" />
-                  )}
-                  {t('voice.add_all', language)} ({activeItemCount})
+                  <span className="truncate">{t('voice.add_all', language)} ({activeItemCount})</span>
+                  <span className="w-11 h-11 flex-shrink-0 rounded-full bg-[#DCF24A] text-[#1C1C1E] flex items-center justify-center">
+                    {isProcessing ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" strokeWidth={2.2} />}
+                  </span>
                 </button>
               </div>
-            </motion.div>
+            </motion.section>
             </motion.div>
           </>
         )}

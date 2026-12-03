@@ -61,6 +61,8 @@
   --blob-opacity: 0.75;
 
   /* Floating nav */
+  --scan-bg: #1C1C1E;
+  --scan-fg: #DCF24A;
   --nav-glass-bg:     rgba(255, 255, 255, 0.58);
   --nav-glass-border: rgba(255, 255, 255, 0.9);
   --nav-glass-shadow: 0 18px 40px rgba(90, 60, 70, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
@@ -123,6 +125,8 @@
   --blob-5: #6A5218;
   --blob-opacity: 0.55;
 
+  --scan-bg: #DCF24A;
+  --scan-fg: #1C1C1E;
   --nav-glass-bg:     rgba(40, 34, 42, 0.72);
   --nav-glass-border: rgba(255, 255, 255, 0.10);
   --nav-glass-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);

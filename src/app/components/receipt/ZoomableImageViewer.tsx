@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react';
 
 /**
  * Full-screen photo viewer for receipt pages.
@@ -179,7 +179,8 @@ export function ZoomableImageViewer({ images, startIndex = 0, onClose }: Props) 
 
   const zoomBy = (factor: number) => zoomAt(viewRef.current, viewRef.current.scale * factor, { x: 0, y: 0 });
 
-  const btn = 'p-2.5 rounded-full bg-white/12 border border-white/15 text-white backdrop-blur-xl hover:bg-white/22 disabled:opacity-30 disabled:hover:bg-white/12 transition-colors';
+  const zoomPct = Math.round(view.scale * 100);
+  const darkBtn = 'flex-shrink-0 w-11 h-11 rounded-full bg-white/[0.18] border border-white/35 text-white backdrop-blur-xl flex items-center justify-center hover:bg-white/25 disabled:opacity-30 transition-colors';
 
   return createPortal(
     <div
@@ -187,30 +188,36 @@ export function ZoomableImageViewer({ images, startIndex = 0, onClose }: Props) 
       aria-modal="true"
       aria-label={count > 1 ? `Receipt page ${index + 1} of ${count}` : 'Receipt photo'}
       data-allow-zoom
-      className="fixed inset-0 z-[60] bg-[#1C1C1E]/95 backdrop-blur-xl flex flex-col select-none"
+      className="fixed inset-0 z-[60] bg-[#2A2428] flex flex-col select-none overflow-hidden"
     >
-      {/* Top bar */}
-      <div className="flex items-center justify-between px-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-2 text-white">
-        <span className="font-display text-lg tabular-nums">
-          {count > 1 ? `${index + 1} / ${count}` : ''}
-        </span>
-        <div className="flex items-center gap-2">
-          <button onClick={() => zoomBy(1 / 1.5)} disabled={view.scale <= MIN_SCALE} aria-label="Zoom out" className={btn}>
-            <ZoomOut className="w-5 h-5" />
-          </button>
-          <button onClick={() => zoomBy(1.5)} disabled={view.scale >= MAX_SCALE} aria-label="Zoom in" className={btn}>
-            <ZoomIn className="w-5 h-5" />
-          </button>
-          <button ref={closeRef} onClick={onClose} aria-label="Close" className={btn}>
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+      {/* Soft colour field behind the photo */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="absolute -left-[140px] -top-[120px] w-[400px] h-[400px] rounded-full bg-[#F2B6C6] blur-[90px] opacity-[0.32]" />
+        <div className="absolute -right-[160px] top-[360px] w-[380px] h-[380px] rounded-full bg-[#F7BE8A] blur-[90px] opacity-[0.28]" />
+        <div className="absolute -left-[60px] -bottom-[140px] w-[420px] h-[320px] rounded-full bg-[#CFE2B0] blur-[90px] opacity-[0.26]" />
+      </div>
+
+      {/* Top bar: page pill + close */}
+      <div className="relative z-[2] flex items-center justify-between px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-4">
+        {count > 1 ? (
+          <span className="h-10 px-4 rounded-full bg-white/[0.18] border border-white/35 backdrop-blur-xl flex items-center text-sm font-medium text-white tabular-nums">
+            Page {index + 1} of {count}
+          </span>
+        ) : <span />}
+        <button
+          ref={closeRef}
+          onClick={onClose}
+          aria-label="Close"
+          className="w-11 h-11 rounded-full bg-white/90 text-[#1C1C1E] flex items-center justify-center hover:bg-white transition-colors"
+        >
+          <X className="w-5 h-5" strokeWidth={2.2} />
+        </button>
       </div>
 
       {/* Photo */}
       <div
         ref={stageRef}
-        className="relative flex-1 overflow-hidden flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+        className="relative z-[1] flex-1 mx-4 rounded-[30px] bg-white/[0.08] border border-white/[0.18] overflow-hidden flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -225,30 +232,61 @@ export function ZoomableImageViewer({ images, startIndex = 0, onClose }: Props) 
           className="max-w-full max-h-full object-contain will-change-transform"
           style={{
             transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.scale})`,
-            transition: pointers.current.size ? 'none' : 'transform 0.15s ease-out',
+            transition: pointers.current.size ? 'none' : 'transform 0.3s cubic-bezier(.2,.8,.2,1)',
           }}
         />
       </div>
 
-      {/* Bottom bar: hint + page buttons */}
-      <div className="flex items-center justify-between gap-3 px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-white">
-        <button
-          onClick={() => setIndex(i => i - 1)}
-          disabled={index === 0}
-          aria-label="Previous page"
-          className={`${btn} ${count > 1 ? '' : 'invisible'}`}
-        >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
-        <p className="text-xs text-white/70 text-center">Pinch or double-tap to zoom · drag to move</p>
-        <button
-          onClick={() => setIndex(i => i + 1)}
-          disabled={index >= count - 1}
-          aria-label="Next page"
-          className={`${btn} ${count > 1 ? '' : 'invisible'}`}
-        >
-          <ChevronRight className="w-5 h-5" />
-        </button>
+      {/* Bottom: page arrows around the zoom control, then the hint */}
+      <div className="relative z-[2] flex flex-col items-center gap-3.5 px-4 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <div className="flex items-center gap-3">
+          {count > 1 && (
+            <button
+              onClick={() => setIndex(i => i - 1)}
+              disabled={index === 0}
+              aria-label="Previous page"
+              className={darkBtn}
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          )}
+          <div
+            role="group"
+            aria-label="Zoom"
+            className="h-[60px] px-2 rounded-full bg-white/[0.88] border border-white/95 backdrop-blur-xl flex items-center gap-1.5 text-[#1C1C1E]"
+          >
+            <button
+              onClick={() => zoomBy(1 / 1.5)}
+              disabled={view.scale <= MIN_SCALE}
+              aria-label="Zoom out"
+              className="w-11 h-11 rounded-full bg-[#1C1C1E]/[0.06] flex items-center justify-center disabled:opacity-35 transition-opacity"
+            >
+              <Minus className="w-5 h-5" strokeWidth={2.2} />
+            </button>
+            <span aria-live="polite" className="min-w-16 text-center text-base font-medium tabular-nums">
+              {zoomPct}%
+            </span>
+            <button
+              onClick={() => zoomBy(1.5)}
+              disabled={view.scale >= MAX_SCALE}
+              aria-label="Zoom in"
+              className="w-11 h-11 rounded-full bg-[#1C1C1E] text-[#DCF24A] flex items-center justify-center disabled:opacity-35 transition-opacity"
+            >
+              <Plus className="w-5 h-5" strokeWidth={2.2} />
+            </button>
+          </div>
+          {count > 1 && (
+            <button
+              onClick={() => setIndex(i => i + 1)}
+              disabled={index >= count - 1}
+              aria-label="Next page"
+              className={darkBtn}
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+        <p className="text-sm text-white/[0.86] text-center">Pinch or double-tap to zoom · drag to pan</p>
       </div>
     </div>,
     document.body,

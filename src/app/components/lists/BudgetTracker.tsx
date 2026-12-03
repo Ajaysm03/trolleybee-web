@@ -41,17 +41,6 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
   const isOverBudget = hasBudget && estimated > budget!;
   const isNearBudget = hasBudget && !isOverBudget && percentage >= 80;
 
-  const budgetColor = isOverBudget
-    ? 'text-destructive'
-    : isNearBudget
-      ? 'text-warning'
-      : 'text-success';
-
-  const barColor = isOverBudget
-    ? 'bg-destructive'
-    : isNearBudget
-      ? 'bg-warning'
-      : 'bg-highlight';
 
   const handleOpenSheet = () => {
     if (!canManage) return;
@@ -86,85 +75,47 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
 
   return (
     <>
-      {/* Budget display */}
+      {/* Budget chip (design: "₹2,140 of ₹3,000" next to the progress chip) */}
       {hasBudget ? (
-        <div className="mt-2">
-          <div className="flex items-center justify-between mb-1">
-            {canManage ? (
-              <button
-                onClick={handleOpenSheet}
-                // py-2/-my-2 enlarges the tap area without changing the layout
-                className="flex items-center gap-1 py-2 -my-2 pr-3 text-xs text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <Wallet className="w-3 h-3" />
-                <span className="font-medium">{t('budget.label', language)}</span>
-                <Pencil className="w-2.5 h-2.5 ml-0.5 opacity-50" />
-              </button>
-            ) : (
-              // Read-only label for people who can't change the budget
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Wallet className="w-3 h-3" />
-                <span className="font-medium">{t('budget.label', language)}</span>
-              </span>
-            )}
-            <span className={`text-xs font-semibold ${budgetColor}`}>
-              {isOverBudget ? (
-                <span className="flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3" />
-                  {t('budget.over_by', language).replace('{amount}', money(Math.abs(remaining)))}
-                </span>
-              ) : (
-                <span>{t('budget.remaining', language).replace('{amount}', money(remaining))}</span>
-              )}
-            </span>
-          </div>
-          <div className="h-2 bg-muted rounded-full overflow-hidden">
-            <motion.div
-              className={`h-full ${barColor} rounded-full`}
-              initial={{ width: 0 }}
-              animate={{ width: `${Math.min(percentage, 100)}%` }}
-              transition={{ duration: 0.6, ease: 'easeOut' }}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2 mt-0.5">
-            <span className="text-[11px] text-muted-foreground">
-              {t('budget.spent_of_estimated', language)
-                .replace('{spent}', money(spent))
-                .replace('{estimated}', money(estimated))}
-            </span>
-            <span className="text-[11px] text-muted-foreground whitespace-nowrap">
-              {t('budget.of_budget', language).replace('{amount}', money(budget!))}
-            </span>
-          </div>
-        </div>
+        (() => {
+          const status = isOverBudget
+            ? t('budget.over_by', language).replace('{amount}', money(Math.abs(remaining)))
+            : t('budget.remaining', language).replace('{amount}', money(remaining));
+          const detail = `${status} · ${t('budget.spent_of_estimated', language)
+            .replace('{spent}', money(spent))
+            .replace('{estimated}', money(estimated))}`;
+          const chipClass = `h-[26px] px-2.5 rounded-full flex items-center gap-1 text-xs font-medium whitespace-nowrap transition-colors ${
+            isOverBudget
+              ? 'bg-destructive/15 text-destructive'
+              : isNearBudget
+                ? 'bg-white/60 dark:bg-white/10 text-warning'
+                : 'bg-white/60 dark:bg-white/10 text-foreground'
+          }`;
+          const content = (
+            <>
+              {isOverBudget ? <AlertTriangle className="w-3 h-3" aria-hidden="true" /> : <Wallet className="w-3 h-3 opacity-60" aria-hidden="true" />}
+              <span>{money(estimated)} {t('budget.of_budget', language).replace('{amount}', money(budget!))}</span>
+              <span className="sr-only">, {detail}</span>
+              {canManage && <Pencil className="w-2.5 h-2.5 opacity-50" aria-hidden="true" />}
+            </>
+          );
+          return canManage ? (
+            <button onClick={handleOpenSheet} title={detail} className={`${chipClass} hover:bg-white/80`}>
+              {content}
+            </button>
+          ) : (
+            <span title={detail} className={chipClass}>{content}</span>
+          );
+        })()
       ) : canManage ? (
         <button
           onClick={handleOpenSheet}
-          className="mt-0.5 flex items-center gap-1.5 py-2 pr-3 text-xs text-foreground underline-offset-2 hover:underline font-medium transition-colors"
+          className="h-[26px] px-2.5 rounded-full flex items-center gap-1 text-xs font-medium bg-white/60 dark:bg-white/10 text-foreground hover:bg-white/80 transition-colors"
         >
-          <Wallet className="w-3 h-3" />
+          <Wallet className="w-3 h-3" aria-hidden="true" />
           {t('budget.set', language)}
         </button>
       ) : null}
-
-      {/* Over-budget warning banner */}
-      <AnimatePresence>
-        {isOverBudget && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="mt-2 overflow-hidden"
-          >
-            <div className="flex items-center gap-2 px-4 py-2 bg-destructive/10 rounded-full border border-destructive/25">
-              <AlertTriangle className="w-4 h-4 text-destructive flex-shrink-0" />
-              <span className="text-xs text-destructive font-medium">
-                {t('budget.exceeded_by', language).replace('{amount}', money(Math.abs(remaining)))}
-              </span>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Budget edit sheet */}
       <Drawer.Root open={canManage && showBudgetSheet} onOpenChange={setShowBudgetSheet}>
@@ -242,6 +193,33 @@ export function BudgetTracker({ list, spentTotal, estimatedTotal, language }: Bu
         </Drawer.Portal>
       </Drawer.Root>
     </>
+  );
+}
+
+/** Over-budget warning shown under the list header (pairs with the budget chip). */
+export function BudgetOverBanner({ list, estimatedTotal, language }: { list: GroceryList; estimatedTotal: number | null; language: SupportedLanguage }) {
+  const { currency } = useCurrency();
+  const budget = list.budget;
+  const estimated = estimatedTotal ?? 0;
+  const isOver = budget != null && budget > 0 && estimated > budget;
+  return (
+    <AnimatePresence>
+      {isOver && (
+        <motion.div
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: 'auto' }}
+          exit={{ opacity: 0, height: 0 }}
+          className="overflow-hidden"
+        >
+          <div className="flex items-center gap-2 px-4 py-2.5 bg-destructive/10 rounded-[22px] border border-destructive/25">
+            <AlertTriangle className="w-4 h-4 text-destructive flex-shrink-0" />
+            <span className="text-[13px] text-destructive font-medium">
+              {t('budget.exceeded_by', language).replace('{amount}', formatCurrency(Math.abs(budget! - estimated), currency))}
+            </span>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 

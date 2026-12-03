@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Drawer } from 'vaul';
-import { Check, Minus, Plus, Loader2, ChevronDown } from 'lucide-react';
+import { Check, Minus, Plus, Loader2, ChevronDown, Trash2, X } from 'lucide-react';
 import { useData } from '../../lib/DataContext';
 import { getDictionaryEntry, getAllUnits } from '../../lib/unitDetection';
 import { getLocalizedUnit, getLocalizedItemName, t } from '../../lib/i18n';
@@ -14,9 +14,10 @@ import { toast } from 'sonner';
 type NullableItemUpdates = { [K in keyof GroceryItem]?: GroceryItem[K] | null };
 
 /** Shared styles so every field in the sheet looks the same. */
-const LABEL_CLASS = 'block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wide';
-const SELECT_CLASS =
-  'w-full h-11 appearance-none pl-3.5 pr-9 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground focus:ring-2 focus:ring-highlight outline-none transition-all text-sm truncate';
+const LABEL_CLASS = 'block text-[13px] font-medium text-muted-foreground mb-1.5';
+const FIELD_BG = 'border border-foreground/[0.14] bg-white/80 dark:bg-white/[0.07]';
+const INPUT_CLASS = `w-full h-12 px-3.5 rounded-2xl ${FIELD_BG} text-foreground text-base focus:ring-2 focus:ring-highlight outline-none transition-all`;
+const SELECT_CLASS = `w-full h-12 appearance-none pl-3 pr-8 rounded-2xl ${FIELD_BG} text-foreground text-base focus:ring-2 focus:ring-highlight outline-none transition-all truncate`;
 
 interface FullEditSheetProps {
   item: GroceryItem;
@@ -24,10 +25,13 @@ interface FullEditSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved?: () => void;
+  /** Optional: show a delete button in the header (the caller confirms and deletes). */
+  onDelete?: () => void;
 }
 
-export function FullEditSheet({ item, language, open, onOpenChange, onSaved }: FullEditSheetProps) {
-  const { updateItem } = useData();
+export function FullEditSheet({ item, language, open, onOpenChange, onSaved, onDelete }: FullEditSheetProps) {
+  const { updateItem, lists } = useData();
+  const listName = lists.find(l => l.id === item.list_id)?.name;
   const { currencySymbol } = useCurrency();
   const [displayName, setDisplayName] = useState(item.display_name);
   const [quantity, setQuantity] = useState(item.quantity);
@@ -124,30 +128,50 @@ export function FullEditSheet({ item, language, open, onOpenChange, onSaved }: F
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50" />
-        <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>
-          <div className="glass-strong rounded-t-[28px] shadow-2xl pb-[env(safe-area-inset-bottom)] max-h-[85dvh] flex flex-col">
+        <Drawer.Overlay className="fixed inset-0 bg-[rgba(28,28,30,0.22)] z-50" />
+        <Drawer.Content
+          className="fixed z-50 left-2 right-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] sm:left-1/2 sm:right-auto sm:w-[460px] sm:-translate-x-1/2 outline-none"
+          aria-describedby={undefined}
+        >
+          <div className="glass-strong rounded-[36px] shadow-[0_-10px_40px_rgba(90,46,16,0.12)] max-h-[calc(100dvh-112px)] flex flex-col">
             {/* Handle */}
-            <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
-              <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
+            <div className="flex justify-center pt-2.5 pb-1 flex-shrink-0">
+              <div className="w-10 h-[5px] rounded-full bg-foreground/20" />
             </div>
 
-            <Drawer.Title className="sr-only">{t('items.edit', language)}</Drawer.Title>
-
-            <div className="overflow-y-auto flex-1 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-              {/* Header */}
-              <div className="flex items-center gap-3 mb-4 pt-1">
-                <GlassTile art={itemArt} size={48} />
+            <div className="overflow-y-auto flex-1 px-[18px] pb-[18px] flex flex-col gap-3">
+              {/* Header: art · title · delete · close */}
+              <div className="flex items-center gap-3 pt-1">
+                <span className="flex-shrink-0" style={{ transformOrigin: '50% 90%' }}>
+                  <GlassTile art={itemArt} size={58} radius={20} className="shadow-[0_8px_18px_rgba(120,70,80,0.12)]" />
+                </span>
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-display text-2xl leading-tight text-foreground">{t('items.edit', language)}</h3>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {getLocalizedItemName(item.canonical_name, language) || item.display_name}
+                  <Drawer.Title className="text-[26px] leading-[1.1] font-light tracking-[-0.02em] text-foreground">{t('items.edit', language)}</Drawer.Title>
+                  <p className="mt-0.5 text-[13px] text-muted-foreground truncate">
+                    {listName || getLocalizedItemName(item.canonical_name, language) || item.display_name}
                   </p>
                 </div>
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={onDelete}
+                    aria-label={t('items.delete_confirm', language).replace('{name}', item.display_name).replace('?', '')}
+                    title={t('common.delete', language)}
+                    className="flex-shrink-0 w-11 h-11 rounded-full border border-destructive/25 bg-white/80 dark:bg-white/10 text-destructive flex items-center justify-center hover:bg-destructive/10"
+                  >
+                    <Trash2 className="w-[19px] h-[19px]" />
+                  </button>
+                )}
+                <Drawer.Close
+                  aria-label={t('common.close', language)}
+                  className="flex-shrink-0 w-11 h-11 rounded-full bg-foreground/[0.06] text-foreground flex items-center justify-center hover:opacity-80"
+                >
+                  <X className="w-[18px] h-[18px]" />
+                </Drawer.Close>
               </div>
 
-              {/* Name field */}
-              <div className="mb-4">
+              {/* Name */}
+              <div>
                 <label className={LABEL_CLASS} htmlFor={`full-edit-name-${item.id}`}>{t('items.name', language)}</label>
                 <input
                   id={`full-edit-name-${item.id}`}
@@ -155,14 +179,13 @@ export function FullEditSheet({ item, language, open, onOpenChange, onSaved }: F
                   type="text"
                   value={displayName}
                   onChange={e => setDisplayName(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground focus:ring-2 focus:ring-highlight outline-none transition-all text-sm"
+                  className={INPUT_CLASS}
                 />
               </div>
 
-              {/* Unit (left) + Quantity stepper (right) on one row */}
-              <div className="mb-4 flex items-end gap-3">
-                {/* Unit: native select — compact, never overflows, opens the OS picker on phones */}
-                <div className="flex-1 min-w-0">
+              {/* Unit (104px) + Quantity stepper pill */}
+              <div className="flex gap-2.5">
+                <div className="w-[104px] flex-shrink-0">
                   <label className={LABEL_CLASS} htmlFor={`full-edit-unit-${item.id}`}>{t('items.unit', language)}</label>
                   <div className="relative">
                     <select
@@ -175,71 +198,84 @@ export function FullEditSheet({ item, language, open, onOpenChange, onSaved }: F
                         <option key={u} value={u}>{getLocalizedUnit(u, language)}</option>
                       ))}
                     </select>
-                    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                    <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                   </div>
                 </div>
 
-                {/* Quantity: − value + */}
-                <div className="flex-shrink-0">
+                <div className="flex-1 min-w-0">
                   <label className={LABEL_CLASS} htmlFor={`full-edit-qty-${item.id}`}>{t('items.quantity', language)}</label>
-                  <div className="flex items-center gap-1 h-11">
+                  <div className={`h-12 p-0.5 rounded-full ${FIELD_BG} flex items-center justify-between`}>
                     <button
                       type="button"
                       onClick={decrementQty}
                       aria-label={t('items.decrease_quantity', language)}
-                      className="w-10 h-10 rounded-full glass-tile bg-[var(--glass-tile)] hover:bg-highlight/40 flex items-center justify-center transition-colors active:scale-95"
+                      className="w-11 h-[42px] rounded-full bg-foreground/[0.06] flex items-center justify-center active:scale-95 transition-transform"
                     >
-                      <Minus className="w-4 h-4 text-foreground" />
+                      <Minus className="w-4 h-4 text-foreground" strokeWidth={2.4} />
                     </button>
-                    <input
-                      id={`full-edit-qty-${item.id}`}
-                      type="text"
-                      inputMode="decimal"
-                      value={qtyText}
-                      onChange={e => handleQtyTextChange(e.target.value)}
-                      onBlur={() => setQtyText(String(quantity))}
-                      className="w-14 h-11 text-center font-display text-xl text-foreground rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-tile)] focus:ring-2 focus:ring-highlight outline-none transition-all"
-                    />
+                    <span className="flex items-baseline justify-center gap-1 min-w-0">
+                      <input
+                        id={`full-edit-qty-${item.id}`}
+                        type="text"
+                        inputMode="decimal"
+                        value={qtyText}
+                        onChange={e => handleQtyTextChange(e.target.value)}
+                        onBlur={() => setQtyText(String(quantity))}
+                        size={Math.max(1, qtyText.length)}
+                        className="min-w-[1.5ch] max-w-[5ch] bg-transparent border-0 p-0 text-center text-lg font-medium text-foreground outline-none"
+                      />
+                      <span className="text-sm text-muted-foreground truncate">{getLocalizedUnit(unit, language)}</span>
+                    </span>
                     <button
                       type="button"
                       onClick={incrementQty}
                       aria-label={t('items.increase_quantity', language)}
-                      className="w-10 h-10 rounded-full glass-tile bg-[var(--glass-tile)] hover:bg-highlight/40 flex items-center justify-center transition-colors active:scale-95"
+                      className="w-11 h-[42px] rounded-full bg-[#DCF24A] text-[#1C1C1E] flex items-center justify-center active:scale-95 transition-transform"
                     >
-                      <Plus className="w-4 h-4 text-foreground" />
+                      <Plus className="w-4 h-4" strokeWidth={2.4} />
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* Category: native select with emoji + label */}
-              <div className="mb-4">
-                <label className={LABEL_CLASS} htmlFor={`full-edit-category-${item.id}`}>{t('items.category', language)}</label>
-                <div className="relative">
-                  <select
-                    id={`full-edit-category-${item.id}`}
-                    value={category}
-                    onChange={e => setCategory(e.target.value as ItemCategory)}
-                    className={`${SELECT_CLASS} !pl-11`}
-                  >
-                    {(Object.keys(CATEGORY_LABELS) as ItemCategory[]).map(key => (
-                      <option key={key} value={key}>
-                        {CATEGORY_LABELS[key]}
-                      </option>
-                    ))}
-                  </select>
-                  <GlassArt art={CATEGORY_ART[category] ?? 'box'} size={26} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
-                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
+              {/* Category: horizontal strip of art tiles */}
+              <div>
+                <span id={`full-edit-category-label-${item.id}`} className={LABEL_CLASS}>
+                  {t('items.category', language)} · {CATEGORY_LABELS[category]}
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-labelledby={`full-edit-category-label-${item.id}`}
+                  className="-mx-[18px] px-[18px] pt-0.5 pb-1.5 flex gap-2 overflow-x-auto scrollbar-hide"
+                >
+                  {(Object.keys(CATEGORY_LABELS) as ItemCategory[]).map(key => {
+                    const selected = key === category;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setCategory(key)}
+                        className={`flex-shrink-0 w-[66px] h-20 pt-1.5 pb-1 px-0.5 rounded-[20px] flex flex-col items-center justify-between transition-colors ${
+                          selected
+                            ? 'border-2 border-foreground bg-white/95 dark:bg-white/15'
+                            : 'border border-[var(--glass-border)] bg-white/50 dark:bg-white/5 hover:bg-white/70'
+                        }`}
+                      >
+                        <GlassArt art={CATEGORY_ART[key] ?? 'box'} size={42} />
+                        <span className="text-[11px] font-medium text-foreground truncate max-w-[60px]">{CATEGORY_LABELS[key]}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Price */}
-              <div className="mb-4">
+              {/* Price (line total) */}
+              <div>
                 <label className={LABEL_CLASS} htmlFor={`full-edit-price-${item.id}`}>{t('items.price_optional', language)}</label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium">
-                    {currencySymbol}
-                  </span>
+                <div className={`h-12 px-3.5 rounded-2xl ${FIELD_BG} flex items-center gap-1.5 focus-within:ring-2 focus-within:ring-highlight`}>
+                  <span aria-hidden="true" className="text-base text-muted-foreground">{currencySymbol}</span>
                   <input
                     id={`full-edit-price-${item.id}`}
                     type="number"
@@ -247,42 +283,36 @@ export function FullEditSheet({ item, language, open, onOpenChange, onSaved }: F
                     onChange={e => setPrice(e.target.value)}
                     min="0"
                     step="0.01"
-                    className={`w-full ${currencySymbol.length > 1 ? 'pl-14' : 'pl-8'} pr-3.5 h-11 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground focus:ring-2 focus:ring-highlight outline-none transition-all text-sm`}
+                    className="flex-1 min-w-0 h-11 bg-transparent border-0 p-0 text-base text-foreground outline-none"
                     placeholder="0.00"
                   />
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">{quantity} {getLocalizedUnit(unit, language)}</span>
                 </div>
               </div>
 
               {/* Notes */}
-              <div className="mb-5">
+              <div>
                 <label className={LABEL_CLASS} htmlFor={`full-edit-notes-${item.id}`}>{t('items.notes_optional', language)}</label>
                 <textarea
                   id={`full-edit-notes-${item.id}`}
                   value={notes}
                   onChange={e => setNotes(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground focus:ring-2 focus:ring-highlight outline-none transition-all resize-none text-sm"
+                  className={`w-full h-16 px-3.5 py-2.5 rounded-2xl ${FIELD_BG} text-foreground text-[15px] leading-[1.4] focus:ring-2 focus:ring-highlight outline-none transition-all resize-none`}
                   rows={2}
                   placeholder={t('items.notes_placeholder', language)}
                 />
               </div>
 
-              {/* Save button */}
+              {/* Save */}
               <button
                 onClick={handleSave}
                 disabled={saving || !displayName.trim()}
-                className="w-full py-3.5 rounded-full bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98]"
+                className="mt-1 h-14 pl-[22px] pr-1.5 rounded-full bg-[#1C1C1E] text-white dark:ring-1 dark:ring-white/15 flex items-center justify-between text-base font-medium hover:opacity-90 disabled:opacity-60 transition-all active:scale-[0.98]"
               >
-                {saving ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    {t('items.saving', language)}
-                  </>
-                ) : (
-                  <>
-                    <Check className="w-4 h-4" />
-                    {t('items.save_changes', language)}
-                  </>
-                )}
+                {saving ? t('items.saving', language) : t('items.save_changes', language)}
+                <span className="w-11 h-11 rounded-full bg-[#DCF24A] text-[#1C1C1E] flex items-center justify-center">
+                  {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" strokeWidth={2.2} />}
+                </span>
               </button>
             </div>
           </div>

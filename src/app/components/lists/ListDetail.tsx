@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import {
-  ArrowLeft, Archive, ArchiveRestore, MoreVertical, Trash2,
+  ChevronLeft, Archive, ArchiveRestore, MoreHorizontal, Trash2,
   ArrowUpDown, UserCircle2, ChevronDown, SortAsc, Clock, AArrowDown, Users, GripVertical,
-  Share2, Copy, Printer, ShoppingCart
+  Share2, Copy, Printer, ShoppingCart, Check
 } from 'lucide-react';
 import { CATEGORY_LABELS } from '../../lib/types';
 import type { ItemCategory } from '../../lib/types';
@@ -13,7 +13,7 @@ import { GroceryItemRow } from './GroceryItemRow';
 import { QuickAddBar } from './QuickAddBar';
 import { VoiceButton } from '../voice/VoiceButton';
 import { ManageListMembers } from './ManageListMembers';
-import { BudgetTracker } from './BudgetTracker';
+import { BudgetTracker, BudgetOverBanner } from './BudgetTracker';
 import { RecurringSuggestions } from './RecurringSuggestions';
 import { CompletionCelebration } from './CompletionCelebration';
 import { GlassArt, GlassTile, CATEGORY_ART, artForListIcon } from '../glass/GlassArt';
@@ -24,6 +24,7 @@ import { t } from '../../lib/i18n';
 import { useCurrency } from '../../lib/currencyContext';
 import { formatCurrency } from '../../lib/formatCurrency';
 import { DndProvider, useDrag, useDrop } from 'react-dnd';
+import { useNavigate } from 'react-router';
 import { TouchBackend } from 'react-dnd-touch-backend';
 
 type SortMode = 'recent' | 'az' | 'purchased_last' | 'custom';
@@ -141,13 +142,13 @@ function DraggableItem({ item, index, language, moveItem, onDragEnd, isDragMode 
 export function ListDetail({ list, language, onBack }: ListDetailProps) {
   const { items, loadItems, archiveList, unarchiveList, deleteList, reorderItems } = useData();
   const { user } = useAuth();
+  const navigate = useNavigate();
   // Same rule as the server (requireListManager in server/routes/lists.ts):
   // only the list's creator or an admin of the active family may change
   // members, archive/unarchive, delete, or set the budget.
   const canManage = !!user && (list.created_by === user.id || user.role === 'admin');
   const { currency } = useCurrency();
   const [showListMenu, setShowListMenu] = useState(false);
-  const [showShareMenu, setShowShareMenu] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('recent');
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [filterPerson, setFilterPerson] = useState<string | null>(null);
@@ -401,7 +402,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
   }, [list.name, pendingItems, purchasedItems, language]);
 
   const handleShareCopyText = useCallback(async () => {
-    setShowShareMenu(false);
+    setShowListMenu(false);
     try {
       await navigator.clipboard.writeText(buildShareText());
       toast.success(t('lists.copied', language));
@@ -411,7 +412,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
   }, [buildShareText, language]);
 
   const handleShareNative = useCallback(async () => {
-    setShowShareMenu(false);
+    setShowListMenu(false);
     if (!navigator.share) {
       toast.error(t('lists.share_unsupported', language));
       return;
@@ -427,7 +428,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
 
   const handlePrint = useCallback(() => {
     window.print();
-    setShowShareMenu(false);
+    setShowListMenu(false);
   }, []);
 
   // Show celebration when list is completed (not on initial load)
@@ -438,296 +439,165 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
     prevProgressRef.current = progress;
   }, [progress, totalItems]);
 
+  // Segmented progress (design: one tick per item, capped so ticks stay readable)
+  const tickCount = Math.min(totalItems, 24);
+  const ticksDone = totalItems > 0 ? Math.round((purchasedCount / totalItems) * tickCount) : 0;
+
+  const menuItemClass = 'w-full flex items-center gap-2.5 px-4 h-11 text-sm text-foreground hover:bg-foreground/5';
+
+  // Small glass pill used for the sort / person filter toggles
+  const toolPill = (active: boolean) =>
+    `flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium transition-colors ${
+      active ? 'bg-highlight text-highlight-foreground' : 'glass shadow-none text-foreground/80 hover:text-foreground'
+    }`;
+
+  const sectionHeading = 'mx-1 mt-1 text-[13px] font-medium uppercase tracking-[0.04em] text-muted-foreground';
+
   return (
     <DndProvider backend={TouchBackend} options={{ enableMouseEvents: true, delayTouchStart: 150 }}>
-      <div className="flex flex-col h-full">
-        {/* Header */}
-        <div className="px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3">
-          <div className="flex items-center justify-between gap-2">
-            {/* min-w-0 lets a long list name shrink instead of pushing the buttons off-screen */}
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-              <button onClick={onBack} aria-label={t('common.back', language)} className="glass size-11 flex-shrink-0 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition-all">
-                <ArrowLeft className="w-5 h-5 text-foreground" />
-              </button>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <GlassTile art={artForListIcon(list.icon)} size={40} className="hidden sm:inline-flex" />
-                  {/* One line; long names end in an ellipsis and the full name is in the tooltip */}
-                  <h2 className="font-display text-[22px] sm:text-[28px] text-foreground leading-tight truncate" title={list.name}>{list.name}</h2>
-                </div>
-              </div>
-            </div>
+      {/* One scroll area for the whole page; the quick-add pill sticks to the top */}
+      <div ref={scrollContainerRef} className="flex-1 min-h-0 h-full overflow-y-auto overflow-x-hidden">
+        <div className="px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(7.5rem+env(safe-area-inset-bottom))] flex flex-col gap-3.5">
+          {/* Top bar: back · more */}
+          <div className="flex items-center justify-between">
+            <button
+              onClick={onBack}
+              aria-label={t('common.back', language)}
+              className="glass shadow-none size-11 flex-shrink-0 rounded-full flex items-center justify-center text-foreground hover:opacity-90 active:scale-95 transition-all"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
 
-            <div className="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
-              {/* Shop Mode toggle */}
+            {/* Everyone can view who the list is shared with and share/print it; only the creator or a
+                family admin can change members, archive or delete (the server enforces the same rule). */}
+            <div className="relative">
               <button
-                onClick={() => {
-                  setShopMode(prev => {
-                    const next = !prev;
-                    if (next && sortMode === 'custom') setSortMode('recent');
-                    return next;
-                  });
-                }}
-                className={`size-11 flex items-center justify-center rounded-full transition-colors ${
-                  shopMode
-                    ? 'bg-highlight text-highlight-foreground shadow-sm'
-                    : 'glass text-foreground hover:opacity-90'
-                }`}
-                aria-label={shopMode ? t('shop.exit', language) : t('shop.mode', language)}
-                title={shopMode ? t('shop.exit', language) : t('shop.mode', language)}
-              >
-                <ShoppingCart className="w-5 h-5" />
-              </button>
-
-              {/* Share button */}
-              <div className="relative">
-                <button
-                  onClick={() => { setShowShareMenu(!showShareMenu); setShowListMenu(false); }}
-                  className="glass size-11 flex items-center justify-center rounded-full text-foreground hover:opacity-90"
-                  aria-label={t('lists.share', language)}
-                  aria-expanded={showShareMenu}
-                  aria-haspopup="menu"
-                >
-                  <Share2 className="w-5 h-5" />
-                </button>
-                {showShareMenu && (
-                  <>
-                    <div className="fixed inset-0 z-10" onClick={() => setShowShareMenu(false)} />
-                    <div className="absolute right-0 top-12 glass-strong rounded-2xl shadow-xl py-1.5 z-20 min-w-[160px]">
-                      <button
-                        onClick={handleShareCopyText}
-                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
-                      >
-                        <Copy className="w-4 h-4" /> {t('lists.copy_as_text', language)}
-                      </button>
-                      <button
-                        onClick={handleShareNative}
-                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
-                      >
-                        <Share2 className="w-4 h-4" /> {t('lists.share_action', language)}
-                      </button>
-                      <button
-                        onClick={handlePrint}
-                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
-                      >
-                        <Printer className="w-4 h-4" /> {t('lists.print', language)}
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Everyone can view who the list is shared with; only the creator or a family admin
-                  can change members, archive or delete (the server enforces the same rule). */}
-              <div className="relative">
-              <button
-                onClick={() => { setShowListMenu(!showListMenu); setShowShareMenu(false); }}
-                className="glass size-11 flex items-center justify-center rounded-full text-foreground hover:opacity-90"
+                onClick={() => setShowListMenu(!showListMenu)}
+                className="glass shadow-none size-11 flex items-center justify-center rounded-full text-foreground hover:opacity-90"
                 aria-label={t('lists.more_options', language)}
                 aria-expanded={showListMenu}
                 aria-haspopup="menu"
               >
-                <MoreVertical className="w-5 h-5" />
-              </button>
-
-              {showListMenu && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => setShowListMenu(false)} />
-                  <div className="absolute right-0 top-12 glass-strong rounded-2xl shadow-xl py-1.5 z-20 min-w-[180px]">
-                    <button
-                      onClick={() => { setShowMembersSheet(true); setShowListMenu(false); }}
-                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
-                    >
-                      <Users className="w-4 h-4" /> {t(canManage ? 'lists.manage_members' : 'lists.view_members', language)}
-                    </button>
-                    {canManage && (<>
-                    <button
-                      onClick={handleArchive}
-                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted"
-                    >
-                      {list.is_archived ? (
-                        <><ArchiveRestore className="w-4 h-4" /> {t('lists.unarchive', language)}</>
-                      ) : (
-                        <><Archive className="w-4 h-4" /> {t('lists.archive', language)}</>
-                      )}
-                    </button>
-                    <button
-                      onClick={handleDelete}
-                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-destructive hover:bg-destructive/10"
-                    >
-                      <Trash2 className="w-4 h-4" /> {t('lists.delete', language)}
-                    </button>
-                    </>)}
-                  </div>
-                </>
-              )}
-              </div>
-            </div>
-          </div>
-
-          {/* Dynamic progress section */}
-          <div className="mt-3 glass rounded-3xl p-4">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-muted-foreground font-medium">
-                {t('lists.progress', language)
-                  .replace('{purchased}', String(purchasedCount))
-                  .replace('{total}', String(totalItems))}
-              </span>
-              {estimatedTotal !== null && !list.budget && (
-                <span className="text-sm font-semibold text-success">
-                  {t('lists.estimated_total', language).replace('{amount}', formatCurrency(estimatedTotal, currency))}
-                </span>
-              )}
-            </div>
-            <div className="h-2.5 bg-muted rounded-full overflow-hidden">
-              <motion.div
-                className="h-full bg-highlight rounded-full"
-                initial={{ width: 0 }}
-                animate={{ width: `${progress}%` }}
-                transition={{ duration: 0.6, ease: 'easeOut' }}
-              />
-            </div>
-
-            {/* Budget Tracker */}
-            <BudgetTracker list={list} spentTotal={spentTotal} estimatedTotal={estimatedTotal} language={language} />
-          </div>
-
-          {/* Shop Mode hint banner */}
-          {shopMode && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="mt-3 flex items-center gap-2 px-4 py-2 bg-highlight rounded-full"
-            >
-              <ShoppingCart className="w-3.5 h-3.5 text-highlight-foreground flex-shrink-0" />
-              <span className="text-xs text-highlight-foreground font-medium">
-                {t('shop.hint', language)}
-              </span>
-            </motion.div>
-          )}
-
-          {/* Sort + Filter toolbar (hidden in Shop Mode) */}
-          {!shopMode && (
-          <div className="flex items-center gap-2 mt-3">
-            {/* Sort toggle */}
-            <div className="relative">
-              <button
-                onClick={() => { setShowSortMenu(!showSortMenu); setShowFilterMenu(false); }}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium transition-colors ${
-                  isDragMode
-                    ? 'bg-highlight text-highlight-foreground'
-                    : 'glass text-foreground/80 hover:text-foreground'
-                }`}
-              >
-                {isDragMode ? <GripVertical className="w-3.5 h-3.5" /> : <ArrowUpDown className="w-3.5 h-3.5" />}
-                {sortLabel(sortMode)}
-                <ChevronDown className="w-3 h-3" />
+                <MoreHorizontal className="w-5 h-5" />
               </button>
 
               <AnimatePresence>
-                {showSortMenu && (
+                {showListMenu && (
                   <>
-                    <div className="fixed inset-0 z-10" onClick={() => setShowSortMenu(false)} />
+                    <div className="fixed inset-0 z-30" onClick={() => setShowListMenu(false)} />
                     <motion.div
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      className="absolute left-0 top-10 glass-strong rounded-2xl shadow-xl py-1.5 z-20 min-w-[170px]"
+                      role="menu"
+                      initial={{ opacity: 0, scale: 0.96, y: -4 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.96, y: -4 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 top-[52px] glass-strong rounded-[22px] shadow-xl py-1.5 z-40 min-w-[210px] origin-top-right"
                     >
-                      {(['recent', 'az', 'purchased_last', 'custom'] as SortMode[]).map(mode => (
-                        <button
-                          key={mode}
-                          onClick={() => { setSortMode(mode); setShowSortMenu(false); }}
-                          className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors ${
-                            sortMode === mode
-                              ? 'text-highlight-foreground bg-highlight font-medium'
-                              : 'text-foreground hover:bg-muted/50'
-                          }`}
-                        >
-                          {mode === 'recent' && <Clock className="w-4 h-4" />}
-                          {mode === 'az' && <AArrowDown className="w-4 h-4" />}
-                          {mode === 'purchased_last' && <SortAsc className="w-4 h-4" />}
-                          {mode === 'custom' && <GripVertical className="w-4 h-4" />}
-                          {sortLabel(mode)}
-                          {mode === 'custom' && (
-                            <span className="text-[10px] ml-auto text-muted-foreground">{t('lists.drag', language)}</span>
+                      <button role="menuitem" onClick={() => { setShowMembersSheet(true); setShowListMenu(false); }} className={menuItemClass}>
+                        <Users className="w-4 h-4" /> {t(canManage ? 'lists.manage_members' : 'lists.view_members', language)}
+                      </button>
+                      <div className="my-1 h-px bg-foreground/10 mx-3" />
+                      <button role="menuitem" onClick={handleShareNative} className={menuItemClass} aria-label={t('lists.share', language)}>
+                        <Share2 className="w-4 h-4" /> {t('lists.share_action', language)}
+                      </button>
+                      <button role="menuitem" onClick={handleShareCopyText} className={menuItemClass}>
+                        <Copy className="w-4 h-4" /> {t('lists.copy_as_text', language)}
+                      </button>
+                      <button role="menuitem" onClick={handlePrint} className={menuItemClass}>
+                        <Printer className="w-4 h-4" /> {t('lists.print', language)}
+                      </button>
+                      {canManage && (<>
+                        <div className="my-1 h-px bg-foreground/10 mx-3" />
+                        <button role="menuitem" onClick={handleArchive} className={menuItemClass}>
+                          {list.is_archived ? (
+                            <><ArchiveRestore className="w-4 h-4" /> {t('lists.unarchive', language)}</>
+                          ) : (
+                            <><Archive className="w-4 h-4" /> {t('lists.archive', language)}</>
                           )}
                         </button>
-                      ))}
+                        <button role="menuitem" onClick={handleDelete} className="w-full flex items-center gap-2.5 px-4 h-11 text-sm text-destructive hover:bg-destructive/10">
+                          <Trash2 className="w-4 h-4" /> {t('lists.delete', language)}
+                        </button>
+                      </>)}
                     </motion.div>
                   </>
                 )}
               </AnimatePresence>
             </div>
-
-            {/* Filter by person */}
-            {contributors.length > 1 && (
-              <div className="relative">
-                <button
-                  onClick={() => { setShowFilterMenu(!showFilterMenu); setShowSortMenu(false); }}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium transition-colors ${
-                    filterPerson
-                      ? 'bg-highlight text-highlight-foreground'
-                      : 'glass text-foreground/80 hover:text-foreground'
-                  }`}
-                >
-                  <UserCircle2 className="w-3.5 h-3.5" />
-                  {filterPersonName || t('lists.everyone', language)}
-                  <ChevronDown className="w-3 h-3" />
-                </button>
-
-                <AnimatePresence>
-                  {showFilterMenu && (
-                    <>
-                      <div className="fixed inset-0 z-10" onClick={() => setShowFilterMenu(false)} />
-                      <motion.div
-                        initial={{ opacity: 0, y: -4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        className="absolute left-0 top-10 glass-strong rounded-2xl shadow-xl py-1.5 z-20 min-w-[150px]"
-                      >
-                        <button
-                          onClick={() => { setFilterPerson(null); setShowFilterMenu(false); }}
-                          className={`w-full flex items-center gap-2 px-3 py-2 text-sm ${
-                            !filterPerson ? 'text-highlight-foreground bg-highlight font-medium' : 'text-foreground hover:bg-muted/50'
-                          }`}
-                        >
-                          {t('lists.everyone', language)}
-                        </button>
-                        {contributors.map(c => (
-                          <button
-                            key={c.id}
-                            onClick={() => { setFilterPerson(c.id); setShowFilterMenu(false); }}
-                            className={`w-full flex items-center gap-2 px-3 py-2 text-sm ${
-                              filterPerson === c.id ? 'text-highlight-foreground bg-highlight font-medium' : 'text-foreground hover:bg-muted/50'
-                            }`}
-                          >
-                            <div className="w-5 h-5 rounded-full bg-[#1C1C1E] flex items-center justify-center text-[10px] text-[#DCF24A] font-bold">
-                              {c.name.charAt(0).toUpperCase()}
-                            </div>
-                            {c.name}
-                            {c.id === user?.id && (
-                              <span className="text-[10px] text-muted-foreground ml-auto">{t('lists.you', language)}</span>
-                            )}
-                          </button>
-                        ))}
-                      </motion.div>
-                    </>
-                  )}
-                </AnimatePresence>
-              </div>
-            )}
-
-            {filterPerson && (
-              <button
-                onClick={() => setFilterPerson(null)}
-                className="text-xs text-foreground underline underline-offset-2 hover:opacity-80 font-medium"
-              >
-                {t('lists.clear_filter', language)}
-              </button>
-            )}
           </div>
+
+          {/* Title block: big art tile, name, progress + budget chips */}
+          <div className="flex items-center gap-4 px-1">
+            <GlassTile
+              art={artForListIcon(list.icon)}
+              size={84}
+              radius={28}
+              fill={0.74}
+              className="shadow-[0_16px_30px_rgba(229,138,31,0.22)]"
+            />
+            <div className="min-w-0 flex flex-col gap-1.5">
+              <h1 className="text-[28px] leading-[1.05] font-light tracking-[-0.02em] text-foreground line-clamp-2 break-words" title={list.name}>
+                {list.name}
+              </h1>
+              <div className="flex gap-1.5 flex-wrap">
+                <span className="h-[26px] px-2.5 rounded-full bg-highlight text-highlight-foreground flex items-center text-xs font-semibold whitespace-nowrap">
+                  {t('lists.progress', language)
+                    .replace('{purchased}', String(purchasedCount))
+                    .replace('{total}', String(totalItems))}
+                </span>
+                {estimatedTotal !== null && !list.budget && (
+                  <span className="h-[26px] px-2.5 rounded-full bg-white/60 dark:bg-white/10 text-foreground flex items-center text-xs font-medium whitespace-nowrap">
+                    {t('lists.estimated_total', language).replace('{amount}', formatCurrency(estimatedTotal, currency))}
+                  </span>
+                )}
+                <BudgetTracker list={list} spentTotal={spentTotal} estimatedTotal={estimatedTotal} language={language} />
+              </div>
+            </div>
+          </div>
+
+          {/* Segmented progress: one tick per item */}
+          {tickCount > 0 && (
+            <div
+              role="progressbar"
+              aria-label={list.name}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
+              className="grid gap-1 px-1"
+              style={{ gridTemplateColumns: `repeat(${tickCount}, minmax(0, 1fr))` }}
+            >
+              {Array.from({ length: tickCount }, (_, k) => (
+                <span
+                  key={k}
+                  className={`h-[18px] rounded-full transition-colors duration-300 ${k < ticksDone ? 'bg-foreground' : 'bg-white/65 dark:bg-white/10'}`}
+                />
+              ))}
+            </div>
+          )}
+
+          <BudgetOverBanner list={list} estimatedTotal={estimatedTotal} language={language} />
+
+          {/* Quick add + voice — one pill, stays reachable while scrolling */}
+          <div className="sticky top-[calc(0.5rem+env(safe-area-inset-top))] z-20">
+            <QuickAddBar
+              listId={list.id}
+              language={language}
+              allItems={listItems}
+              onItemAdded={scrollToTop}
+              trailing={<VoiceButton listId={list.id} language={language} />}
+            />
+          </div>
+
+          {/* Shop Mode hint */}
+          {shopMode && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              className="flex items-center gap-2 px-4 py-2 bg-highlight rounded-full"
+            >
+              <ShoppingCart className="w-3.5 h-3.5 text-highlight-foreground flex-shrink-0" />
+              <span className="text-xs text-highlight-foreground font-medium">{t('shop.hint', language)}</span>
+            </motion.div>
           )}
 
           {/* Custom sort hint */}
@@ -735,115 +605,236 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="mt-2 flex items-center gap-2 px-4 py-2 bg-highlight rounded-full"
+              className="flex items-center gap-2 px-4 py-2 bg-highlight rounded-full"
             >
               <GripVertical className="w-3.5 h-3.5 text-highlight-foreground flex-shrink-0" />
-              <span className="text-xs text-highlight-foreground font-medium">
-                {t('lists.custom_hint', language)}
-              </span>
+              <span className="text-xs text-highlight-foreground font-medium">{t('lists.custom_hint', language)}</span>
             </motion.div>
           )}
-        </div>
 
-        {/* Items */}
-        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 pb-36">
           {/* Recurring suggestions */}
           <RecurringSuggestions listId={list.id} language={language} />
 
           {totalItems === 0 ? (
-            <div className="text-center py-16 text-muted-foreground">
-              <div className="flex justify-center mb-4"><GlassTile art="trolley" size={88} /></div>
-              <p className="font-display text-2xl text-foreground">{t('lists.no_items', language)}</p>
-              <p className="text-sm mt-1">{t('lists.no_items_hint', language)}</p>
+            <div className="glass rounded-[34px] px-6 pt-7 pb-6 flex flex-col items-center gap-3 text-center">
+              <GlassTile art="trolley" size={96} radius={32} />
+              <p className="text-[26px] leading-[1.1] font-light tracking-[-0.02em] text-foreground">{t('lists.no_items', language)}</p>
+              <p className="text-[15px] text-muted-foreground">{t('lists.no_items_hint', language)}</p>
             </div>
           ) : (
-            <div className="space-y-2">
-              {/* Pending items */}
-              {shopMode ? (
-                // Shop Mode — pending items grouped by aisle/category
-                shopAisles.map(({ category, items: aisleItems }) => (
-                  <div key={category} className="space-y-2">
-                    <div className="flex items-center gap-2 pt-3 pb-1">
-                      <GlassArt art={CATEGORY_ART[category]} size={22} />
-                      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                        {CATEGORY_LABELS[category]}
-                      </span>
-                      <span className="text-[11px] text-highlight-foreground bg-highlight px-2 py-0.5 rounded-full font-semibold">
-                        {aisleItems.length}
-                      </span>
-                      <div className="h-px flex-1 bg-border" />
+            <>
+              {/* To buy — heading with sort / person filter on the right */}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className={sectionHeading}>
+                  {t('items.pending', language)} · {pendingItems.length}
+                </h2>
+
+                {!shopMode && (
+                  <div className="flex items-center gap-1.5">
+                    {filterPerson && (
+                      <button
+                        onClick={() => setFilterPerson(null)}
+                        className="text-xs text-foreground underline underline-offset-2 hover:opacity-80 font-medium px-1"
+                      >
+                        {t('lists.clear_filter', language)}
+                      </button>
+                    )}
+
+                    {/* Filter by person */}
+                    {contributors.length > 1 && (
+                      <div className="relative">
+                        <button
+                          onClick={() => { setShowFilterMenu(!showFilterMenu); setShowSortMenu(false); }}
+                          className={toolPill(!!filterPerson)}
+                          aria-expanded={showFilterMenu}
+                          aria-haspopup="menu"
+                        >
+                          <UserCircle2 className="w-3.5 h-3.5" />
+                          <span className="max-w-[90px] truncate">{filterPersonName || t('lists.everyone', language)}</span>
+                          <ChevronDown className="w-3 h-3" />
+                        </button>
+
+                        <AnimatePresence>
+                          {showFilterMenu && (
+                            <>
+                              <div className="fixed inset-0 z-30" onClick={() => setShowFilterMenu(false)} />
+                              <motion.div
+                                role="menu"
+                                initial={{ opacity: 0, y: -4 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -4 }}
+                                className="absolute right-0 top-10 glass-strong rounded-[22px] shadow-xl py-1.5 z-40 min-w-[170px]"
+                              >
+                                <button
+                                  role="menuitem"
+                                  onClick={() => { setFilterPerson(null); setShowFilterMenu(false); }}
+                                  className={`w-full flex items-center gap-2 px-4 h-10 text-sm ${
+                                    !filterPerson ? 'text-highlight-foreground bg-highlight font-medium' : 'text-foreground hover:bg-foreground/5'
+                                  }`}
+                                >
+                                  {t('lists.everyone', language)}
+                                </button>
+                                {contributors.map(c => (
+                                  <button
+                                    key={c.id}
+                                    role="menuitem"
+                                    onClick={() => { setFilterPerson(c.id); setShowFilterMenu(false); }}
+                                    className={`w-full flex items-center gap-2 px-4 h-10 text-sm ${
+                                      filterPerson === c.id ? 'text-highlight-foreground bg-highlight font-medium' : 'text-foreground hover:bg-foreground/5'
+                                    }`}
+                                  >
+                                    <div className="w-5 h-5 rounded-full bg-[#1C1C1E] flex items-center justify-center text-[10px] text-[#DCF24A] font-bold">
+                                      {c.name.charAt(0).toUpperCase()}
+                                    </div>
+                                    {c.name}
+                                    {c.id === user?.id && (
+                                      <span className="text-[10px] text-muted-foreground ml-auto">{t('lists.you', language)}</span>
+                                    )}
+                                  </button>
+                                ))}
+                              </motion.div>
+                            </>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    )}
+
+                    {/* Sort */}
+                    <div className="relative">
+                      <button
+                        onClick={() => { setShowSortMenu(!showSortMenu); setShowFilterMenu(false); }}
+                        className={toolPill(isDragMode)}
+                        aria-expanded={showSortMenu}
+                        aria-haspopup="menu"
+                      >
+                        {isDragMode ? <GripVertical className="w-3.5 h-3.5" /> : <ArrowUpDown className="w-3.5 h-3.5" />}
+                        {sortLabel(sortMode)}
+                        <ChevronDown className="w-3 h-3" />
+                      </button>
+
+                      <AnimatePresence>
+                        {showSortMenu && (
+                          <>
+                            <div className="fixed inset-0 z-30" onClick={() => setShowSortMenu(false)} />
+                            <motion.div
+                              role="menu"
+                              initial={{ opacity: 0, y: -4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -4 }}
+                              className="absolute right-0 top-10 glass-strong rounded-[22px] shadow-xl py-1.5 z-40 min-w-[190px]"
+                            >
+                              {(['recent', 'az', 'purchased_last', 'custom'] as SortMode[]).map(mode => (
+                                <button
+                                  key={mode}
+                                  role="menuitem"
+                                  onClick={() => { setSortMode(mode); setShowSortMenu(false); }}
+                                  className={`w-full flex items-center gap-2 px-4 h-10 text-sm transition-colors ${
+                                    sortMode === mode
+                                      ? 'text-highlight-foreground bg-highlight font-medium'
+                                      : 'text-foreground hover:bg-foreground/5'
+                                  }`}
+                                >
+                                  {mode === 'recent' && <Clock className="w-4 h-4" />}
+                                  {mode === 'az' && <AArrowDown className="w-4 h-4" />}
+                                  {mode === 'purchased_last' && <SortAsc className="w-4 h-4" />}
+                                  {mode === 'custom' && <GripVertical className="w-4 h-4" />}
+                                  {sortLabel(mode)}
+                                  {mode === 'custom' && (
+                                    <span className="text-[10px] ml-auto text-muted-foreground">{t('lists.drag', language)}</span>
+                                  )}
+                                </button>
+                              ))}
+                            </motion.div>
+                          </>
+                        )}
+                      </AnimatePresence>
                     </div>
-                    {aisleItems.map(item => (
-                      <GroceryItemRow key={item.id} item={item} language={language} />
-                    ))}
                   </div>
-                ))
-              ) : isDragMode ? (
-                // Drag & drop mode — no AnimatePresence
-                displayPendingItems.map((item, index) => (
-                  <DraggableItem
-                    key={item.id}
-                    item={item}
-                    index={index}
-                    language={language}
-                    moveItem={moveItem}
-                    onDragEnd={handleDragEnd}
-                    isDragMode={isDragMode}
-                  />
-                ))
-              ) : (
-                // Normal mode with animations
-                <AnimatePresence mode="popLayout">
-                  {displayPendingItems.map(item => (
-                    <GroceryItemRow
+                )}
+              </div>
+
+              {/* Pending items */}
+              <div className="flex flex-col gap-1.5">
+                {shopMode ? (
+                  // Shop Mode — pending items grouped by aisle/category
+                  shopAisles.map(({ category, items: aisleItems }) => (
+                    <div key={category} className="flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2 pt-2 pb-0.5 px-1">
+                        <GlassArt art={CATEGORY_ART[category]} size={22} />
+                        <span className="text-[13px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                          {CATEGORY_LABELS[category]}
+                        </span>
+                        <span className="text-[11px] text-highlight-foreground bg-highlight px-2 py-0.5 rounded-full font-semibold">
+                          {aisleItems.length}
+                        </span>
+                        <div className="h-px flex-1 bg-foreground/10" />
+                      </div>
+                      {aisleItems.map(item => (
+                        <GroceryItemRow key={item.id} item={item} language={language} />
+                      ))}
+                    </div>
+                  ))
+                ) : isDragMode ? (
+                  // Drag & drop mode — no AnimatePresence
+                  displayPendingItems.map((item, index) => (
+                    <DraggableItem
                       key={item.id}
                       item={item}
+                      index={index}
                       language={language}
+                      moveItem={moveItem}
+                      onDragEnd={handleDragEnd}
+                      isDragMode={isDragMode}
                     />
-                  ))}
-                </AnimatePresence>
-              )}
-
-              {/* Purchased items section */}
-              {purchasedItems.length > 0 && (
-                <>
-                  <div className="flex items-center gap-2 pt-5 pb-2">
-                    <div className="h-px flex-1 bg-border" />
-                    <span className="text-xs font-semibold text-muted-foreground px-2 uppercase tracking-wider">
-                      {t('items.purchased', language)} ({purchasedItems.length})
-                    </span>
-                    <div className="h-px flex-1 bg-border" />
-                  </div>
+                  ))
+                ) : (
+                  // Normal mode with animations
                   <AnimatePresence mode="popLayout">
-                    {purchasedItems.map(item => (
-                      <GroceryItemRow
-                        key={item.id}
-                        item={item}
-                        language={language}
-                      />
+                    {displayPendingItems.map(item => (
+                      <GroceryItemRow key={item.id} item={item} language={language} />
                     ))}
                   </AnimatePresence>
+                )}
+              </div>
+
+              {/* In the trolley (purchased) */}
+              {purchasedItems.length > 0 && (
+                <>
+                  <h2 className={sectionHeading}>
+                    {t('items.purchased', language)} · {purchasedItems.length}
+                  </h2>
+                  <div className="flex flex-col gap-1.5">
+                    <AnimatePresence mode="popLayout">
+                      {purchasedItems.map(item => (
+                        <GroceryItemRow key={item.id} item={item} language={language} />
+                      ))}
+                    </AnimatePresence>
+                  </div>
                 </>
               )}
-            </div>
+            </>
           )}
         </div>
 
-        {/* Bottom bar: Quick Add + Voice */}
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-3xl glass-strong rounded-t-[28px] !border-b-0 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(120,70,80,0.10)] dark:shadow-[0_-10px_30px_rgba(0,0,0,0.35)]">
-          <div className="flex items-end gap-3 max-w-lg mx-auto">
-            <div className="flex-1">
-              <QuickAddBar
-                listId={list.id}
-                language={language}
-                allItems={listItems}
-                onItemAdded={scrollToTop}
-              />
-            </div>
-            <VoiceButton listId={list.id} language={language} />
-          </div>
-        </div>
+        {/* Shop Mode toggle — dark pill bottom-right (design: the floating action pill) */}
+        <button
+          onClick={() => {
+            setShopMode(prev => {
+              const next = !prev;
+              if (next && sortMode === 'custom') setSortMode('recent');
+              return next;
+            });
+          }}
+          aria-pressed={shopMode}
+          aria-label={shopMode ? t('shop.exit', language) : t('shop.mode', language)}
+          title={shopMode ? t('shop.exit', language) : t('shop.mode', language)}
+          className="fixed z-30 right-[max(1.25rem,calc((100vw-48rem)/2+1.25rem))] bottom-[calc(1.625rem+env(safe-area-inset-bottom))] h-[52px] pl-5 pr-1.5 rounded-full bg-[#1C1C1E] text-white dark:ring-1 dark:ring-white/15 flex items-center gap-2.5 text-[15px] font-medium shadow-[0_14px_30px_rgba(28,28,30,0.28)] hover:opacity-95 active:scale-95 transition-transform"
+        >
+          {shopMode ? t('shop.exit', language) : t('shop.mode', language)}
+          <span className="w-10 h-10 rounded-full bg-[#DCF24A] text-[#1C1C1E] flex items-center justify-center">
+            {shopMode ? <Check className="w-[18px] h-[18px]" strokeWidth={2.4} /> : <ShoppingCart className="w-[18px] h-[18px]" />}
+          </span>
+        </button>
 
         {/* Manage List Members Sheet */}
         <ManageListMembers
@@ -851,6 +842,8 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
           onOpenChange={setShowMembersSheet}
           list={list}
           language={language}
+          onArchive={canManage ? handleArchive : undefined}
+          onDelete={canManage ? handleDelete : undefined}
         />
 
         {/* Completion Celebration */}
@@ -859,6 +852,11 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
           language={language}
           listIcon={list.icon}
           onComplete={() => setShowCelebration(false)}
+          listName={list.name}
+          itemsBought={purchasedCount}
+          spentText={spentTotal > 0 ? formatCurrency(spentTotal, currency) : null}
+          onScanReceipt={() => { setShowCelebration(false); navigate('/receipt'); }}
+          onArchive={canManage && !list.is_archived ? () => { setShowCelebration(false); handleArchive(); } : undefined}
         />
       </div>
     </DndProvider>

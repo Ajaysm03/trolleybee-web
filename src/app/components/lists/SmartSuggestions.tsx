@@ -130,7 +130,7 @@ export function SmartSuggestionsDropdown({ suggestions, onSelect, visible }: Sma
   };
 
   return (
-    <div className="absolute bottom-full left-0 right-0 mb-2 glass-strong rounded-3xl shadow-xl overflow-hidden z-30 max-h-[220px] overflow-y-auto">
+    <div className="absolute top-full left-0 right-0 mt-2 glass-strong rounded-[22px] shadow-xl overflow-hidden z-30 max-h-[220px] overflow-y-auto">
       {suggestions.map((s, i) => (
         <button
           key={`${s.canonicalName}-${i}`}

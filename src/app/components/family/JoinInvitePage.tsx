@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
-import { Loader2, Users } from 'lucide-react';
+import { Loader2, X, Plus, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../lib/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { savePendingInvite, getPendingInvite, clearPendingInvite } from '../../lib/pendingInvite';
 import { GlassArt } from '../glass/GlassArt';
 import { GlassBlobs } from '../glass/GlassField';
+import { SplashScreen } from '../auth/RouteGuards';
 
 /**
  * Landing page for invite links and QR codes: /join?code=ABC123
@@ -27,13 +28,7 @@ export function JoinInvitePage() {
   }, [fromUrl]);
   const code = (fromUrl || getPendingInvite() || '').trim().toUpperCase();
 
-  if (loading) {
-    return (
-      <div className="h-screen flex items-center justify-center">
-        <div className="w-7 h-7 rounded-full border-[2.5px] border-foreground/15 border-t-foreground animate-spin" role="status" aria-label="Loading" />
-      </div>
-    );
-  }
+  if (loading) return <SplashScreen />;
   if (!code) return <Navigate to="/" replace />;
   if (!user) {
     // Remember the code first (the effect above may not have run yet).
@@ -61,42 +56,85 @@ export function JoinInvitePage() {
     navigate('/lists', { replace: true });
   };
 
+  /** Tilted glass tile with a glowing illustration (GlassJoinInvite design). */
+  const tile = (art: 'home' | 'party', glow: string, rotate: number, bob: boolean, delay: number) => (
+    <span
+      className="glass-tile w-[104px] h-[104px] rounded-[34px] flex items-center justify-center shadow-[0_14px_30px_rgba(120,70,80,0.14)] dark:shadow-none glass-rise"
+      style={{
+        background: `radial-gradient(circle at 50% 70%, ${glow}, rgba(255,255,255,0) 70%), var(--glass-tile)`,
+        rotate: `${rotate}deg`,
+        animationDelay: `${delay}ms`,
+      }}
+    >
+      <span style={{ width: 72, height: 72, animation: bob ? 'os-bob 4.4s ease-in-out infinite' : undefined }}>
+        <GlassArt art={art} size={72} />
+      </span>
+    </span>
+  );
+
   return (
     <div className="relative overflow-hidden min-h-dvh">
-      <GlassBlobs tint="warm" />
-      <div className="relative z-10 min-h-dvh flex items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md glass glass-rise rounded-[28px] p-8 text-center">
-        <div className="flex items-center justify-center gap-2 mb-6">
-          <GlassArt art="trolley" size={32} label="TrolleyBee" />
-          <span className="wordmark text-[26px] leading-none text-foreground">trolleybee</span>
-        </div>
-        <div className="w-14 h-14 rounded-full bg-highlight text-highlight-foreground flex items-center justify-center mx-auto mb-4">
-          <Users className="w-6 h-6" />
-        </div>
-        <h1 className="font-display text-[28px] leading-tight text-foreground mb-2">Join another family?</h1>
-        <p className="text-sm text-muted-foreground mb-6">
-          You were invited with code <span className="font-mono font-semibold text-foreground">{code}</span>.
-          You'll keep your current family and can switch between them in Settings.
-        </p>
-        <div className="flex gap-3">
+      <GlassBlobs />
+      <main className="relative z-10 min-h-dvh w-full max-w-md mx-auto px-4 pt-12 pb-10 flex flex-col gap-5">
+        {/* Top bar: close (same as "Not now") + small wordmark */}
+        <div className="flex items-center justify-between">
           <button
+            type="button"
             onClick={cancel}
             disabled={joining}
-            className="flex-1 h-12 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-foreground font-medium hover:bg-[var(--glass-strong)] transition-colors disabled:opacity-60"
+            aria-label="Close and go to lists"
+            className="w-11 h-11 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] backdrop-blur-xl flex items-center justify-center text-foreground hover:bg-[var(--glass-strong)] transition-colors disabled:opacity-60"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
+          <div className="flex items-center gap-1.5">
+            <GlassArt art="trolley" size={26} label="TrolleyBee" />
+            <span className="wordmark text-xl leading-none text-foreground">trolleybee</span>
+          </div>
+        </div>
+
+        {/* Your home + a new family */}
+        <div aria-hidden="true" className="self-center mt-7 flex items-center">
+          {tile('home', '#F7BE8A', -6, false, 0)}
+          <span
+            className="-ml-[18px] z-[1] w-11 h-11 rounded-full bg-[#DCF24A] text-[#1C1C1E] border-[3px] border-background flex items-center justify-center glass-rise"
+            style={{ animationDelay: '120ms' }}
+          >
+            <Plus className="w-5 h-5" strokeWidth={2.2} />
+          </span>
+          <span className="-ml-[18px]">{tile('party', '#F7B4CB', 6, true, 200)}</span>
+        </div>
+
+        <section className="glass rounded-[32px] px-5 pt-[26px] pb-[22px] flex flex-col gap-4 glass-rise" style={{ animationDelay: '160ms' }}>
+          <div className="flex flex-col gap-2.5">
+            <h1 className="text-[30px] leading-tight font-light tracking-[-0.02em] text-foreground">Join another family?</h1>
+            <p className="text-[15px] leading-normal text-muted-foreground">
+              You were invited with code{' '}
+              <span className="inline-block px-2 rounded-full bg-[#DCF24A] text-[#1C1C1E] font-semibold tracking-[0.08em]">{code}</span>.
+              {' '}You'll keep your current family and can switch between them in Settings.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={join}
+            disabled={joining}
+            className="w-full h-14 pl-6 pr-1.5 rounded-full bg-primary text-primary-foreground text-base font-medium flex items-center justify-between gap-3 hover:bg-primary-hover active:scale-[0.99] transition-all disabled:opacity-60"
+          >
+            <span>Join family</span>
+            <span className="w-11 h-11 rounded-full bg-[#DCF24A] text-[#1C1C1E] dark:bg-[#1C1C1E] dark:text-[#DCF24A] flex items-center justify-center shrink-0">
+              {joining ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowRight className="w-5 h-5" />}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={cancel}
+            disabled={joining}
+            className="h-12 rounded-full border border-[var(--glass-border)] bg-[var(--glass-tile)] text-[15px] font-medium text-foreground hover:bg-[var(--glass-strong)] transition-colors disabled:opacity-60"
           >
             Not now
           </button>
-          <button
-            onClick={join}
-            disabled={joining}
-            className="flex-1 h-12 rounded-full bg-primary text-primary-foreground font-medium hover:bg-primary-hover transition-colors shadow-[0_10px_24px_rgba(28,28,30,0.18)] dark:shadow-none disabled:opacity-60 flex items-center justify-center gap-2"
-          >
-            {joining && <Loader2 className="w-4 h-4 animate-spin" />}
-            Join family
-          </button>
-        </div>
-      </div>
-      </div>
+        </section>
+      </main>
     </div>
   );
 }

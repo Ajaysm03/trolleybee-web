@@ -59,33 +59,36 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50" />
-        <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 outline-none" aria-describedby={undefined}>
-          <div className="glass-strong rounded-t-[28px] shadow-2xl pb-[env(safe-area-inset-bottom)]">
+        <Drawer.Overlay className="fixed inset-0 bg-[rgba(28,28,30,0.22)] z-50" />
+        <Drawer.Content
+          className="fixed z-50 left-2 right-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] sm:left-1/2 sm:right-auto sm:w-[440px] sm:-translate-x-1/2 outline-none"
+          aria-describedby={undefined}
+        >
+          <div className="glass-strong rounded-[36px] shadow-[0_-10px_40px_rgba(90,46,16,0.12)]">
             {/* Handle */}
-            <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
+            <div className="flex justify-center pt-2.5 pb-1">
+              <div className="w-10 h-[5px] rounded-full bg-foreground/20" />
             </div>
 
             <Drawer.Title className="sr-only">{t('items.edit_quantity', language)}</Drawer.Title>
 
-            <div className="px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            <div className="px-[18px] pb-[18px]">
               {/* Title */}
-              <div className="flex items-center justify-between mb-5">
-                <h3 className="font-display text-2xl text-foreground">
+              <div className="flex items-baseline justify-between gap-3 mb-4 pt-1">
+                <h3 className="text-[26px] leading-[1.1] font-light tracking-[-0.02em] text-foreground">
                   {t('items.edit_quantity', language)}
                 </h3>
-                <span className="text-sm text-muted-foreground">{item.display_name}</span>
+                <span className="text-[13px] text-muted-foreground truncate">{item.display_name}</span>
               </div>
 
               {/* Quantity stepper */}
-              <div className="flex items-center justify-center gap-4 mb-5">
+              <div className="h-14 p-1 mb-4 rounded-full border border-foreground/[0.14] bg-white/80 dark:bg-white/[0.07] flex items-center justify-between">
                 <button
                   onClick={decrementQty}
                   aria-label={t('items.decrease_quantity', language)}
-                  className="w-11 h-11 rounded-full glass-tile bg-[var(--glass-tile)] hover:bg-highlight/40 flex items-center justify-center transition-colors active:scale-95"
+                  className="w-12 h-12 rounded-full bg-foreground/[0.06] flex items-center justify-center transition-transform active:scale-95"
                 >
-                  <Minus className="w-5 h-5 text-foreground" />
+                  <Minus className="w-5 h-5 text-foreground" strokeWidth={2.4} />
                 </button>
                 <input
                   ref={inputRef}
@@ -95,29 +98,30 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
                   min="0.1"
                   step="0.1"
                   aria-label={t('items.quantity', language)}
-                  className="w-24 text-center font-display text-4xl text-foreground border-b-2 border-highlight outline-none bg-transparent py-1"
+                  className="w-28 text-center text-3xl font-light tracking-[-0.02em] text-foreground outline-none bg-transparent"
                 />
                 <button
                   onClick={incrementQty}
                   aria-label={t('items.increase_quantity', language)}
-                  className="w-11 h-11 rounded-full glass-tile bg-[var(--glass-tile)] hover:bg-highlight/40 flex items-center justify-center transition-colors active:scale-95"
+                  className="w-12 h-12 rounded-full bg-[#DCF24A] text-[#1C1C1E] flex items-center justify-center transition-transform active:scale-95"
                 >
-                  <Plus className="w-5 h-5 text-foreground" />
+                  <Plus className="w-5 h-5" strokeWidth={2.4} />
                 </button>
               </div>
 
               {/* Unit selector */}
               <div className="mb-5">
-                <label className="block text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">{t('items.unit', language)}</label>
+                <label className="block text-[13px] font-medium text-muted-foreground mb-2">{t('items.unit', language)}</label>
                 <div className="flex flex-wrap gap-2">
                   {allowedUnits.map(u => (
                     <button
                       key={u}
                       onClick={() => setUnit(u)}
-                      className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                      aria-pressed={unit === u}
+                      className={`h-10 px-4 rounded-full text-sm font-medium transition-all ${
                         unit === u
-                          ? 'bg-highlight text-highlight-foreground shadow-sm'
-                          : 'glass-tile bg-[var(--glass-tile)] text-foreground/80 hover:text-foreground'
+                          ? 'bg-foreground text-background'
+                          : 'bg-white/80 dark:bg-white/10 border border-foreground/10 text-foreground'
                       }`}
                     >
                       {getLocalizedUnit(u, language)}
@@ -130,10 +134,12 @@ export function InlineEditSheet({ item, language, open, onOpenChange }: InlineEd
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="w-full py-3.5 rounded-full bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98]"
+                className="w-full h-14 pl-[22px] pr-1.5 rounded-full bg-[#1C1C1E] text-white dark:ring-1 dark:ring-white/15 flex items-center justify-between text-base font-medium hover:opacity-90 disabled:opacity-60 transition-all active:scale-[0.98]"
               >
-                <Check className="w-4 h-4" />
                 {saving ? t('items.saving', language) : t('items.save_changes', language)}
+                <span className="w-11 h-11 rounded-full bg-[#DCF24A] text-[#1C1C1E] flex items-center justify-center">
+                  <Check className="w-5 h-5" strokeWidth={2.2} />
+                </span>
               </button>
             </div>
           </div>
