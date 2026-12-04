@@ -470,6 +470,22 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
 
             {/* Everyone can view who the list is shared with and share/print it; only the creator or a
                 family admin can change members, archive or delete (the server enforces the same rule). */}
+            <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                setShopMode(prev => {
+                  const next = !prev;
+                  if (next && sortMode === 'custom') setSortMode('recent');
+                  return next;
+                });
+              }}
+              aria-pressed={shopMode}
+              aria-label={shopMode ? t('shop.exit', language) : t('shop.mode', language)}
+              title={shopMode ? t('shop.exit', language) : t('shop.mode', language)}
+              className={`size-11 flex-shrink-0 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition-all ${shopMode ? 'bg-highlight text-highlight-foreground' : 'glass shadow-none text-foreground'}`}
+            >
+              {shopMode ? <Check className="w-5 h-5" strokeWidth={2.4} /> : <ShoppingCart className="w-5 h-5" />}
+            </button>
             <div className="relative">
               <button
                 onClick={() => setShowListMenu(!showListMenu)}
@@ -524,6 +540,7 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
                 )}
               </AnimatePresence>
             </div>
+            </div>
           </div>
 
           {/* Title block: big art tile, name, progress + budget chips */}
@@ -576,17 +593,6 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
           )}
 
           <BudgetOverBanner list={list} estimatedTotal={estimatedTotal} language={language} />
-
-          {/* Quick add + voice — one pill, stays reachable while scrolling */}
-          <div className="sticky top-[calc(0.5rem+env(safe-area-inset-top))] z-20">
-            <QuickAddBar
-              listId={list.id}
-              language={language}
-              allItems={listItems}
-              onItemAdded={scrollToTop}
-              trailing={<VoiceButton listId={list.id} language={language} />}
-            />
-          </div>
 
           {/* Shop Mode hint */}
           {shopMode && (
@@ -816,25 +822,16 @@ export function ListDetail({ list, language, onBack }: ListDetailProps) {
           )}
         </div>
 
-        {/* Shop Mode toggle — dark pill bottom-right (design: the floating action pill) */}
-        <button
-          onClick={() => {
-            setShopMode(prev => {
-              const next = !prev;
-              if (next && sortMode === 'custom') setSortMode('recent');
-              return next;
-            });
-          }}
-          aria-pressed={shopMode}
-          aria-label={shopMode ? t('shop.exit', language) : t('shop.mode', language)}
-          title={shopMode ? t('shop.exit', language) : t('shop.mode', language)}
-          className="fixed z-30 right-[max(1.25rem,calc((100vw-48rem)/2+1.25rem))] bottom-[calc(1.625rem+env(safe-area-inset-bottom))] h-[52px] pl-5 pr-1.5 rounded-full bg-[#1C1C1E] text-white dark:ring-1 dark:ring-white/15 flex items-center gap-2.5 text-[15px] font-medium shadow-[0_14px_30px_rgba(28,28,30,0.28)] hover:opacity-95 active:scale-95 transition-transform"
-        >
-          {shopMode ? t('shop.exit', language) : t('shop.mode', language)}
-          <span className="w-10 h-10 rounded-full bg-[#DCF24A] text-[#1C1C1E] flex items-center justify-center">
-            {shopMode ? <Check className="w-[18px] h-[18px]" strokeWidth={2.4} /> : <ShoppingCart className="w-[18px] h-[18px]" />}
-          </span>
-        </button>
+        {/* Quick add + voice — floating glass pill at the bottom */}
+        <div className="fixed z-30 left-4 right-4 mx-auto max-w-[calc(48rem-2rem)] bottom-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <QuickAddBar
+            listId={list.id}
+            language={language}
+            allItems={listItems}
+            onItemAdded={scrollToTop}
+            trailing={<VoiceButton listId={list.id} language={language} />}
+          />
+        </div>
 
         {/* Manage List Members Sheet */}
         <ManageListMembers

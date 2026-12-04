@@ -148,7 +148,7 @@ export function QuickAddBar({
       {/* One glass pill: input · mic · add (design: 56px tall) */}
       <form
         onSubmit={handleSubmit}
-        className="glass h-14 pl-[18px] pr-1.5 rounded-full flex items-center gap-1.5 shadow-none focus-within:ring-2 focus-within:ring-highlight transition-shadow"
+        className="glass-strong h-14 pl-[18px] pr-1.5 rounded-full flex items-center gap-1.5 shadow-[0_14px_30px_rgba(28,28,30,0.18)] focus-within:ring-2 focus-within:ring-highlight transition-shadow"
       >
         <input
           ref={inputRef}
