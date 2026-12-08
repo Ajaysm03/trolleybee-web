@@ -3,7 +3,7 @@ import { useData } from '../../lib/DataContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { t } from '../../lib/i18n';
 import type { GroceryItem, ItemCategory } from '../../lib/types';
-import { GlassArt, GlassTile, CATEGORY_ART, ART_GLOW, artForItem, artForListIcon, type GlassArtKey } from '../glass/GlassArt';
+import { GlassArt, GlassTile, CATEGORY_ART, artForItem, artForListIcon, type GlassArtKey } from '../glass/GlassArt';
 import { getLocalizedItemName } from '../../lib/i18n';
 import { motion } from 'motion/react';
 import { PieChart as PieChartIcon, Wallet, ShoppingBag, ListChecks, TrendingUp } from 'lucide-react';
@@ -340,9 +340,6 @@ export function AnalyticsPage() {
         <>
           {/* Hero: this month's spend */}
           <div className="px-1 flex flex-col gap-1.5">
-            <span className="text-[54px] leading-none font-light tracking-[-0.04em] text-foreground break-words">
-              {money(analytics.thisMonthSpent)}
-            </span>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[15px] text-muted-foreground">{t('budget.this_month_spending', language)}</span>
               {budgetChip && (
@@ -436,30 +433,6 @@ export function AnalyticsPage() {
               </ResponsiveContainer>
             </div>
           </motion.figure>
-
-          {/* Spend by category — glass tiles */}
-          {analytics.categoryBreakdown.length > 0 && (
-            <div className="grid grid-cols-3 gap-2.5" aria-label={t('analytics.category_breakdown', language)} role="list">
-              {analytics.categoryBreakdown.map((cat, i) => (
-                <motion.div
-                  key={cat.name}
-                  role="listitem"
-                  {...rise(0.1 + Math.min(i, 8) * 0.04)}
-                  className="glass rounded-[26px] px-3 pt-3.5 pb-3 flex flex-col items-center gap-1.5 text-center"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="w-[52px] h-[52px] rounded-[18px] flex items-center justify-center"
-                    style={{ background: `radial-gradient(circle at 50% 72%, ${ART_GLOW[cat.art] ?? '#F3E4D4'}, transparent 72%), var(--glass-tile)` }}
-                  >
-                    <GlassArt art={cat.art} size={42} />
-                  </span>
-                  <span className="text-[13px] text-muted-foreground truncate max-w-full">{cat.displayName}</span>
-                  <span className="text-lg font-medium text-foreground" title={money(cat.value)}>{moneyShort(cat.value)}</span>
-                </motion.div>
-              ))}
-            </div>
-          )}
 
           {/* Category breakdown — donut chart with legend */}
           {analytics.categoryBreakdown.length > 0 && (
