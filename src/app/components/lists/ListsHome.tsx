@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Plus, X, Users, Copy, ArrowRight } from 'lucide-react';
+import { Plus, X, Users, Copy, ArrowRight, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../../lib/AuthContext';
@@ -572,6 +572,7 @@ function ListCard({ list, index, dimmed, memberCount, memberNames, itemsLabel, l
   const done = list.purchased_count || 0;
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
   const hasBudget = !!list.budget && list.budget > 0;
+  const complete = total > 0 && pct === 100;
 
   return (
     <motion.button
@@ -581,78 +582,46 @@ function ListCard({ list, index, dimmed, memberCount, memberNames, itemsLabel, l
       exit={{ opacity: 0, x: -100 }}
       transition={{ duration: 0.6, delay: Math.min(index, 6) * 0.06, ease: [0.2, 0.8, 0.2, 1] }}
       onClick={onOpen}
-      className="glass w-full text-left rounded-[28px] xl:rounded-[30px] pl-3.5 pr-4 py-3.5 xl:p-5 flex flex-col gap-4 hover:-translate-y-0.5 transition-transform"
+      className="glass w-full text-left rounded-[32px] p-3 sm:p-4 flex items-center gap-3 sm:gap-4 hover:-translate-y-0.5 transition-transform"
     >
-      <div className="flex items-center gap-3.5 w-full min-w-0">
-        <GlassTile art={art} size={56} radius={20} fill={0.75} className="xl:hidden shadow-[0_10px_18px_rgba(120,70,80,0.1)]" />
-        <GlassTile art={art} size={64} radius={22} fill={0.75} className="hidden xl:inline-flex shadow-[0_10px_18px_rgba(120,70,80,0.1)]" />
+      <GlassTile art={art} size={72} radius={26} fill={0.75} className="shadow-[0_10px_18px_rgba(120,70,80,0.1)] max-sm:!size-14 max-sm:!rounded-[20px]" />
 
-        <span className="flex-1 min-w-0 flex flex-col gap-1.5 xl:gap-1">
-          <span className="flex items-baseline justify-between gap-2">
-            <span className="text-[17px] xl:text-xl font-medium xl:tracking-[-0.01em] text-foreground truncate">{list.name}</span>
-            {/* Phone: done / total */}
-            <span className="xl:hidden flex-shrink-0 text-[13px] font-medium text-foreground/80 tabular-nums">{done}/{total}</span>
+      <span className="flex-1 min-w-0 flex flex-col gap-1.5">
+        <span className="font-display text-[24px] sm:text-[28px] leading-[1.05] tracking-[-0.01em] text-foreground truncate">{list.name}</span>
+
+        <span className="flex items-center text-[12.5px] sm:text-[14px] text-muted-foreground min-w-0 [&>span]:whitespace-nowrap">
+          <span className="pr-2 sm:pr-3">{total} {itemsLabel(total)}</span>
+          <span className={`px-2 sm:px-3 border-l border-foreground/10 ${complete ? 'text-[#4F7A1F] dark:text-[#DCF24A]' : ''}`}>
+            {done} {t('lists.complete', language)}
           </span>
-
-          {/* Phone: thin ink progress bar */}
-          <span className="xl:hidden block h-1 rounded-full bg-foreground/10 overflow-hidden">
-            <span className="block h-full rounded-full bg-foreground transition-[width] duration-500" style={{ width: `${pct}%` }} />
-          </span>
-
-          {/* Phone meta: who it's shared with · budget */}
-          {(memberNames || hasBudget) && (
-            <span className="xl:hidden flex items-center gap-1.5 text-[13px] text-muted-foreground min-w-0 [&>*]:whitespace-nowrap">
-              {memberNames && (
-                <span className="flex items-center gap-1 min-w-0 truncate">
-                  <Users className="w-3 h-3 flex-shrink-0" aria-hidden="true" />
-                  <span className="truncate">{memberNames}</span>
-                </span>
-              )}
-              {memberNames && hasBudget && <span aria-hidden="true">·</span>}
-              {hasBudget && <BudgetIndicator list={list} className="!text-[13px]" />}
+          {memberCount && memberCount > 0 ? (
+            <span className="pl-2 sm:pl-3 border-l border-foreground/10 flex items-center gap-1">
+              <Users className="w-3.5 h-3.5" aria-hidden="true" />{memberCount}
             </span>
-          )}
-
-          {/* Desktop meta: 12 items · 7 complete · 3 members */}
-          <span className="hidden xl:flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground [&>span]:whitespace-nowrap">
-            <span>{total} {itemsLabel(total)}</span>
-            <span aria-hidden="true">·</span>
-            <span>{done} {t('lists.complete', language)}</span>
-            {memberCount && memberCount > 1 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="flex items-center gap-1"><Users className="w-3 h-3" aria-hidden="true" />{memberCount}</span>
-              </>
-            )}
-            {hasBudget && (
-              <>
-                <span aria-hidden="true">·</span>
-                <BudgetIndicator list={list} className="!text-[13px]" />
-              </>
-            )}
-          </span>
+          ) : null}
         </span>
 
-        {total > 0 && pct === 100 && (
-          <span className="hidden xl:flex flex-shrink-0 h-7 px-3 rounded-full bg-highlight text-highlight-foreground items-center text-xs font-semibold">
-            {t('common.done', language)}
-          </span>
+        {hasBudget && (
+          <span className="text-[13px] text-muted-foreground"><BudgetIndicator list={list} className="!text-[13px]" /></span>
         )}
-      </div>
 
-      {/* Desktop: 10px progress bar with percentage */}
-      <span className="hidden xl:flex items-center gap-3 w-full">
         <span
           role="progressbar"
           aria-label={list.name}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
-          className="flex-1 h-2.5 rounded-full bg-foreground/[0.08] overflow-hidden"
+          className="mt-0.5 block h-3 rounded-full bg-foreground/[0.08] overflow-hidden"
         >
-          <span className="block h-full rounded-full bg-foreground transition-[width] duration-500" style={{ width: `${pct}%` }} />
+          <span
+            className={`block h-full rounded-full transition-[width] duration-500 ${complete ? 'bg-[#9CCB3C]' : 'bg-[#DCF24A]'}`}
+            style={{ width: `${pct}%` }}
+          />
         </span>
-        <span className="w-11 text-right text-sm font-semibold tabular-nums text-foreground">{pct}%</span>
+      </span>
+
+      <span aria-hidden="true" className="flex flex-shrink-0 size-9 sm:size-14 rounded-full bg-[var(--glass-strong)] border border-[var(--glass-border)] items-center justify-center text-foreground/70">
+        <ChevronRight className="w-6 h-6" />
       </span>
     </motion.button>
   );

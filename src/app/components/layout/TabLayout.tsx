@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import React from 'react';
-import { List, ChartLine, ScanLine, Sparkles, Activity } from 'lucide-react';
+import { List, ChartLine, ScanLine, Sparkles, Activity, Settings } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { GlassArt } from '../glass/GlassArt';
 import { useAuth } from '../../lib/AuthContext';
@@ -88,6 +88,13 @@ export function TabLayout() {
                 {user?.name?.charAt(0)?.toUpperCase() || 'U'}
               </span>
             )}
+          </span>
+          {/* Gear badge: signals that this opens Settings */}
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-0.5 -right-0.5 size-[18px] rounded-full flex items-center justify-center border-2 border-background bg-[var(--scan-bg)] text-[var(--scan-fg)]"
+          >
+            <Settings className="size-2.5" strokeWidth={2.25} />
           </span>
         </button>
       </header>
