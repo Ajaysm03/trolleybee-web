@@ -6,8 +6,9 @@ import type { GroceryItem, ItemCategory } from '../../lib/types';
 import { GlassArt, GlassTile, CATEGORY_ART, ART_GLOW, artForItem, artForListIcon, type GlassArtKey } from '../glass/GlassArt';
 import { getLocalizedItemName } from '../../lib/i18n';
 import { motion } from 'motion/react';
+import { PieChart as PieChartIcon } from 'lucide-react';
 import {
-  BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, LabelList,
+  BarChart, Bar, Cell, PieChart, Pie, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, LabelList,
 } from 'recharts';
 import { FamilyBudgetGoal } from '../settings/FamilyBudgetGoal';
 import { BudgetReportExport } from './BudgetReportExport';
@@ -307,6 +308,19 @@ export function AnalyticsPage() {
   const barTone = (pct: number, over: boolean) =>
     over ? 'bg-destructive' : pct >= 80 ? 'bg-warning' : 'bg-[#DCF24A]';
 
+  const CustomPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }: any) => {
+    if (percent < 0.05) return null;
+    const RADIAN = Math.PI / 180;
+    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+    const x = cx + radius * Math.cos(-midAngle * RADIAN);
+    const y = cy + radius * Math.sin(-midAngle * RADIAN);
+    return (
+      <text x={x} y={y} fill={analytics.categoryBreakdown[index]?.color === INK ? 'var(--background)' : '#1C1C1E'} textAnchor="middle" dominantBaseline="central" fontSize={11} fontWeight={600}>
+        {`${(percent * 100).toFixed(0)}%`}
+      </text>
+    );
+  };
+
   return (
     <div className="px-4 pt-2 pb-4 max-w-3xl mx-auto flex flex-col gap-3.5">
       {/* Header: title + export report */}
@@ -425,6 +439,51 @@ export function AnalyticsPage() {
                 </motion.div>
               ))}
             </div>
+          )}
+
+          {/* Category breakdown — donut chart with legend */}
+          {analytics.categoryBreakdown.length > 0 && (
+            <motion.section {...rise(0.12)} className="glass rounded-[28px] p-[18px]">
+              <div className="flex items-center gap-2 mb-2">
+                <PieChartIcon className="w-5 h-5 text-foreground" aria-hidden="true" />
+                <h3 className="card-title text-foreground">{t('analytics.category_breakdown', language)}</h3>
+              </div>
+              <div className="h-56" aria-hidden="true">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={analytics.categoryBreakdown}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={45}
+                      outerRadius={85}
+                      paddingAngle={2}
+                      dataKey="value"
+                      labelLine={false}
+                      label={CustomPieLabel}
+                    >
+                      {analytics.categoryBreakdown.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} stroke="var(--glass-border)" strokeWidth={1} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={tooltipStyle}
+                      formatter={(value: number) => [money(value), t('analytics.spent', language)]}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-2 mt-2">
+                {analytics.categoryBreakdown.map((cat) => (
+                  <li key={cat.name} className="flex items-center gap-2 text-xs">
+                    <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 border border-[var(--glass-border)]" style={{ backgroundColor: cat.color }} />
+                    <GlassTile art={cat.art} size={26} />
+                    <span className="truncate text-muted-foreground">{cat.displayName}</span>
+                    <span className="ml-auto font-medium text-foreground">{money(cat.value)}</span>
+                  </li>
+                ))}
+              </ul>
+            </motion.section>
           )}
         </>
       )}
