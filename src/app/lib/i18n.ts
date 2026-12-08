@@ -262,7 +262,7 @@ const translations: Record<SupportedLanguage, Translations> = {
     'budget.family_monthly': 'Monthly Budget Goal',
     'budget.family_monthly_desc': 'Set a family-wide monthly spending target',
     'budget.set_monthly_goal': 'Set Monthly Goal',
-    'budget.edit_monthly_goal': 'Edit Monthly Goal',
+    'budget.edit_monthly_goal': 'Edit Goal',
     'budget.remove_monthly_goal': 'Remove Goal',
     'budget.monthly_goal_saved': 'Monthly budget goal saved',
     'budget.monthly_goal_removed': 'Monthly budget goal removed',
