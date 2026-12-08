@@ -30,6 +30,25 @@ const APRICOT = '#F7BE8A';
 const BLUSH = '#F2B6C6';
 const SAGE = '#CFE2B0';
 
+/** Items saved as "other" get a category from their name (curd -> dairy, chips -> snacks ...). */
+const ART_CATEGORY: Partial<Record<GlassArtKey, ItemCategory>> = {
+  rice: 'grains', dal: 'grains', atta: 'grains',
+  milk: 'dairy', eggs: 'dairy', paneer: 'dairy', curd: 'dairy',
+  onion: 'vegetables', tomato: 'vegetables', potato: 'vegetables', carrot: 'vegetables',
+  chilli: 'vegetables', capsicum: 'vegetables', coriander: 'vegetables',
+  banana: 'fruits', apple: 'fruits', mango: 'fruits', lemon: 'fruits',
+  bread: 'bakery', biscuits: 'snacks', chips: 'snacks',
+  oil: 'grains', tea: 'beverages', juice: 'beverages',
+  detergent: 'household', soap: 'personal_care',
+  drumstick: 'meat', fish: 'seafood',
+};
+
+function effectiveCategory(item: GroceryItem): ItemCategory {
+  if (item.category && item.category !== 'other') return item.category;
+  const art = artForItem(item.canonical_name || item.display_name, null);
+  return ART_CATEGORY[art] ?? 'other';
+}
+
 const CATEGORY_COLORS: Record<string, string> = {
   dairy: INK,
   grains: LIME,
@@ -184,7 +203,7 @@ export function AnalyticsPage() {
     // ── Category breakdown ────────────────────────────
     const categoryMap: Record<string, number> = {};
     for (const item of purchasedItems) {
-      const cat = item.category || 'other';
+      const cat = effectiveCategory(item);
       categoryMap[cat] = (categoryMap[cat] || 0) + itemSpend(item);
     }
     const categoryBreakdown = Object.entries(categoryMap)
