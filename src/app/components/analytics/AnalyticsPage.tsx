@@ -6,7 +6,7 @@ import type { GroceryItem, ItemCategory } from '../../lib/types';
 import { GlassArt, GlassTile, CATEGORY_ART, ART_GLOW, artForItem, artForListIcon, type GlassArtKey } from '../glass/GlassArt';
 import { getLocalizedItemName } from '../../lib/i18n';
 import { motion } from 'motion/react';
-import { PieChart as PieChartIcon } from 'lucide-react';
+import { PieChart as PieChartIcon, Wallet, ShoppingBag, ListChecks, TrendingUp } from 'lucide-react';
 import {
   BarChart, Bar, Cell, PieChart, Pie, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, LabelList,
 } from 'recharts';
@@ -355,6 +355,26 @@ export function AnalyticsPage() {
             </div>
           </div>
 
+          {/* Totals */}
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { label: t('analytics.total_spent', language), value: money(analytics.totalSpent), Icon: Wallet, chip: 'bg-[#DCF24A] text-[#1C1C1E]' },
+              { label: t('analytics.items_bought', language), value: String(analytics.totalBought), Icon: ShoppingBag, chip: 'bg-[var(--glass-strong)] text-foreground' },
+              { label: t('analytics.lists_completed', language), value: String(analytics.archivedLists), Icon: ListChecks, chip: 'bg-[var(--glass-strong)] text-foreground' },
+              { label: t('analytics.active_lists', language), value: String(analytics.activeLists), Icon: TrendingUp, chip: 'bg-[var(--scan-bg)] text-[var(--scan-fg)]' },
+            ].map((s, i) => (
+              <motion.div key={s.label} {...rise(0.02 + i * 0.03)} className="glass rounded-[28px] p-4 flex flex-col gap-3">
+                <span className={`size-11 rounded-full flex items-center justify-center ${s.chip}`}>
+                  <s.Icon className="size-5" strokeWidth={1.75} />
+                </span>
+                <div>
+                  <p className="text-[13px] leading-tight text-muted-foreground">{s.label}</p>
+                  <p className="mt-1 text-[24px] leading-tight font-medium tracking-[-0.01em] text-foreground break-words">{s.value}</p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+
           {/* Monthly spend — six pill bars, current month in lime */}
           <motion.figure {...rise(0.05)} className="glass m-0 rounded-[30px] px-4 pt-[18px] pb-3">
             <figcaption className="sr-only">
@@ -620,28 +640,6 @@ export function AnalyticsPage() {
             </div>
           </motion.section>
         </>
-      )}
-
-      {/* Totals */}
-      {hasPurchases && (
-        <div className="grid grid-cols-2 gap-2.5 mt-1">
-          {[
-            { label: t('analytics.total_spent', language), value: money(analytics.totalSpent), hero: true },
-            { label: t('analytics.items_bought', language), value: String(analytics.totalBought) },
-            { label: t('analytics.lists_completed', language), value: String(analytics.archivedLists) },
-            { label: t('analytics.active_lists', language), value: String(analytics.activeLists) },
-          ].map((s) => (
-            <div
-              key={s.label}
-              className={s.hero
-                ? 'rounded-[26px] px-4 py-3.5 bg-[#DCF24A] text-[#1C1C1E] border border-[var(--glass-border)]'
-                : 'glass rounded-[26px] px-4 py-3.5'}
-            >
-              <p className={`text-[13px] leading-tight ${s.hero ? 'text-[#1C1C1E]/70' : 'text-muted-foreground'}`}>{s.label}</p>
-              <p className={`mt-1 text-[22px] leading-tight font-medium tracking-[-0.01em] break-words ${s.hero ? 'text-[#1C1C1E]' : 'text-foreground'}`}>{s.value}</p>
-            </div>
-          ))}
-        </div>
       )}
     </div>
   );
