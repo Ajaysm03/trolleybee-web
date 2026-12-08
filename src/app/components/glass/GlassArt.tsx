@@ -1,9 +1,11 @@
 import React from 'react';
-import { GLASS_ART, GLASS_ART_DEFS, type GlassArtKey } from './glassArtData';
+import { GLASS_ART as BASE_ART, GLASS_ART_DEFS } from './glassArtData';
+import { GLASS_ART_EXTRA } from './glassArtExtra';
 import type { ItemCategory } from '../../lib/types';
 import { cn } from '../ui/utils';
 
-export type { GlassArtKey };
+const GLASS_ART: Record<string, string> = { ...BASE_ART, ...GLASS_ART_EXTRA };
+export type GlassArtKey = keyof typeof BASE_ART | keyof typeof GLASS_ART_EXTRA;
 
 /**
  * Shared SVG gradients, halftone pattern and shapes for every GlassArt.
@@ -52,25 +54,33 @@ export function GlassArt({ art, size = 40, className, style, label }: GlassArtPr
 /* ── Mappings ─────────────────────────────────────────────────────────── */
 
 export const CATEGORY_ART: Record<ItemCategory, GlassArtKey> = {
-  dairy: 'milk',
-  grains: 'rice',
-  vegetables: 'carrot',
-  fruits: 'apple',
-  meat: 'drumstick',
-  seafood: 'fish',
-  beverages: 'juice',
-  snacks: 'chips',
-  spices: 'spices',
-  bakery: 'bread',
-  frozen: 'frozen',
-  household: 'detergent',
-  personal_care: 'lotion',
-  baby: 'baby',
-  other: 'box',
+  dairy: 'cat_dairy',
+  grains: 'cat_grains',
+  vegetables: 'cat_vegetables',
+  fruits: 'cat_fruits',
+  meat: 'cat_meat',
+  seafood: 'cat_seafood',
+  beverages: 'cat_beverages',
+  snacks: 'cat_snacks',
+  spices: 'cat_spices',
+  bakery: 'cat_bakery',
+  frozen: 'cat_frozen',
+  household: 'cat_household',
+  personal_care: 'cat_personal_care',
+  baby: 'cat_baby',
+  other: 'cat_other',
 };
 
 /** Soft glow colour that sits behind each illustration in a glass tile. */
 export const ART_GLOW: Partial<Record<GlassArtKey, string>> = {
+  cucumber: '#CFE8B8', cauliflower: '#EFE6C8', cabbage: '#D5EDB8', brinjal: '#D9C3EE', beans: '#D0EBC0', garlic: '#F0E3EC',
+  ginger: '#F1DDB8', orange: '#FBD9A8', grapes: '#DCCBF2', watermelon: '#F9C9CC', coconut: '#E6D2BE',
+  sugar: '#DCE8FA', salt: '#DDE6F2', noodles: '#F9D2C4', pasta: '#F8E6B4', jam: '#F6C3CD', honey: '#F9DB9A', icecream: '#F8D6E4',
+  water: '#CDE9F8', colddrink: '#F6C4C0', chocolate: '#E3C9B8', popcorn: '#F9E4C4', nuts: '#EBD3B2', sauce: '#F6C7C0',
+  toothpaste: '#CFE3F8', tissue: '#CDE7F5', garbagebag: '#D9D9E0', razor: '#D2E3F6', batteries: '#D5EAC8', cottonbuds: '#F1E7D2',
+  cat_dairy: '#DCE6FA', cat_grains: '#F5E3B8', cat_vegetables: '#D5EDB8', cat_fruits: '#FBDCC0', cat_meat: '#F6CFCB',
+  cat_seafood: '#FAD3C0', cat_beverages: '#FBE3B8', cat_snacks: '#EFD6B8', cat_spices: '#F8D9C2', cat_bakery: '#F3DDBC',
+  cat_frozen: '#D2EAF9', cat_household: '#CDEFE7', cat_personal_care: '#D5ECE4', cat_baby: '#F8D9E6', cat_other: '#F3E4D4',
   rice: '#F4E3B8', dal: '#F8D27A', milk: '#C9D9FB', eggs: '#F7DDBE', paneer: '#EFE6CC', curd: '#F2B9A0',
   onion: '#F2C2D4', tomato: '#F7C3B4', potato: '#EAD6B4', carrot: '#F8C79A', chilli: '#F5B4AC',
   capsicum: '#F8E08A', coriander: '#CFE2B0', banana: '#F8E39A', apple: '#F5B8B0', mango: '#F8D27A',
@@ -93,6 +103,36 @@ export function artForListIcon(icon: string | null | undefined): GlassArtKey {
 
 /* Item names (English plus a few common Indian names) that have their own drawing. */
 const NAME_ART: Array<[RegExp, GlassArtKey]> = [
+  [/\b(ice ?cream|kulfi|gelato)\b/i, 'icecream'],
+  [/\b(jam|jelly|marmalade|spread)\b/i, 'jam'],
+  [/\b(tomato ketchup|ketchup|sauce|mayonnaise|mayo|chutney)\b/i, 'sauce'],
+  [/\b(toothpaste|colgate|pepsodent|tooth paste)\b/i, 'toothpaste'],
+  [/\b(cotton buds?|ear ?buds?|q-?tips?|cotton)\b/i, 'cottonbuds'],
+  [/\b(garbage bags?|trash bags?|bin bags?|dustbin bags?)\b/i, 'garbagebag'],
+  [/\b(tissues?|napkins?|toilet paper|toilet roll|kitchen roll)\b/i, 'tissue'],
+  [/\b(razors?|shaving|blades?)\b/i, 'razor'],
+  [/\b(batter(y|ies)|cells?)\b/i, 'batteries'],
+  [/\b(watermelon|tarbuj|melon|muskmelon)\b/i, 'watermelon'],
+  [/\b(coconut|nariyal|copra)\b/i, 'coconut'],
+  [/\b(cucumbers?|kheera|cuke)\b/i, 'cucumber'],
+  [/\b(cauliflower|gobi|gobhi|broccoli)\b/i, 'cauliflower'],
+  [/\b(cabbage|patta gobi|lettuce)\b/i, 'cabbage'],
+  [/\b(brinjal|eggplant|aubergine|baingan)\b/i, 'brinjal'],
+  [/\b(beans|french beans|green beans|peas|matar|drumsticks?|okra|bhindi|ladyfinger)\b/i, 'beans'],
+  [/\b(garlic|lehsun)\b/i, 'garlic'],
+  [/\b(ginger|adrak)\b/i, 'ginger'],
+  [/\b(oranges?|santra|kinnow|mosambi|sweet lime)\b/i, 'orange'],
+  [/\b(grapes?|angoor|raisins?)\b/i, 'grapes'],
+  [/\b(sugar|cheeni|jaggery|gur)\b/i, 'sugar'],
+  [/\b(salt|namak)\b/i, 'salt'],
+  [/\b(noodles?|maggi|ramen|vermicelli|seviyan)\b/i, 'noodles'],
+  [/\b(pasta|macaroni|penne|spaghetti)\b/i, 'pasta'],
+  [/\b(honey|shahad)\b/i, 'honey'],
+  [/\b(mineral water|drinking water|water bottle|water|bisleri|aquafina)\b/i, 'water'],
+  [/\b(cold ?drinks?|coke|coca ?cola|pepsi|sprite|fanta|thums up|limca|soft drinks?|energy drink)\b/i, 'colddrink'],
+  [/\b(chocolates?|choco|candy|candies|toffee|kitkat|dairy milk|cadbury)\b/i, 'chocolate'],
+  [/\b(popcorn|makhana)\b/i, 'popcorn'],
+  [/\b(nuts?|almonds?|badam|cashews?|kaju|peanuts?|groundnuts?|walnuts?|pistachios?|pista|dry ?fruits?)\b/i, 'nuts'],
   [/\b(rice|basmati|sona|chawal|poha)\b/i, 'rice'],
   [/\b(dal|daal|toor|moong|masoor|chana|lentil|rajma|urad)\b/i, 'dal'],
   [/\b(milk|doodh)\b/i, 'milk'],

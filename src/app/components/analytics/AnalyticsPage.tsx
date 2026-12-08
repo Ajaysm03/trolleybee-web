@@ -32,14 +32,18 @@ const SAGE = '#CFE2B0';
 
 /** Items saved as "other" get a category from their name (curd -> dairy, chips -> snacks ...). */
 const ART_CATEGORY: Partial<Record<GlassArtKey, ItemCategory>> = {
-  rice: 'grains', dal: 'grains', atta: 'grains',
-  milk: 'dairy', eggs: 'dairy', paneer: 'dairy', curd: 'dairy',
-  onion: 'vegetables', tomato: 'vegetables', potato: 'vegetables', carrot: 'vegetables',
-  chilli: 'vegetables', capsicum: 'vegetables', coriander: 'vegetables',
-  banana: 'fruits', apple: 'fruits', mango: 'fruits', lemon: 'fruits',
-  bread: 'bakery', biscuits: 'snacks', chips: 'snacks',
-  oil: 'grains', tea: 'beverages', juice: 'beverages',
-  detergent: 'household', soap: 'personal_care',
+  rice: 'grains', dal: 'grains', atta: 'grains', oil: 'grains', sugar: 'grains', pasta: 'grains', noodles: 'grains',
+  milk: 'dairy', eggs: 'dairy', paneer: 'dairy', curd: 'dairy', icecream: 'frozen',
+  onion: 'vegetables', tomato: 'vegetables', potato: 'vegetables', carrot: 'vegetables', chilli: 'vegetables',
+  capsicum: 'vegetables', coriander: 'vegetables', cucumber: 'vegetables', cauliflower: 'vegetables',
+  cabbage: 'vegetables', brinjal: 'vegetables', beans: 'vegetables', garlic: 'vegetables', ginger: 'vegetables',
+  banana: 'fruits', apple: 'fruits', mango: 'fruits', lemon: 'fruits', orange: 'fruits', grapes: 'fruits',
+  watermelon: 'fruits', coconut: 'fruits',
+  bread: 'bakery', biscuits: 'snacks', chips: 'snacks', chocolate: 'snacks', popcorn: 'snacks', nuts: 'snacks',
+  tea: 'beverages', juice: 'beverages', water: 'beverages', colddrink: 'beverages',
+  salt: 'spices', honey: 'spices', jam: 'spices', sauce: 'spices',
+  detergent: 'household', tissue: 'household', garbagebag: 'household', batteries: 'household',
+  soap: 'personal_care', toothpaste: 'personal_care', razor: 'personal_care', cottonbuds: 'personal_care',
   drumstick: 'meat', fish: 'seafood',
 };
 
